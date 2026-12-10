@@ -2,7 +2,7 @@
 title: Pre-commit Hooks
 status: draft
 created: 2026-08-31
-updated: 2026-08-31
+updated: 2026-12-10
 ---
 
 ## Why
@@ -11,7 +11,7 @@ updated: 2026-08-31
 
 ## Design
 
-<!-- Filled in via superpowers:brainstorming. -->
+See [[frappe-apps-governance]] §3. The frappe version-16 pre-commit config is the base, with a small overlay for each Frappe major (`standards/frappe/v13/`).
 
 ## Tasks
 

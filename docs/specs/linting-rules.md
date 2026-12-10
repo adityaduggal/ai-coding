@@ -2,7 +2,7 @@
 title: Linting Rules for Every Language
 status: draft
 created: 2026-08-31
-updated: 2026-08-31
+updated: 2026-12-10
 ---
 
 ## Why
@@ -11,7 +11,7 @@ updated: 2026-08-31
 
 ## Design
 
-<!-- Filled in via superpowers:brainstorming. -->
+See [[frappe-apps-governance]] §3. Python uses ruff 0.14.10 and JS uses prettier 2.7.1 and eslint 8.44. v13 sets `target-version = "py38"`.
 
 ## Tasks
 

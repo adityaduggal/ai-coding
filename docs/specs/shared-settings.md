@@ -2,7 +2,7 @@
 title: Common Settings Imported in Every Project
 status: draft
 created: 2026-08-31
-updated: 2026-08-31
+updated: 2026-12-10
 ---
 
 ## Why
@@ -11,7 +11,7 @@ updated: 2026-08-31
 
 ## Design
 
-<!-- Filled in via superpowers:brainstorming. -->
+See [[frappe-apps-governance]] §1–2. `AGENTS.md` is the canonical agent file, the per-tool adapters are generated, and `.env.example` holds the per-repo values.
 
 ## Tasks
 
