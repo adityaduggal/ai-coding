@@ -90,6 +90,13 @@ class FrappeAppLayerTest(unittest.TestCase):
 		self.assertIn("Bash(git commit *)", data["permissions"]["ask"])
 		self.assertIn("Bash(bench * migrate*)", data["permissions"]["deny"])
 
+	def test_writes_the_env_prompt_hook_once(self):
+		for _ in range(2):
+			subprocess.run([sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, check=True)
+		data = json.loads((self.repo / ".claude" / "settings.json").read_text())
+		commands = [h["command"] for entry in data["hooks"]["UserPromptSubmit"] for h in entry["hooks"]]
+		self.assertEqual(commands, ['python3 "$HOME/ai-coding/scripts/env-prompt.py"'])
+
 
 class StatuslineTest(unittest.TestCase):
 	def run_line(self, data, threshold=None):

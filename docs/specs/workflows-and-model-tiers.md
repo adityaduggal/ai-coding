@@ -130,6 +130,16 @@ Order matters. Each task is one commit, written test first.
 - [x] T9 Token check: run `scripts/token-report.py . --repo-only --max 5000`
   after T6 to T8. Fix any overflow.
 
+- [x] T10 Env sync (#32): `scripts/env-sync.py` keeps `.env` in step with
+  `.env.example`, and `--init` writes the example for an app.
+- [x] T11 Prompt hook: `scripts/env-prompt.py` runs the check before each
+  message in a frappe-app and suggests optional commands once per session.
+  It is wired in the `frappe-app` layer of `standards/claude-settings.json`.
+  Docs: `docs/developer/env-check.md`.
+- [ ] T12 Roll out to `rigpl-erpnext` and `rohit-common`: after ai-coding is
+  merged and pulled, run the four commands in `docs/developer/env-check.md`
+  in each app and open one PR per app. Outside this repo.
+
 Not in this plan: #38 (v14, v15, v16 overlays). It waits for an upgrade.
 Leave #38 open, and keep the `skills` and `layers` format ready for it.
 

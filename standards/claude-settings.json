@@ -43,6 +43,13 @@
 			"worktree": {"baseRef": "head"}
 		},
 		"frappe-app": {
+			"hooks": {
+				"UserPromptSubmit": [
+					{
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/env-prompt.py\"", "timeout": 20}]
+					}
+				]
+			},
 			"permissions": {
 				"allow": [
 					"Bash(git status *)",
