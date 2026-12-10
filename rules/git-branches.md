@@ -24,6 +24,13 @@ Frappe and ERPNext use this model. The apps use it too.
   new version, the old version branches are frozen.
 - Nobody pushes to `version-N` or `version-N-hotfix` directly. The guard blocks it.
 
+## Push and PR on commit
+
+A `post-commit` hook runs `scripts/ship-branch.py`: it pushes the branch and
+opens a draft pull request, then prints `gh pr ready N && gh pr merge N --squash`.
+Give that command to the user. The agent never merges. Set it up with
+`git config core.hooksPath .githooks` (`docs/developer/auto-pr.md`).
+
 ## Finish a branch in this order
 
 Do the steps in this order. Deleting a remote branch first closes its PR without a merge.
