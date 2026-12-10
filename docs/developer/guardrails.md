@@ -58,27 +58,32 @@ python3 scripts/guard.py --check "bench --site s migrate" --cwd ~/v12/apps/rigpl
 python3 scripts/guard.py --check-edit ~/v12/apps/frappe/frappe/__init__.py --cwd ~/v12/apps/rigpl_erpnext
 ```
 
-## Personal ID scan
+## Secrets and personal IDs
 
-`scripts/pii-scan.py` finds PAN, Aadhaar (with its checksum) and bank account
-numbers (only next to a word such as "account"). The patterns are in
-`standards/pii.json`. The output names the pattern and the line, never the number.
+gitleaks does both. `.gitleaks.toml` extends the default secret rules and adds
+PAN, Aadhaar, IFSC and bank account rules (`docs/specs/gitleaks-pii.md`). Output
+names the rule and the line, never the number (`--redact`).
 
-- The guard runs it on `gh` posts, `gh api` calls, commit messages and `--body-file` files.
-- pre-commit runs it on staged files. Add this to an app's `.pre-commit-config.yaml`:
+- **Install** gitleaks once: `brew install gitleaks`, or the release binary from
+  <https://github.com/gitleaks/gitleaks/releases>.
+- **Guard:** it pipes `gh` posts, `gh api` calls, commit messages and
+  `--body-file` files into `gitleaks stdin`. Without the binary this check does
+  not fire; pre-commit and CI still catch the number.
+- **pre-commit:** this repo has the gitleaks hook in `.pre-commit-config.yaml`.
+  An app copies `.gitleaks.toml` and adds the same hook:
 
 ```yaml
-- repo: https://github.com/adityaduggal/ai-coding
-  rev: <pinned commit sha>
+- repo: https://github.com/gitleaks/gitleaks
+  rev: v8.30.1
   hooks:
-    - id: pii-scan
+    - id: gitleaks
 ```
 
-A line with `pii-scan: ignore` is skipped. Use it only for test data. Test
-data never holds a real-looking ID: the tests build them at runtime.
-
-Secrets (keys, tokens, passwords) are found by gitleaks, which goes into the
-pre-commit base with #15.
+- **False positive:** add the comment `gitleaks:allow` on the line. For a finding
+  in old history, add its fingerprint to `.gitleaksignore`. Use both only for
+  test data. Tests build ID-like text at runtime, so no ID is committed.
+- **Aadhaar:** gitleaks has no check-digit step, so a bare 12-digit number with
+  no keyword and no `NNNN NNNN NNNN` grouping is not found.
 
 ## Add a rule
 
@@ -94,8 +99,7 @@ layers turn on. The map is in `standards/security-ci.json`.
 
 | Job | Layer | What it does |
 |---|---|---|
-| `pii-scan` | global | scans the changed files for personal ID numbers |
-| `gitleaks` | global | scans the git history for secrets |
+| `gitleaks` | global | scans the git history for secrets and personal IDs, with `.gitleaks.toml` |
 | `pip-audit` | global | audits the pinned (`==`) lines of `requirements.txt` |
 | `semgrep-frappe` | frappe-app | `frappe/semgrep-rules`, as in frappe version-16 CI, on pull requests |
 

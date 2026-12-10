@@ -22,11 +22,11 @@ tools that have no Claude Code hooks.
 If the guard itself fails, it allows the action and prints the error on
 stderr, so a bug cannot lock the agent out.
 """
-import importlib.util
 import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -145,18 +145,22 @@ def check_paths_outside_temp(seg, cwd):
 
 
 def check_no_pii(seg, cwd):
-	"""Fire when the command text, or a file it posts, holds a personal ID number."""
-	spec = importlib.util.spec_from_file_location("pii_scan", ROOT / "scripts" / "pii-scan.py")
-	pii = importlib.util.module_from_spec(spec)
-	spec.loader.exec_module(pii)
-	patterns = pii.load()
+	"""Fire when the command text, or a file it posts, holds a secret or a personal ID number.
+
+	gitleaks does the scan with .gitleaks.toml. Without the binary the check does not
+	fire: pre-commit and CI still catch it (docs/specs/gitleaks-pii.md).
+	"""
+	binary = os.environ.get("GITLEAKS_BIN") or shutil.which("gitleaks")
+	if not binary:
+		return False
 	texts = [" ".join(seg)]
 	for flag in ("--body-file", "-F", "--file"):
 		if flag in seg[:-1]:
 			path = Path(cwd) / os.path.expanduser(seg[seg.index(flag) + 1])
 			if path.is_file():
 				texts.append(path.read_text(errors="replace"))
-	return any(pii.scan_text(text, patterns) for text in texts)
+	command = [binary, "stdin", "--config", str(ROOT / ".gitleaks.toml"), "--no-banner", "--redact", "--log-level", "error"]
+	return any(subprocess.run(command, input=text, capture_output=True, text=True).returncode == 1 for text in texts)
 
 
 def check_old_branches(seg, cwd):

@@ -56,7 +56,7 @@ commit: new files and new hashes together.
 
 ### Secrets and personal IDs
 
-gitleaks (#57) and `pii-scan` are not in the base, because the base has no
+gitleaks (#57) is not in the base, because the base has no
 edits. The merge script (#17) adds both hooks from ai-coding to the merged
 `.pre-commit-config.yaml`. This keeps the base a pure copy.
 
@@ -77,12 +77,12 @@ The test does not call the network.
 - [x] Run it at the pinned commit to create `standards/frappe/base/`
 - [x] Write `tests/test_frappe_base.py`
 - [x] Add `docs/developer/precommit-base.md`: what the base is and how to bump it
-- [x] Check `.pre-commit-hooks.yaml` still lists `pii-scan` only (the base adds no hook of ours)
+- [x] Check the base adds no hook of ours
 - [ ] Set status to `done` when #15 merges
 
 ## Open Questions
 
-- Where do gitleaks and `pii-scan` merge into the config: as the last repos
+- Where does the gitleaks hook merge into the config: as the last repos
   of the file, or in a separate file that pre-commit includes? Decide in the
   spec for #17. Nothing in #15 depends on it.
 - Is `.eslintrc` needed? Frappe v16 may move to a flat config. It exists at

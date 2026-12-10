@@ -1,7 +1,6 @@
 {
 	"_doc": "Security CI jobs and the layers that turn each one on. .github/workflows/security.yml runs a job only when the repo has one of its layers. See docs/developer/guardrails.md.",
 	"jobs": {
-		"pii-scan": ["global"],
 		"gitleaks": ["global"],
 		"pip-audit": ["global"],
 		"semgrep-frappe": ["frappe-app"]

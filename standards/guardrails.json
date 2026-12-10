@@ -50,7 +50,7 @@
 				"match": "^(gh\\s+(issue|pr|release)\\s+(create|edit|comment|review)\\b|gh\\s+api\\b|git\\b.*\\bcommit\\b)",
 				"check": "no-pii",
 				"action": "deny",
-				"message": "The text holds a PAN, Aadhaar or bank account number, and the repos are public. Remove the number (scripts/pii-scan.py).",
+				"message": "The text holds a secret or a PAN, Aadhaar, IFSC or bank account number, and the repos are public. Remove it, or add the comment gitleaks:allow if it is test data (.gitleaks.toml).",
 				"tests": {
 					"match": ["gh issue create -R o/r --title t --body b", "gh pr comment 5 --body-file f.md", "git commit -m msg"],
 					"allow": ["gh issue view 5", "git log --oneline"]

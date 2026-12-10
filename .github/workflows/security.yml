@@ -42,9 +42,9 @@ jobs:
           echo "Security jobs for this repo: $jobs"
           echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
 
-  pii-scan:
+  gitleaks:
     needs: plan
-    if: contains(fromJSON(needs.plan.outputs.jobs), 'pii-scan')
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'gitleaks')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,29 +56,10 @@ jobs:
           repository: adityaduggal/ai-coding
           ref: ${{ env.AIC_REF }}
           path: .ai-coding
-      - name: Scan changed files for personal ID numbers
-        env:
-          BASE_REF: ${{ github.base_ref }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          if [ -n "$BASE_REF" ]; then base="origin/$BASE_REF"
-          elif [ -n "$BEFORE" ] && ! echo "$BEFORE" | grep -q '^0*$'; then base="$BEFORE"
-          else base="HEAD~1"; fi
-          git diff --name-only --diff-filter=AM -z "$base" HEAD -- . ':!.ai-coding' > changed
-          if [ ! -s changed ]; then echo "No changed files."; exit 0; fi
-          xargs -0 python3 "$AIC/scripts/pii-scan.py" < changed
-
-  gitleaks:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.jobs), 'gitleaks')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: ${{ env.AIC }}/.gitleaks.toml
 
   pip-audit:
     needs: plan

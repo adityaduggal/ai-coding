@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -84,6 +85,7 @@ class RepoTest(unittest.TestCase):
 		self.assertEqual(result.returncode, 2)
 		self.assertIn("worktree-remove-unmerged", result.stdout)
 
+	@unittest.skipUnless(os.environ.get("GITLEAKS_BIN") or shutil.which("gitleaks"), "gitleaks is not installed")
 	def test_pii_in_issue_body_and_body_file(self):
 		pan = "".join(["Z", "Z", "Z", "P", "Z", "9", "9", "9", "9", "Z"])
 		self.assertEqual(run("--check", f"gh issue create --title t --body 'pan {pan}'", "--cwd", str(self.plain)).returncode, 2)
