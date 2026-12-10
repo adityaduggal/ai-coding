@@ -84,3 +84,31 @@ pre-commit base with #15.
    `deny` or `ask` cases that must match, and `allow` cases that must not.
    A rule with a `check` uses `match` cases.
 2. Run `python3 scripts/guard.py --test`. CI runs it through the unit tests.
+
+## Security CI
+
+`.github/workflows/security.yml` runs the security jobs that the repo's
+layers turn on. The map is in `standards/security-ci.json`.
+
+| Job | Layer | What it does |
+|---|---|---|
+| `pii-scan` | global | scans the changed files for personal ID numbers |
+| `gitleaks` | global | scans the git history for secrets |
+| `pip-audit` | global | audits the pinned (`==`) lines of `requirements.txt` |
+| `semgrep-frappe` | frappe-app | `frappe/semgrep-rules`, as in frappe version-16 CI, on pull requests |
+
+A first `plan` job runs `python3 scripts/lib/layers.py . --jobs` and the
+other jobs read its output. CI checks out a detached HEAD, so the version
+layer also comes from `GITHUB_BASE_REF` or `GITHUB_REF_NAME`.
+
+An app calls the workflow at a pinned commit:
+
+```yaml
+jobs:
+  security:
+    uses: adityaduggal/ai-coding/.github/workflows/security.yml@<commit sha>
+    with:
+      ai_coding_ref: <the same commit sha>
+```
+
+To add a job, add it to `standards/security-ci.json` and `security.yml`.

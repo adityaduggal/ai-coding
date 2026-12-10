@@ -42,6 +42,23 @@ class LayersTest(unittest.TestCase):
 		(self.repo / ".env").write_text("FRAPPE_MAJOR=13\n")
 		self.assertEqual(layers.resolve(self.repo, CONFIG)[-1], "frappe-app:13")
 
+	def test_detached_head_uses_ci_base_ref(self):
+		(self.repo / "app").mkdir()
+		(self.repo / "app" / "hooks.py").write_text("")
+		git(self.repo, "symbolic-ref", "HEAD", "refs/heads/feat/x")
+		os.environ["GITHUB_BASE_REF"] = "version-15"
+		try:
+			self.assertEqual(layers.resolve(self.repo, CONFIG)[-1], "frappe-app:15")
+		finally:
+			del os.environ["GITHUB_BASE_REF"]
+
+	def test_security_jobs_follow_layers(self):
+		self.assertNotIn("semgrep-frappe", layers.enabled_jobs(self.repo))
+		(self.repo / "app").mkdir()
+		(self.repo / "app" / "hooks.py").write_text("")
+		self.assertIn("semgrep-frappe", layers.enabled_jobs(self.repo))
+		self.assertIn("pii-scan", layers.enabled_jobs(self.repo))
+
 
 class SyncSkillsTest(unittest.TestCase):
 	def setUp(self):

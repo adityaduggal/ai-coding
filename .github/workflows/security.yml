@@ -1,0 +1,117 @@
+name: Security
+
+# Runs the security jobs that the repo's layers turn on (standards/security-ci.json).
+# Other repos call it at a pinned commit:
+#   jobs:
+#     security:
+#       uses: adityaduggal/ai-coding/.github/workflows/security.yml@<commit sha>
+#       with:
+#         ai_coding_ref: <the same commit sha>
+on:
+  workflow_call:
+    inputs:
+      ai_coding_ref:
+        description: Commit of ai-coding whose scripts and standards to use. Pass the same sha as in `uses`.
+        type: string
+        default: master
+  push:
+    branches: [master]
+  pull_request:
+
+env:
+  # The ai-coding scripts: this repo itself, or a checkout of ai-coding at the called commit.
+  AIC: ${{ github.repository == 'adityaduggal/ai-coding' && '.' || '.ai-coding' }}
+  AIC_REF: ${{ inputs.ai_coding_ref || 'master' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        if: github.repository != 'adityaduggal/ai-coding'
+        with:
+          repository: adityaduggal/ai-coding
+          ref: ${{ env.AIC_REF }}
+          path: .ai-coding
+      - id: plan
+        run: |
+          jobs=$(python3 "$AIC/scripts/lib/layers.py" . --jobs)
+          echo "Security jobs for this repo: $jobs"
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+
+  pii-scan:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'pii-scan')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        if: github.repository != 'adityaduggal/ai-coding'
+        with:
+          repository: adityaduggal/ai-coding
+          ref: ${{ env.AIC_REF }}
+          path: .ai-coding
+      - name: Scan changed files for personal ID numbers
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$BASE_REF" ]; then base="origin/$BASE_REF"
+          elif [ -n "$BEFORE" ] && ! echo "$BEFORE" | grep -q '^0*$'; then base="$BEFORE"
+          else base="HEAD~1"; fi
+          git diff --name-only --diff-filter=AM -z "$base" HEAD -- . ':!.ai-coding' > changed
+          if [ ! -s changed ]; then echo "No changed files."; exit 0; fi
+          xargs -0 python3 "$AIC/scripts/pii-scan.py" < changed
+
+  gitleaks:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'gitleaks')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  pip-audit:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'pip-audit')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Audit pinned requirements
+        # Only pinned (==) lines are audited without resolving: frappe and erpnext come from the bench, not PyPI.
+        run: |
+          if [ ! -f requirements.txt ] || ! grep -qE '^[A-Za-z0-9_.-]+==' requirements.txt; then
+            echo "No pinned requirements to audit."; exit 0
+          fi
+          grep -E '^[A-Za-z0-9_.-]+==' requirements.txt > pinned.txt
+          pip install pip-audit
+          pip-audit --desc on --no-deps --disable-pip -r pinned.txt
+
+  semgrep-frappe:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'semgrep-frappe') && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      # Same as frappe/frappe version-16 linters.yml: only new findings in the pull request fail.
+      - name: Download Semgrep rules
+        run: git clone --depth 1 https://github.com/frappe/semgrep-rules.git frappe-semgrep-rules
+      - name: Run Semgrep rules
+        run: |
+          pip install semgrep
+          semgrep ci --config ./frappe-semgrep-rules/rules --config r/python.lang.correctness
