@@ -1,0 +1,21 @@
+# Which model runs each tier, for each provider. Tiers are used by
+# standards/workflows.yml. scripts/lib/workflows.py resolves a step to a model.
+#
+# To add a provider (Ollama, OpenRouter), add one entry with all three tiers.
+# No code changes.
+#
+#   large  plan, review
+#   mid    implement, docs
+#   small  search, check-env, test runner
+
+providers:
+  claude:
+    # Fable (claude-fable-5-2) can replace Opus for the large tier.
+    tiers:
+      large: claude-opus-5-5
+      mid: claude-sonnet-5-5
+      small: claude-haiku-5-5
+    how_to_read: >-
+      Claude Code: run a step in a subagent whose model is the tier value, or
+      switch the session with /model <tier value>. Pass the value as a model
+      alias or id.

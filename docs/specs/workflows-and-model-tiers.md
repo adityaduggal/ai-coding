@@ -116,7 +116,7 @@ Order matters. Each task is one commit, written test first.
   `check-env` as step 1; every tier is one of the three; every skill name
   exists in `standards/skills.json`; push, migrate and run-tests are
   `user_only`; the rendered file matches the YAML.
-- [ ] T7 Model tiers (#36): write `standards/models.yml` (provider `claude`
+- [x] T7 Model tiers (#36): write `standards/models.yml` (provider `claude`
   only) and `scripts/lib/workflows.py` with
   `resolve(workflow, step_id, provider)`. Test: every step of every
   workflow resolves for `claude`; an unknown provider raises.
