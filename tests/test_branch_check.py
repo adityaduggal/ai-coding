@@ -124,6 +124,22 @@ class BranchCheckTest(unittest.TestCase):
 		self.assertNotIn("--delete", result.stdout)
 		self.assertIn("git fetch --prune", result.stdout)
 
+	def test_remote_only_merged_branch_gets_a_delete_command(self):
+		head = self.branch("feat/10-o")
+		git(self.repo, "push", "-q", "origin", "feat/10-o")
+		git(self.repo, "branch", "-q", "-D", "feat/10-o")
+		self.set_prs("feat/10-o", [{"number": 15, "state": "MERGED", "headRefOid": head}])
+		result = self.run_check()
+		self.assertEqual(result.returncode, 1)
+		self.assertIn("git push origin --delete feat/10-o", result.stdout)
+
+	def test_remote_only_open_branch_is_left_alone(self):
+		head = self.branch("feat/11-p")
+		git(self.repo, "push", "-q", "origin", "feat/11-p")
+		git(self.repo, "branch", "-q", "-D", "feat/11-p")
+		self.set_prs("feat/11-p", [{"number": 16, "state": "OPEN", "headRefOid": head}])
+		self.assertEqual(self.run_check().returncode, 0)
+
 	def test_merged_branch_points_to_gh_poi(self):
 		head = self.branch("feat/9-m")
 		self.set_prs("feat/9-m", [{"number": 14, "state": "MERGED", "headRefOid": head}])

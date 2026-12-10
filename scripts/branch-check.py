@@ -13,6 +13,9 @@ version-N-hotfix) it says one of:
 - closed without a merge, or commits after the merge: decide what to do
 - no pull request: push it and open one, or delete it
 
+It also lists remote branches that have no local branch and a merged pull
+request, with the command to delete them.
+
 Usage:
 	branch-check.py [repo path]
 
@@ -43,6 +46,7 @@ def main(argv):
 		return 2
 	worktrees = worktree_paths(repo)
 	results = [(branch, *advice(repo, branch, repos, worktrees)) for branch in old_branches(repo)]
+	results += remote_only_results(repo, repos)
 	for branch, _, problem, commands in results:
 		print(f"{branch}: {problem}")
 		print("\n".join(f"  {command}" for command in commands))
@@ -80,6 +84,23 @@ def cleanup(branch, worktrees, remotes):
 	commands.append(f"git branch -D {branch}")
 	commands += [f"git push {remote} --delete {branch}" for remote in remotes]
 	return commands
+
+
+def remote_only_results(repo, repos):
+	"""Remote branches with no local branch whose pull request is merged: delete them."""
+	local = set(wc.git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads").split())
+	results = []
+	for ref in wc.git(repo, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/remotes").splitlines():
+		short, head = ref.split()
+		remote, _, branch = short.partition("/")
+		if not branch or branch == "HEAD" or branch in local or LONG_LIVED.match(branch):
+			continue
+		merged = [pr for name in repos for pr in wc.pull_requests(name, branch) if pr["state"] == "MERGED"]
+		if not merged or head not in {pr["headRefOid"] for pr in merged}:
+			continue
+		if remote in remotes_with(repo, branch):
+			results.append((f"{short} (remote only)", "merged", f"pull request #{merged[0]['number']} is merged", [f"git push {remote} --delete {branch}"]))
+	return results
 
 
 def old_branches(repo):
