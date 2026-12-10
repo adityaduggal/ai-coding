@@ -207,9 +207,32 @@ def check_command(command, cwd):
 	return decide(hits)
 
 
+def edit_env_failures(path, cwd):
+	"""Failure lines of check-env.py for an edit inside the repo, or [] (also when the script cannot run)."""
+	root = repo_root(cwd).resolve()
+	target = Path(os.path.expanduser(str(path)))
+	target = (Path(cwd) / target).resolve()
+	if root != target and root not in target.parents:
+		return []
+	result = subprocess.run([sys.executable, str(ROOT / "scripts" / "check-env.py"), str(root)], capture_output=True, text=True)
+	return result.stdout.strip().splitlines() if result.returncode == 1 else []
+
+
+EDIT_CHECKS = {"env-check": edit_env_failures}
+
+
 def check_edit(path, cwd):
 	rules = load_rules(layers.resolve(repo_root(cwd)))
-	hits = [r for r in rules if r.get("tool") == "edit" and re.search(r["path"], str(path))]
+	hits = []
+	for rule in rules:
+		if rule.get("tool") != "edit" or not re.search(rule["path"], str(path)):
+			continue
+		if rule.get("check"):
+			lines = EDIT_CHECKS[rule["check"]](path, cwd)
+			if not lines:
+				continue
+			rule = dict(rule, message=rule["message"] + " " + "; ".join(lines))
+		hits.append(rule)
 	return decide(hits)
 
 

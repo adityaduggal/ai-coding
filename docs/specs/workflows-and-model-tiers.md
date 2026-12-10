@@ -1,6 +1,6 @@
 ---
 title: Workflows and model tiers (epic #34), with enforced env check
-status: draft
+status: in-progress
 created: 2026-12-10
 updated: 2026-12-10
 ---
@@ -32,10 +32,11 @@ Spec: `docs/specs/frappe-apps-governance.md` §2 and §6.
    - Every workflow in `standards/workflows.yml` has `check-env` as step 1.
      A unit test fails if any workflow does not.
    - A guard rule in `standards/guardrails.json` (layer `frappe-app`)
-     denies file edits until the check has passed in this session. The
-     guard runs `check-env.py` once and caches a pass in the session
-     temp directory, keyed by repo path and the mtime of `.env`.
-     A failed check denies the edit and shows the failure lines.
+     denies file edits in the repo while `check-env.py` fails. The guard
+     runs the check on each edit, with no cache: the check is cheap and a
+     cache could hide a changed branch. Edits to `.env` and `.env.example`
+     stay allowed, so the user can fix them. The failure lines go into the
+     deny message.
 
 The guard keeps the existing rule: if the guard itself errors, it allows the
 action (`scripts/guard.py` docstring). A missing `.env` is not a guard
@@ -82,20 +83,20 @@ names from `standards/skills.json`.
 
 Order matters. Each task is one commit, written test first.
 
-- [ ] T1 Env standard (#30): write `standards/env.md` with the variables
+- [x] T1 Env standard (#30): write `standards/env.md` with the variables
   `BENCH_PATH, SITE, FRAPPE_MAJOR, PYTHON_VERSION, NODE_VERSION, GH_REPO,
   GIT_REMOTE, BASE_BRANCH`. State that none are secret and `.env` is
   git-ignored. Link it from `AGENTS.md`. Test: a test parses the variable
   list in `env.md` and compares it with `.env.example` (T2).
-- [ ] T2 Example file (#31): add `.env.example` here with the v13 values
+- [x] T2 Example file (#31): add `.env.example` here with the v13 values
   from the spec, and add `.env` to `.gitignore`. The app repos get their
   copy in their own PRs. Test: `git check-ignore .env` succeeds.
-- [ ] T3 Env loader (#32): `scripts/lib/env.py` with `load(repo) -> dict`
+- [x] T3 Env loader (#32): `scripts/lib/env.py` with `load(repo) -> dict`
   and `require(repo, names) -> dict` (raises `EnvError` with one line).
   Reuse the parse in `layers.read_env`: move it to `env.py` and import it
   from `layers.py`. Add `scripts/lib/env.sh` for shell scripts. Tests:
   missing `.env`, empty value, quoted value, process env wins.
-- [ ] T4 Env check (#50): `scripts/check-env.py [repo]`, Python 3.8, no
+- [x] T4 Env check (#50): `scripts/check-env.py [repo]`, Python 3.8, no
   dependencies. Implements the six checks in `rules/env-check.md`. Each
   check is a function `check_<name>(env, repo) -> list of str`.
   Tests use a temp fake bench (`apps/frappe/__init__.py` with
@@ -103,13 +104,12 @@ Order matters. Each task is one commit, written test first.
   repo. Cases: all good prints nothing and exits 0; wrong `SITE`, wrong
   `FRAPPE_MAJOR`, wrong `BASE_BRANCH`, wrong `GH_REPO` each print one line
   and exit 1; missing `.env`; variable in `.env.example` missing from `.env`.
-- [ ] T5 Gate in the guard: add check `env-check-passed` to
+- [x] T5 Gate in the guard: add check `env-check-passed` to
   `scripts/guard.py` and a rule in the `frappe-app` layer for `tool: edit`.
   The rule needs inline `tests` like the other rules. Cases: deny on a
-  failing env, allow after a pass, re-check when `.env` changes, allow
-  edits to `.env.example` and to files outside the repo.
-  Optional, same task: a SessionStart hook line in
-  `standards/claude-settings.json` that runs `check-env.py`.
+  failing env, allow on a good env, allow edits to `.env`, `.env.example`
+  and files outside the repo. No SessionStart hook: the guard already
+  runs the check.
 - [ ] T6 Workflows (#35): write `standards/workflows.yml` and
   `scripts/render-workflows.py` (with `--check`). Add the CI step. Link
   `standards/WORKFLOWS.md` from `AGENTS.md`. Tests: every workflow has

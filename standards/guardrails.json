@@ -69,6 +69,18 @@
 			}
 		],
 		"frappe-app": [
+			{
+				"id": "env-check",
+				"tool": "edit",
+				"path": "^(?!.*/\\.env[^/]*$).+",
+				"check": "env-check",
+				"action": "deny",
+				"message": "The env check failed (rules/env-check.md). Fix .env, then try again. Edits to .env and .env.example stay allowed.",
+				"tests": {
+					"deny": ["/home/u/app/pkg/a.py", "/home/u/app/README.md"],
+					"allow": ["/home/u/app/.env", "/home/u/app/.env.example"]
+				}
+			}
 		]
 	}
 }
