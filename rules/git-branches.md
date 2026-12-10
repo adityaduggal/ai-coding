@@ -57,6 +57,8 @@ python3 scripts/branch-check.py
 
 - It prints, for each old branch, what is left to do and the exact commands.
   It never runs them.
+- It also lists remote branches with no local branch and a merged PR, with
+  `git push origin --delete <branch>`.
 - The agent gives these commands to the user. The user merges and deletes
   (`gh pr merge` and `git branch -D` are the user's actions).
 - To delete all merged branches in one step the user runs `gh poi`
