@@ -13,7 +13,8 @@ These rules apply to every repo that uses ai-coding, for humans and for all agen
 Do the steps in this order. Deleting a remote branch first closes its PR without a merge.
 
 1. Squash-merge the PR on GitHub. The user does the merge.
-2. Check that GitHub shows the PR as merged: `gh pr view <n> --json state` returns `MERGED`.
+2. Run the worktree check: `python3 scripts/worktree-check.py <worktree path>`.
+   If it does not print "safe to remove", stop. Do not remove the worktree.
 3. End the agent session that owns the worktree. A running session locks its worktree.
 4. Remove the worktree: `git worktree remove <path>`.
 5. Delete the local branch: `git branch -D <branch>`.
@@ -21,6 +22,19 @@ Do the steps in this order. Deleting a remote branch first closes its PR without
 7. Update the base branch: `git pull`.
 
 An agent asks the user before it deletes a branch or a worktree.
+
+## Never remove a worktree without the check
+
+Run `scripts/worktree-check.py` before every `git worktree remove`, also when the user gives the command. Never use `git worktree remove --force` to skip a failed check.
+
+The check fails when one of these is true:
+
+- The path is the main checkout.
+- The worktree has uncommitted or untracked changes.
+- The branch has no merged PR. A closed, unmerged PR fails too.
+- The worktree has commits after the PR head.
+
+A squash merge makes new commits, so `git branch --merged` cannot tell if a branch is merged. The script asks GitHub instead.
 
 ## Repo setting
 

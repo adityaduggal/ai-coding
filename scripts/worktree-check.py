@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Check that a git worktree is safe to remove.
+
+A worktree is safe to remove only when all of these are true:
+
+1. It is a linked worktree, not the main checkout.
+2. It has no uncommitted or untracked changes.
+3. Its branch has a merged pull request on GitHub.
+4. Its HEAD is the head commit of that pull request, so no commit was made
+   after the merge.
+
+A squash merge makes new commits on the base branch, so "is the branch an
+ancestor of the base" does not work. The script asks GitHub instead.
+
+Usage:
+	worktree-check.py <worktree path>
+
+Prints "safe to remove" and exits 0, or prints one line per problem and
+exits 1. Set WORKTREE_CHECK_GH to use another gh binary (for tests).
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def git(path, *args):
+	return subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def github_repos(path):
+	"""GH_REPO from the environment, else every GitHub remote of the worktree."""
+	if os.environ.get("GH_REPO"):
+		return [os.environ["GH_REPO"]]
+	repos = []
+	for remote in git(path, "remote").split():
+		url = git(path, "remote", "get-url", remote)
+		match = re.search(r"github\.com[:/]([^/]+/[^/]+?)(\.git)?/?$", url)
+		if match and match.group(1) not in repos:
+			repos.append(match.group(1))
+	return repos
+
+
+def pull_requests(repo, branch):
+	gh = os.environ.get("WORKTREE_CHECK_GH", "gh")
+	out = subprocess.run(
+		[gh, "pr", "list", "-R", repo, "--head", branch, "--state", "all", "--json", "number,state,headRefOid"],
+		capture_output=True,
+		text=True,
+		check=True,
+	).stdout
+	return json.loads(out or "[]")
+
+
+def problems(path):
+	path = Path(path).resolve()
+	if git(path, "rev-parse", "--git-dir") == git(path, "rev-parse", "--git-common-dir"):
+		return [f"{path} is the main checkout, not a linked worktree"]
+
+	found = []
+	if git(path, "status", "--porcelain"):
+		found.append("it has uncommitted or untracked changes")
+
+	branch = git(path, "rev-parse", "--abbrev-ref", "HEAD")
+	head = git(path, "rev-parse", "HEAD")
+	repos = github_repos(path)
+	if not repos:
+		return [*found, "no GitHub remote found"]
+
+	prs = [pr for repo in repos for pr in pull_requests(repo, branch)]
+	repo = ", ".join(repos)
+	merged = [pr for pr in prs if pr["state"] == "MERGED"]
+	if not prs:
+		found.append(f"no pull request for branch {branch} in {repo}")
+	elif not merged:
+		states = ", ".join(f"#{pr['number']} {pr['state']}" for pr in prs)
+		found.append(f"the pull request is not merged ({states})")
+	elif head not in {pr["headRefOid"] for pr in merged}:
+		found.append(f"HEAD {head[:7]} is not in the merged pull request: commits were made after the merge")
+	return found
+
+
+def main(argv):
+	if len(argv) != 1:
+		print(__doc__)
+		return 2
+	found = problems(argv[0])
+	for problem in found:
+		print(f"worktree-check: {problem}")
+	if found:
+		print("Do not remove this worktree.")
+		return 1
+	print(f"worktree-check: {argv[0]} is safe to remove")
+	return 0
+
+
+if __name__ == "__main__":
+	sys.exit(main(sys.argv[1:]))
