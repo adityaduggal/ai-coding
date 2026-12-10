@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -121,6 +122,53 @@ class InlineRuleTests(unittest.TestCase):
 	def test_every_rule_passes_its_tests(self):
 		result = run("--test")
 		self.assertEqual(result.returncode, 0, result.stdout)
+
+
+class BranchStopTest(unittest.TestCase):
+	"""The hard stop: no new branch while branch-check.py finds an old one."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		base = Path(self.tmp.name)
+		self.repo = base / "repo"
+		self.repo.mkdir()
+		for args in (("init", "-q"), ("symbolic-ref", "HEAD", "refs/heads/main"), ("config", "user.email", "t@example.com"), ("config", "user.name", "t")):
+			git(self.repo, *args)
+		(self.repo / "a.txt").write_text("a\n")
+		git(self.repo, "add", "a.txt")
+		git(self.repo, "commit", "-q", "-m", "init")
+		self.gh = base / "gh"
+		self.gh.write_text("#!/bin/sh\necho '[]'\n")
+		self.gh.chmod(0o755)
+		self.env = unittest.mock.patch.dict(os.environ, {"WORKTREE_CHECK_GH": str(self.gh), "GH_REPO": "owner/demo"})
+		self.env.start()
+
+	def tearDown(self):
+		self.env.stop()
+		self.tmp.cleanup()
+
+	def check(self, command):
+		return run("--check", command, "--cwd", str(self.repo))
+
+	def test_new_branch_is_allowed_when_no_old_branch_exists(self):
+		self.assertEqual(self.check("git checkout -b feat/2-x").returncode, 0)
+
+	def test_new_branch_is_denied_while_an_old_branch_has_no_pr(self):
+		git(self.repo, "branch", "feat/1-old")
+		for command in ("git checkout -b feat/2-x", "git switch -c feat/2-x", f"git worktree add {self.repo}/../w"):
+			result = self.check(command)
+			self.assertEqual(result.returncode, 2, command)
+			self.assertIn("old-branches-unfinished", result.stdout)
+
+	def test_other_git_commands_are_allowed_while_an_old_branch_exists(self):
+		git(self.repo, "branch", "feat/1-old")
+		self.assertEqual(self.check("git checkout feat/1-old").returncode, 0)
+		self.assertEqual(self.check("git status").returncode, 0)
+
+	def test_clean_is_user_only(self):
+		result = self.check("python3 scripts/branch-check.py --clean --yes")
+		self.assertEqual(result.returncode, 2)
+		self.assertIn("branch-clean-user-only", result.stdout)
 
 
 if __name__ == "__main__":

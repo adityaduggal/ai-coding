@@ -159,7 +159,14 @@ def check_no_pii(seg, cwd):
 	return any(pii.scan_text(text, patterns) for text in texts)
 
 
+def check_old_branches(seg, cwd):
+	"""Fire when branch-check.py finds an unfinished branch. If it cannot run, do not fire."""
+	result = subprocess.run([sys.executable, str(ROOT / "scripts" / "branch-check.py"), str(cwd)], capture_output=True, text=True)
+	return result.returncode == 1
+
+
 CHECKS = {
+	"old-branches": check_old_branches,
 	"worktree-merged": check_worktree_merged,
 	"paths-outside-temp": check_paths_outside_temp,
 	"no-pii": check_no_pii,
