@@ -122,12 +122,12 @@ Order matters. Each task is one commit, written test first.
   workflow resolves for `claude`; an unknown provider raises.
 - [ ] T8 frappe-v13 skill (#37): in `rigpl-erpnext` and `rohit-common`, on
   a branch from `version-13`, merge `rigpl-v13` and `frappe-dev` into
-  `.agents/skills/frappe-v13/`, then open one PR per app. In ai-coding,
-  remove `rigpl-v13` and `frappe-dev` from every layer in
-  `standards/skills.json` and note the location in
-  `docs/developer/layers.md`. Test: `tests/test_sync_skills.py` no longer
-  lists the old names.
-- [ ] T9 Token check: run `scripts/token-report.py . --repo-only --max 5000`
+  `.agents/skills/frappe-v13/`, then open one PR per app. This part is
+  outside this repo and waits for a session in each app. ai-coding side,
+  done: `frappe-v13` is in `external_skills` of `workflows.yml`, the old
+  skills were never in `standards/skills.json`, and `layers.md` names the
+  new location.
+- [x] T9 Token check: run `scripts/token-report.py . --repo-only --max 5000`
   after T6 to T8. Fix any overflow.
 
 Not in this plan: #38 (v14, v15, v16 overlays). It waits for an upgrade.
