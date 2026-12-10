@@ -14,18 +14,18 @@
 			},
 			{
 				"id": "git-push-protected",
-				"match": "^git\\b.*\\bpush\\b.*\\s(\\S+:)?(master|main|version-\\d+)(\\s|$)",
+				"match": "^git\\b.*\\bpush\\b.*\\s(\\S+:)?(master|main|version-\\d+(-hotfix)?)(\\s|$)",
 				"action": "deny",
-				"message": "Do not push to master, main or a version branch. Push a feature branch and open a pull request.",
+				"message": "Do not push to master, main, a version branch or a hotfix branch. Push a feature branch and open a pull request.",
 				"tests": {
-					"deny": ["git push origin master", "git push upstream HEAD:version-13", "git push origin main"],
-					"allow": ["git push origin feat/13-version-13-notes", "git push -u origin docs/x"]
+					"deny": ["git push origin master", "git push upstream HEAD:version-13", "git push origin main", "git push origin version-13-hotfix"],
+					"allow": ["git push origin feat/13-version-13-notes", "git push -u origin docs/x", "git push origin fix/1-version-13-hotfix-notes"]
 				}
 			},
 			{
 				"id": "git-push-from-protected-branch",
 				"match": "^git\\b.*\\bpush(\\s+(-u|--set-upstream|origin|upstream))*\\s*$",
-				"when_branch": "^(master|main|version-\\d+)$",
+				"when_branch": "^(master|main|version-\\d+(-hotfix)?)$",
 				"action": "deny",
 				"message": "This push would send the current protected branch. Work on a feature branch.",
 				"tests": {

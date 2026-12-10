@@ -4,9 +4,25 @@ These rules apply to every repo that uses ai-coding, for humans and for all agen
 
 ## Keep only the long-lived branches
 
-- The long-lived branches are `master` (or `main`) and the `version-N` branches.
+- The long-lived branches are `master` (or `main`), the `version-N` branches
+  and the `version-N-hotfix` branches.
 - Every other branch is short-lived. Delete it when its work is merged.
 - Do not keep a branch "for later". A closed, unmerged PR keeps its commits on GitHub.
+
+## Frappe apps: the hotfix model
+
+Frappe and ERPNext use this model. The apps use it too.
+
+| Branch | Use | Gets changes from |
+|---|---|---|
+| `version-N-hotfix` | Default branch. Every PR targets it. | Squash-merged PRs from short-lived branches |
+| `version-N` | Released code. Each release gets a tag `vN.x.y`. | A release PR from `version-N-hotfix` |
+| older `version-N` | Frozen. | Nothing |
+
+- Branch short-lived work off `version-N-hotfix`: `<type>/<issue#>-<slug>`.
+- No backports. Work on the current version only. When the apps move to a
+  new version, the old version branches are frozen.
+- Nobody pushes to `version-N` or `version-N-hotfix` directly. The guard blocks it.
 
 ## Finish a branch in this order
 
