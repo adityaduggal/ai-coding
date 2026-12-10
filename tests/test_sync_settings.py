@@ -1,0 +1,93 @@
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts" / "sync-settings.py"
+spec = importlib.util.spec_from_file_location("sync_settings", SCRIPT)
+sync = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sync)
+
+GUARD = {"matcher": "Bash|Edit", "hooks": [{"type": "command", "command": 'python3 "$HOME/ai-coding/scripts/guard.py"'}]}
+RTK = {"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]}
+
+
+class MergeTest(unittest.TestCase):
+	def test_keeps_personal_keys(self):
+		out = sync.merge({"theme": "dark", "model": "sonnet"}, {"worktree": {"baseRef": "head"}})
+		self.assertEqual(out, {"theme": "dark", "model": "sonnet", "worktree": {"baseRef": "head"}})
+
+	def test_list_keeps_own_items(self):
+		out = sync.merge({"permissions": {"deny": ["Bash(a)"]}}, {"permissions": {"deny": ["Bash(b)"]}})
+		self.assertEqual(out["permissions"]["deny"], ["Bash(a)", "Bash(b)"])
+
+	def test_hook_with_old_absolute_path_is_replaced_and_ordered_first(self):
+		home = os.path.expanduser("~")
+		old = {"matcher": "Bash", "hooks": [{"type": "command", "command": f"python3 {home}/ai-coding/scripts/guard.py"}]}
+		mine = {"matcher": "Read", "hooks": [{"type": "command", "command": "my-hook"}]}
+		out = sync.merge({"hooks": {"PreToolUse": [mine, RTK, old]}}, {"hooks": {"PreToolUse": [GUARD, RTK]}})
+		self.assertEqual(out["hooks"]["PreToolUse"], [GUARD, RTK, mine])
+
+	def test_merge_is_idempotent(self):
+		once = sync.merge({"hooks": {"PreToolUse": [RTK]}}, {"hooks": {"PreToolUse": [GUARD, RTK]}})
+		self.assertEqual(sync.merge(once, {"hooks": {"PreToolUse": [GUARD, RTK]}}), once)
+
+
+class CliTest(unittest.TestCase):
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.env = dict(os.environ, CLAUDE_CONFIG_DIR=self.tmp.name)
+		self.settings = Path(self.tmp.name) / "settings.json"
+		self.settings.write_text(json.dumps({"theme": "dark"}))
+
+	def tearDown(self):
+		self.tmp.cleanup()
+
+	def run_script(self, *args):
+		return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=self.env)
+
+	def test_check_then_write_then_up_to_date(self):
+		self.assertEqual(self.run_script("--global", "--check").returncode, 1)
+		self.assertEqual(json.loads(self.settings.read_text()), {"theme": "dark"})
+		self.assertEqual(self.run_script("--global").returncode, 0)
+		data = json.loads(self.settings.read_text())
+		self.assertEqual(data["theme"], "dark")
+		self.assertIn("guard.py", data["hooks"]["PreToolUse"][0]["hooks"][0]["command"])
+		self.assertTrue(Path(str(self.settings) + ".bak").exists())
+		self.assertEqual(self.run_script("--global", "--check").returncode, 0)
+
+	def test_repo_without_type_settings_is_left_alone(self):
+		repo = Path(self.tmp.name) / "repo"
+		repo.mkdir()
+		subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+		self.assertEqual(self.run_script(str(repo)).returncode, 0)
+		self.assertFalse((repo / ".claude" / "settings.json").exists())
+
+
+class StatuslineTest(unittest.TestCase):
+	def run_line(self, data):
+		env = dict(os.environ, NO_COLOR="1")
+		out = subprocess.run([sys.executable, str(ROOT / "scripts" / "statusline.py")], input=json.dumps(data), capture_output=True, text=True, env=env)
+		return out.stdout.strip()
+
+	def test_shows_model_effort_and_context(self):
+		line = self.run_line({"workspace": {"current_dir": "/x/repo"}, "model": {"display_name": "Opus 5.5"}, "effort": {"level": "high"},
+			"context_window": {"used_percentage": 42.4, "total_input_tokens": 84800, "context_window_size": 200000}})
+		self.assertEqual(line, "repo | Opus 5.5 | effort:high | ctx 42% 85k/200k")
+
+	def test_warns_to_compact_from_80_percent(self):
+		self.assertTrue(self.run_line({"context_window": {"used_percentage": 85}}).endswith("ctx 85% /compact"))
+
+	def test_bad_input_still_prints_a_line(self):
+		env = dict(os.environ, NO_COLOR="1")
+		out = subprocess.run([sys.executable, str(ROOT / "scripts" / "statusline.py")], input="nope", capture_output=True, text=True, env=env)
+		self.assertIn("ctx n/a", out.stdout)
+
+
+if __name__ == "__main__":
+	unittest.main()
