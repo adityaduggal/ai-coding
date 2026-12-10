@@ -62,18 +62,21 @@ as `sync-agent-files.py --check`.
 ### Model tiers
 
 `standards/models.yml` maps each tier to a model for each provider:
-`claude` (Opus or Fable, Sonnet, Haiku), `ollama` and `openrouter`.
+`claude` only (Opus or Fable, Sonnet, Haiku). Decision: no open models
+yet. The format allows more providers later without a code change.
 It also has a short `how_to_read` note for each agent tool.
 `scripts/lib/workflows.py` has `resolve(workflow, step_id, provider)`, which
 returns the model. A test proves that every step of every workflow resolves
-for every provider. This meets "each step resolves to a model".
+for the `claude` provider. This meets "each step resolves to a model".
 
 ### frappe-v13 skill
 
 One `frappe-v13` overlay skill replaces `rigpl-v13` and `frappe-dev`. It
 holds only the v13 differences: Python 3.8, no Pilot, patch re-run rule.
-It loads in layer `frappe-app:13` in `standards/skills.json`. `sync-skills`
-already reads that file.
+Decision: it lives in the `version-13` branch of each app repo, under
+`.agents/skills/frappe-v13/`, not in ai-coding. It travels with the code it
+describes, and other branches never see it. ai-coding only drops the two old
+names from `standards/skills.json`.
 
 ## Tasks
 
@@ -113,30 +116,29 @@ Order matters. Each task is one commit, written test first.
   `check-env` as step 1; every tier is one of the three; every skill name
   exists in `standards/skills.json`; push, migrate and run-tests are
   `user_only`; the rendered file matches the YAML.
-- [ ] T7 Model tiers (#36): write `standards/models.yml` and
-  `scripts/lib/workflows.py` with `resolve(workflow, step_id, provider)`.
-  Test: every step of every workflow resolves for `claude`, `ollama` and
-  `openrouter`; an unknown provider raises.
-- [ ] T8 frappe-v13 skill (#37): merge `rigpl-v13` and `frappe-dev` into one
-  `frappe-v13` skill in `~/.agents/skills`, then list it under
-  `frappe-app:13` in `standards/skills.json`. Remove the two old names
-  from every layer. Test: `tests/test_sync_skills.py` case for the layer.
-  The skill files live outside this repo, so list the new skill source
-  (or move it into the repo) as the first decision of this task.
+- [ ] T7 Model tiers (#36): write `standards/models.yml` (provider `claude`
+  only) and `scripts/lib/workflows.py` with
+  `resolve(workflow, step_id, provider)`. Test: every step of every
+  workflow resolves for `claude`; an unknown provider raises.
+- [ ] T8 frappe-v13 skill (#37): in `rigpl-erpnext` and `rohit-common`, on
+  a branch from `version-13`, merge `rigpl-v13` and `frappe-dev` into
+  `.agents/skills/frappe-v13/`, then open one PR per app. In ai-coding,
+  remove `rigpl-v13` and `frappe-dev` from every layer in
+  `standards/skills.json` and note the location in
+  `docs/developer/layers.md`. Test: `tests/test_sync_skills.py` no longer
+  lists the old names.
 - [ ] T9 Token check: run `scripts/token-report.py . --repo-only --max 5000`
   after T6 to T8. Fix any overflow.
 
 Not in this plan: #38 (v14, v15, v16 overlays). It waits for an upgrade.
 Leave #38 open, and keep the `skills` and `layers` format ready for it.
 
+## Decisions
+
+- T5 guard denies edits when the env check fails.
+- The `frappe-v13` skill lives in the `version-13` branch of each app.
+- No open models in `models.yml` for now.
+
 ## Open Questions
 
-- T5: is a guard that denies edits too strict while the user fixes `.env`?
-  The alternative is `ask` instead of `deny`. Recommendation: `deny`,
-  because a wrong env is the failure this plan exists to stop, and the user
-  fixes `.env` in one step.
-- T8: where does the `frappe-v13` source live? Recommendation: in this repo
-  under `skills/frappe-v13/`, so it has a PR and a test, and `sync-skills`
-  copies it to the store.
-- Which open models go in `models.yml` first (the governance spec asks the
-  same)? Recommendation: one Ollama and one OpenRouter entry, as #36 says.
+None.
