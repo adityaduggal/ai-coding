@@ -117,6 +117,17 @@ class CheckEnvTest(unittest.TestCase):
 		git(self.repo, "commit", "-q", "--allow-empty", "-m", "unrelated")
 		self.assert_one_failure("BASE_BRANCH")
 
+	def test_missing_example_file_is_one_clear_failure(self):
+		(self.repo / ".env.example").unlink()
+		self.assert_one_failure("env-sync.py")
+
+	def test_required_variables_do_not_depend_on_the_example(self):
+		(self.repo / ".env.example").write_text("SITE=x\n")
+		(self.repo / ".env").write_text("SITE=dev.local\n")
+		result = self.run_check()
+		self.assertEqual(result.returncode, 1)
+		self.assertIn("BENCH_PATH", result.stdout)
+
 	def test_wrong_gh_repo(self):
 		self.write_env({"GH_REPO": "someone/else"})
 		self.assert_one_failure("GH_REPO")

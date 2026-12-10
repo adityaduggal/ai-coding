@@ -18,6 +18,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import env  # noqa: E402
 
+REQUIRED = [
+	"BENCH_PATH", "SITE", "FRAPPE_MAJOR", "PYTHON_VERSION",
+	"NODE_VERSION", "GH_REPO", "GIT_REMOTE", "BASE_BRANCH",
+]
 KEY = re.compile(r"^\s*(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=", re.M)
 
 
@@ -120,7 +124,9 @@ def failures(repo):
 	example = repo / ".env.example"
 	if not env.env_file(repo):
 		return [".env not found: copy .env.example to .env and set the values"]
-	names = KEY.findall(example.read_text()) if example.is_file() else []
+	if not example.is_file():
+		return [".env.example not found: run python3 ~/ai-coding/scripts/env-sync.py %s --init" % repo]
+	names = REQUIRED + [k for k in KEY.findall(example.read_text()) if k not in REQUIRED]
 	try:
 		values = env.require(repo, names)
 	except env.EnvError as error:
