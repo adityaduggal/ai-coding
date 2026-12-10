@@ -88,6 +88,14 @@ class RepoTest(unittest.TestCase):
 		self.assertEqual(result.returncode, 2)
 		self.assertIn("worktree-remove-unmerged", result.stdout)
 
+	def test_pii_in_issue_body_and_body_file(self):
+		pan = "".join(["Z", "Z", "Z", "P", "Z", "9", "9", "9", "9", "Z"])
+		self.assertEqual(run("--check", f"gh issue create --title t --body 'pan {pan}'", "--cwd", str(self.plain)).returncode, 2)
+		body = self.plain / "body.md"
+		body.write_text(f"pan {pan}\n")
+		self.assertEqual(run("--check", "gh pr comment 5 --body-file body.md", "--cwd", str(self.plain)).returncode, 2)
+		self.assertEqual(run("--check", "gh issue create --title t --body clean", "--cwd", str(self.plain)).returncode, 0)
+
 	def test_edit_of_core_denied_in_frappe_app(self):
 		self.assertEqual(run("--check-edit", "/b/apps/frappe/frappe/x.py", "--cwd", str(self.app)).returncode, 2)
 		self.assertEqual(run("--check-edit", "/b/apps/frappe/frappe/x.py", "--cwd", str(self.plain)).returncode, 0)

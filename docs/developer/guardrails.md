@@ -16,6 +16,7 @@ the rules of its layers (`docs/developer/layers.md`): every repo gets
 | global | `git worktree remove --force` | deny |
 | global | `git worktree remove` when `worktree-check.py` fails | deny |
 | global | `rm -r` outside a temp dir | deny |
+| global | PAN, Aadhaar or bank account number in a `gh` post, `gh api` call or commit message | deny |
 | global | `git reset --hard`, `git branch -D`, `gh pr merge` | ask |
 | frappe-app | `bench migrate`, `backup`, `run-tests`, `drop-site`, `reinstall`, `restore`, `update` | deny |
 | frappe-app | `bench ... --force` | deny |
@@ -54,6 +55,28 @@ Other agent tools call the CLI and read the exit code (0 allow, 1 ask, 2 deny):
 python3 scripts/guard.py --check "bench --site s migrate" --cwd ~/v12/apps/rigpl_erpnext
 python3 scripts/guard.py --check-edit ~/v12/apps/frappe/frappe/__init__.py --cwd ~/v12/apps/rigpl_erpnext
 ```
+
+## Personal ID scan
+
+`scripts/pii-scan.py` finds PAN, Aadhaar (with its checksum) and bank account
+numbers (only next to a word such as "account"). The patterns are in
+`standards/pii.json`. The output names the pattern and the line, never the number.
+
+- The guard runs it on `gh` posts, `gh api` calls, commit messages and `--body-file` files.
+- pre-commit runs it on staged files. Add this to an app's `.pre-commit-config.yaml`:
+
+```yaml
+- repo: https://github.com/adityaduggal/ai-coding
+  rev: <pinned commit sha>
+  hooks:
+    - id: pii-scan
+```
+
+A line with `pii-scan: ignore` is skipped. Use it only for test data. Test
+data never holds a real-looking ID: the tests build them at runtime.
+
+Secrets (keys, tokens, passwords) are found by gitleaks, which goes into the
+pre-commit base with #15.
 
 ## Add a rule
 

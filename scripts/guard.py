@@ -22,6 +22,7 @@ tools that have no Claude Code hooks.
 If the guard itself fails, it allows the action and prints the error on
 stderr, so a bug cannot lock the agent out.
 """
+import importlib.util
 import json
 import os
 import re
@@ -143,7 +144,26 @@ def check_paths_outside_temp(seg, cwd):
 	return False
 
 
-CHECKS = {"worktree-merged": check_worktree_merged, "paths-outside-temp": check_paths_outside_temp}
+def check_no_pii(seg, cwd):
+	"""Fire when the command text, or a file it posts, holds a personal ID number."""
+	spec = importlib.util.spec_from_file_location("pii_scan", ROOT / "scripts" / "pii-scan.py")
+	pii = importlib.util.module_from_spec(spec)
+	spec.loader.exec_module(pii)
+	patterns = pii.load()
+	texts = [" ".join(seg)]
+	for flag in ("--body-file", "-F", "--file"):
+		if flag in seg[:-1]:
+			path = Path(cwd) / os.path.expanduser(seg[seg.index(flag) + 1])
+			if path.is_file():
+				texts.append(path.read_text(errors="replace"))
+	return any(pii.scan_text(text, patterns) for text in texts)
+
+
+CHECKS = {
+	"worktree-merged": check_worktree_merged,
+	"paths-outside-temp": check_paths_outside_temp,
+	"no-pii": check_no_pii,
+}
 
 
 def load_rules(layer_names):

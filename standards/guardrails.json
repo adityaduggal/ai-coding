@@ -66,6 +66,17 @@
 				}
 			},
 			{
+				"id": "no-pii-in-posts",
+				"match": "^(gh\\s+(issue|pr|release)\\s+(create|edit|comment|review)\\b|gh\\s+api\\b|git\\b.*\\bcommit\\b)",
+				"check": "no-pii",
+				"action": "deny",
+				"message": "The text holds a PAN, Aadhaar or bank account number, and the repos are public. Remove the number (scripts/pii-scan.py).",
+				"tests": {
+					"match": ["gh issue create -R o/r --title t --body b", "gh pr comment 5 --body-file f.md", "git commit -m msg"],
+					"allow": ["gh issue view 5", "git log --oneline"]
+				}
+			},
+			{
 				"id": "git-reset-hard",
 				"match": "^git\\b.*\\breset\\b.*\\s--hard(\\s|$)",
 				"action": "ask",

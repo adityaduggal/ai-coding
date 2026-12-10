@@ -1,0 +1,11 @@
+# Hooks that other repos can use from ai-coding:
+#   - repo: https://github.com/adityaduggal/ai-coding
+#     rev: <pinned commit sha>
+#     hooks:
+#       - id: pii-scan
+- id: pii-scan
+  name: Personal ID numbers (PAN, Aadhaar, bank account)
+  description: Fails when a staged file holds a personal ID number. See standards/pii.json.
+  entry: scripts/pii-scan.py
+  language: script
+  types: [text]
