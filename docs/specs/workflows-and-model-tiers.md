@@ -104,13 +104,13 @@ Order matters. Each task is one commit, written test first.
   repo. Cases: all good prints nothing and exits 0; wrong `SITE`, wrong
   `FRAPPE_MAJOR`, wrong `BASE_BRANCH`, wrong `GH_REPO` each print one line
   and exit 1; missing `.env`; variable in `.env.example` missing from `.env`.
-- [x] T5 Gate in the guard: add check `env-check-passed` to
+- [x] T5 Gate in the guard: add edit check `env-check` to
   `scripts/guard.py` and a rule in the `frappe-app` layer for `tool: edit`.
   The rule needs inline `tests` like the other rules. Cases: deny on a
   failing env, allow on a good env, allow edits to `.env`, `.env.example`
   and files outside the repo. No SessionStart hook: the guard already
   runs the check.
-- [ ] T6 Workflows (#35): write `standards/workflows.yml` and
+- [x] T6 Workflows (#35): write `standards/workflows.yml` and
   `scripts/render-workflows.py` (with `--check`). Add the CI step. Link
   `standards/WORKFLOWS.md` from `AGENTS.md`. Tests: every workflow has
   `check-env` as step 1; every tier is one of the three; every skill name
