@@ -24,4 +24,4 @@ An agent asks the user before it deletes a branch or a worktree.
 
 ## Repo setting
 
-Turn on "Automatically delete head branches" in each repo. GitHub then deletes the remote branch at merge time, and step 6 is not necessary.
+"Automatically delete head branches" is on in ai-coding, rigpl-erpnext and rohit-common. GitHub deletes the remote branch at merge time, so step 6 is only for a repo without this setting. Turn it on in each new repo.

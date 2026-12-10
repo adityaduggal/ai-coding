@@ -93,6 +93,11 @@ BASE_BRANCH=version-13
 Scripts and `AGENTS.md` read these values. `FRAPPE_MAJOR` selects the
 lint overlay and the skill overlay.
 
+Before the first code change of a session, run `scripts/check-env.py`.
+It fails when a variable is missing or does not match the real bench,
+site, branch, remote, Python or node. The rule is in `rules/env-check.md`.
+Each workflow in `standards/workflows.yml` starts with this check.
+
 ### 3. Lint and pre-commit: the v16 toolchain with a py38 overlay
 
 `standards/frappe/base/` holds the frappe version-16 files without change:
@@ -205,7 +210,7 @@ Each epic and sub-issue is a GitHub issue in ai-coding:
 - [ ] E2 Git standards: #8 (#9–#13)
 - [ ] E3 Lint and pre-commit: #14 (#15–#23)
 - [ ] E4 Versions and requirements: #24 (#25–#28)
-- [ ] E5 WSL environment: #29 (#30–#33)
+- [ ] E5 WSL environment: #29 (#30–#33, #50)
 - [ ] E6 Workflows and models: #34 (#35–#38)
 - [ ] E7 Documentation workflow: #39 (#40–#42)
 - [ ] E8 Token budget and on-demand skills: #43 (#44–#48)
