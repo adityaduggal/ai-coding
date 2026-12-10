@@ -20,8 +20,24 @@
 				"deny": [
 					"Bash(git push --force *)",
 					"Bash(git push -f *)",
+					"Bash(git push*--force*)",
+					"Bash(git push* -f)",
+					"Bash(git push* -f *)",
+					"Bash(git -C * push*--force*)",
+					"Bash(git -C * push* -f)",
+					"Bash(git -C * push* -f *)",
 					"Bash(git worktree remove --force *)",
-					"Bash(git worktree remove -f *)"
+					"Bash(git worktree remove -f *)",
+					"Bash(git worktree remove*--force*)",
+					"Bash(git worktree remove* -f)",
+					"Bash(git worktree remove* -f *)"
+				],
+				"ask": [
+					"Bash(git reset --hard*)",
+					"Bash(git * reset --hard*)",
+					"Bash(git branch -D *)",
+					"Bash(git * branch -D *)",
+					"Bash(gh pr merge *)"
 				]
 			},
 			"worktree": {"baseRef": "head"}
@@ -54,16 +70,29 @@
 					"Bash(bench --site * execute *)"
 				],
 				"deny": [
-					"Bash(bench --site * migrate *)",
-					"Bash(bench --site * run-tests *)",
-					"Bash(bench --site * run-parallel-tests *)",
-					"Bash(bench --site * backup *)",
-					"Bash(bench --site * reinstall *)",
-					"Bash(bench --site * restore *)",
-					"Bash(bench backup *)",
-					"Bash(bench migrate *)",
-					"Bash(bench drop-site *)",
-					"Bash(bench update *)"
+					"Bash(bench migrate*)",
+					"Bash(bench * migrate*)",
+					"Bash(bench backup*)",
+					"Bash(bench * backup*)",
+					"Bash(bench run-tests*)",
+					"Bash(bench * run-tests*)",
+					"Bash(bench run-parallel-tests*)",
+					"Bash(bench * run-parallel-tests*)",
+					"Bash(bench drop-site*)",
+					"Bash(bench * drop-site*)",
+					"Bash(bench reinstall*)",
+					"Bash(bench * reinstall*)",
+					"Bash(bench restore*)",
+					"Bash(bench * restore*)",
+					"Bash(bench partial-restore*)",
+					"Bash(bench * partial-restore*)",
+					"Bash(bench update*)",
+					"Bash(bench * update*)",
+					"Bash(bench setup requirements*)",
+					"Bash(bench * setup requirements*)",
+					"Bash(bench*--force*)",
+					"Edit(**/apps/frappe/**)",
+					"Edit(**/apps/erpnext/**)"
 				]
 			}
 		}

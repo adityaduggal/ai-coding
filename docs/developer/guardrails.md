@@ -11,17 +11,18 @@ the rules of its layers (`docs/developer/layers.md`): every repo gets
 
 | Layer | Rule | Action |
 |---|---|---|
-| global | force-push | deny |
 | global | push to `master`, `main` or `version-N`, also a bare `git push` on one | deny |
-| global | `git worktree remove --force` | deny |
 | global | `git worktree remove` when `worktree-check.py` fails | deny |
 | global | `rm -r` outside a temp dir | deny |
 | global | PAN, Aadhaar or bank account number in a `gh` post, `gh api` call or commit message | deny |
 | global | start a branch (`checkout -b`, `switch -c`, `worktree add`, `branch <name>`) while `branch-check.py` finds an old branch | deny |
-| global | `git reset --hard`, `git branch -D`, `gh pr merge` | ask |
-| frappe-app | `bench migrate`, `backup`, `run-tests`, `drop-site`, `reinstall`, `restore`, `update` | deny |
-| frappe-app | `bench ... --force` | deny |
-| frappe-app | edit a file in `apps/frappe` or `apps/erpnext` | deny |
+
+The guard keeps only the rules that need more than a command pattern: the
+current branch, a check script, a path or a scan. Plain "never run X" rules are
+Claude Code permissions in `standards/claude-settings.json` (force-push,
+`git worktree remove --force`, `reset --hard`, `branch -D`, `gh pr merge`, the
+`bench` commands the user runs, and edits in `apps/frappe` and `apps/erpnext`).
+`tests/test_settings_permissions.py` checks them. See `docs/specs/permissions-over-guard.md`.
 
 ## How a command is checked
 

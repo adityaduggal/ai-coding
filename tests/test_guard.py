@@ -63,21 +63,16 @@ class RepoTest(unittest.TestCase):
 	def tearDown(self):
 		self.tmp.cleanup()
 
-	def test_bench_denied_only_in_frappe_app(self):
-		self.assertEqual(run("--check", "bench --site s migrate", "--cwd", str(self.app)).returncode, 2)
-		self.assertEqual(run("--check", "bench --site s migrate", "--cwd", str(self.plain)).returncode, 0)
-
 	def test_branch_condition(self):
 		self.assertEqual(run("--check", "git push", "--cwd", str(self.app)).returncode, 2)
 		self.assertEqual(run("--check", "git push", "--cwd", str(self.plain)).returncode, 0)
 
-	def test_ask_rule(self):
-		self.assertEqual(run("--check", "gh pr merge 5", "--cwd", str(self.plain)).returncode, 1)
-
 	def test_deny_beats_ask(self):
-		result = run("--check", "gh pr merge 5 && git push --force", "--cwd", str(self.plain))
-		self.assertEqual(result.returncode, 2)
-		self.assertIn("git-force-push", result.stdout)
+		hits = [{"id": "a", "action": "ask", "message": "m"}, {"id": "d", "action": "deny", "message": "n"}]
+		action, reason = guard.decide(hits)
+		self.assertEqual(action, "deny")
+		self.assertIn("[d]", reason)
+		self.assertNotIn("[a]", reason)
 
 	def test_rm_inside_temp_is_allowed(self):
 		target = Path(tempfile.gettempdir()) / "guard-test-dir"
@@ -97,12 +92,8 @@ class RepoTest(unittest.TestCase):
 		self.assertEqual(run("--check", "gh pr comment 5 --body-file body.md", "--cwd", str(self.plain)).returncode, 2)
 		self.assertEqual(run("--check", "gh issue create --title t --body clean", "--cwd", str(self.plain)).returncode, 0)
 
-	def test_edit_of_core_denied_in_frappe_app(self):
-		self.assertEqual(run("--check-edit", "/b/apps/frappe/frappe/x.py", "--cwd", str(self.app)).returncode, 2)
-		self.assertEqual(run("--check-edit", "/b/apps/frappe/frappe/x.py", "--cwd", str(self.plain)).returncode, 0)
-
 	def test_hook_output_format(self):
-		payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push -f"}, "cwd": str(self.plain)})
+		payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push origin master"}, "cwd": str(self.plain)})
 		out = json.loads(run(stdin=payload).stdout)["hookSpecificOutput"]
 		self.assertEqual(out["permissionDecision"], "deny")
 		self.assertEqual(out["hookEventName"], "PreToolUse")
