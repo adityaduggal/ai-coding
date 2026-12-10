@@ -103,10 +103,22 @@ class FrappeAppLayerTest(unittest.TestCase):
 
 
 class StatuslineTest(unittest.TestCase):
-	def run_line(self, data):
+	def run_line(self, data, threshold=None):
 		env = dict(os.environ, NO_COLOR="1")
+		env.pop("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", None)
+		if threshold:
+			env["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"] = threshold
 		out = subprocess.run([sys.executable, str(ROOT / "scripts" / "statusline.py")], input=json.dumps(data), capture_output=True, text=True, env=env)
 		return out.stdout.strip()
+
+	def test_compact_hint_follows_the_auto_compact_threshold(self):
+		self.assertTrue(self.run_line({"context_window": {"used_percentage": 61}}, "60").endswith("/compact"))
+		self.assertFalse(self.run_line({"context_window": {"used_percentage": 59}}, "60").endswith("/compact"))
+
+	def test_global_layer_sets_the_auto_compact_threshold(self):
+		config = json.loads((ROOT / "standards" / "claude-settings.json").read_text())
+		value = config["layers"]["global"]["env"]["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"]
+		self.assertTrue(30 <= int(value) <= 83, "the override can only lower the default (about 83%)")
 
 	def test_shows_model_effort_and_context(self):
 		line = self.run_line({"workspace": {"current_dir": "/x/repo"}, "model": {"display_name": "Opus 5.5"}, "effort": {"level": "high"},
