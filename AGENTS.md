@@ -5,6 +5,7 @@ AI rules for working with code in this repo and the repos that use it.
 ## Rules
 
 - Before the first code change, run the env check: `rules/env-check.md`.
+- Env variables: `standards/env.md`. Copy `.env.example` to `.env`.
 - Baseline for every change: `rules/vendor/karpathy-guidelines.md`
   (think before coding, simplicity first, surgical changes, goal-driven execution).
 - Frappe apps: `rules/frappe-rules.md`. It says which vendored file to read for each task.
