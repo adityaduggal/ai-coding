@@ -89,9 +89,16 @@ def commit_subjects(base):
 
 
 def body(branch, subjects):
+	"""The PR template (if the repo has one) with the issue filled in, then the commit list."""
 	issue = re.match(r"^[a-z]+/(\d+)-", branch)
-	lines = [f"Closes #{issue.group(1)}", ""] if issue else []
-	return "\n".join([*lines, "## Commits", "", *[f"- {subject}" for subject in subjects]])
+	template = Path(run("git", "rev-parse", "--show-toplevel").stdout.strip()) / ".github" / "pull_request_template.md"
+	if template.is_file():
+		text = template.read_text()
+		text = re.sub(r"(?m)^Closes #$", f"Closes #{issue.group(1)}" if issue else "Closes #", text)
+	else:
+		text = f"Closes #{issue.group(1)}\n" if issue else ""
+	commits = "\n".join(f"- {subject}" for subject in subjects)
+	return f"{text.rstrip()}\n\n## Commits\n\n{commits}".lstrip()
 
 
 def report(number, url, what):

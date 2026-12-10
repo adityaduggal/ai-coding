@@ -15,7 +15,7 @@ Run it once in each clone. Worktrees share the setting. To skip one commit, run
 ## What it does
 
 1. Pushes the branch: `git push -u origin <branch>`.
-2. Opens a draft pull request against the default branch, if the branch has none.
+2. Opens a draft pull request against the default branch, if the branch has none (the body is `.github/pull_request_template.md` plus the commit list).
    The title is the subject of the first commit. The body lists the commits and
    has `Closes #N` when the branch is named `<type>/<issue#>-<slug>`.
 3. Prints the merge commands, for example:

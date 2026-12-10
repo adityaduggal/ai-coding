@@ -75,6 +75,20 @@ class ShipBranchTest(unittest.TestCase):
 		self.assertIn("Closes #12", create[create.index("--body") + 1])
 		self.assertIn("gh pr ready 5 && gh pr merge 5 --squash", result.stdout)
 
+	def test_body_uses_the_pr_template(self):
+		template = self.repo / ".github" / "pull_request_template.md"
+		template.parent.mkdir()
+		template.write_text("## Linked issue\n\nCloses #\n\n## Doc impact\n\n- [ ] Docs\n")
+		git(self.repo, "checkout", "-q", "-b", "feat/12-thing")
+		self.commit("b.txt", "feat: add thing")
+		self.run_ship()
+		create = next(call for call in self.gh_calls() if call[:2] == ["pr", "create"])
+		body = create[create.index("--body") + 1]
+		self.assertIn("Closes #12\n", body)
+		self.assertNotIn("Closes #\n", body)
+		self.assertIn("- [ ] Docs", body)
+		self.assertIn("- feat: add thing", body)
+
 	def test_existing_pr_is_not_created_again(self):
 		git(self.repo, "checkout", "-q", "-b", "fix/3-bug")
 		self.commit("b.txt", "fix: bug")
