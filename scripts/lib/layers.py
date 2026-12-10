@@ -42,12 +42,11 @@ def detect_version(repo, rule, env):
 		return env[rule["env"]]
 	pattern = rule.get("branch_pattern")
 	if pattern:
-		match = re.match(pattern, current_branch(repo))
-		if match:
-			return match.group(1)
-		match = re.match(pattern, env.get("BASE_BRANCH", ""))
-		if match:
-			return match.group(1)
+		# CI checks out a detached HEAD, so also try the PR base and the pushed branch.
+		for branch in (current_branch(repo), env.get("BASE_BRANCH", ""), env.get("GITHUB_BASE_REF", ""), env.get("GITHUB_REF_NAME", "")):
+			match = re.match(pattern, branch)
+			if match:
+				return match.group(1)
 	return None
 
 
@@ -65,3 +64,19 @@ def resolve(repo, config=None):
 		if version:
 			layers.append(f"{name}:{version}")
 	return layers
+
+
+def enabled_jobs(repo, config_name="security-ci.json"):
+	"""Names of the CI jobs whose layers apply to the repo."""
+	repo_layers = set(resolve(repo))
+	jobs = load(config_name)["jobs"]
+	return [job for job, job_layers in jobs.items() if repo_layers & set(job_layers)]
+
+
+if __name__ == "__main__":
+	import sys
+
+	# layers.py <repo>          print the layers as JSON
+	# layers.py <repo> --jobs   print the enabled security CI jobs as JSON
+	target = sys.argv[1] if len(sys.argv) > 1 else "."
+	print(json.dumps(enabled_jobs(target) if "--jobs" in sys.argv else resolve(target)))
