@@ -2,8 +2,8 @@
 """List old branches that are not finished, and print the commands to finish them.
 
 Run it before the next issue. A branch is finished when its pull request is
-merged on GitHub and the branch is gone. The script never changes anything: it
-prints the commands, and the user runs them (rules/git-branches.md).
+merged on GitHub and the branch is gone. By default the script changes
+nothing: it prints the commands, and the user runs them (rules/git-branches.md).
 
 For each local branch that is not long-lived (master, main, version-N,
 version-N-hotfix) it says one of:
@@ -16,10 +16,13 @@ version-N-hotfix) it says one of:
 Usage:
 	branch-check.py [repo path]
 
-Exits 0 when no old branch is left, or 1 and lists them. Set WORKTREE_CHECK_GH
-to use another gh binary (for tests).
+Exits 0 when no old branch is left, or 1 and lists them. To delete all merged
+branches in one step the user runs `gh poi` (gh extension seachicken/gh-poi).
+
+Set WORKTREE_CHECK_GH to use another gh binary (for tests).
 """
 import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -30,6 +33,53 @@ HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("worktree_check", HERE / "worktree-check.py")
 wc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(wc)
+
+
+def main(argv):
+	repo = Path(argv[0] if argv else ".").resolve()
+	repos = wc.github_repos(repo)
+	if not repos:
+		print("branch-check: no GitHub remote found")
+		return 2
+	worktrees = worktree_paths(repo)
+	results = [(branch, *advice(repo, branch, repos, worktrees)) for branch in old_branches(repo)]
+	for branch, _, problem, commands in results:
+		print(f"{branch}: {problem}")
+		print("\n".join(f"  {command}" for command in commands))
+	if not results:
+		print("branch-check: no old branches. Start the next issue.")
+		return 0
+	if any(kind == "merged" for _, kind, _, _ in results):
+		print("\nTo delete every merged branch in one step, the user runs: gh poi")
+	print("Then update the base branch: git fetch --prune && git pull")
+	print("Finish these before the next issue.")
+	return 1
+
+
+def advice(repo, branch, repos, worktrees):
+	"""Return (kind, problem, commands) for one branch. kind is merged, open or stuck."""
+	prs = [pr for name in repos for pr in wc.pull_requests(name, branch)]
+	merged = [pr for pr in prs if pr["state"] == "MERGED"]
+	head = wc.git(repo, "rev-parse", branch)
+	if not prs:
+		return "stuck", "no pull request", [f"git push -u origin {branch}", "# then open a pull request, or delete the branch"]
+	open_prs = [pr for pr in prs if pr["state"] == "OPEN"]
+	if open_prs:
+		return "open", f"pull request #{open_prs[0]['number']} is open", ["# merge it on GitHub"]
+	if not merged:
+		return "stuck", f"pull request #{prs[0]['number']} was closed without a merge", ["# decide: reopen it or delete the branch"]
+	if head not in {pr["headRefOid"] for pr in merged}:
+		return "stuck", "it has commits after the merge", ["# open a new pull request for them, or delete the branch"]
+	return "merged", f"pull request #{merged[0]['number']} is merged", cleanup(branch, worktrees, remotes_with(repo, branch))
+
+
+def cleanup(branch, worktrees, remotes):
+	commands = []
+	if branch in worktrees:
+		commands += [f"python3 scripts/worktree-check.py {worktrees[branch]}", f"git worktree remove {worktrees[branch]}"]
+	commands.append(f"git branch -D {branch}")
+	commands += [f"git push {remote} --delete {branch}" for remote in remotes]
+	return commands
 
 
 def old_branches(repo):
@@ -50,57 +100,21 @@ def worktree_paths(repo):
 	return paths
 
 
-def remote_has(repo, branch):
-	refs = wc.git(repo, "for-each-ref", "--format=%(refname:short)", "refs/remotes").split()
-	return any(ref.split("/", 1)[-1] == branch for ref in refs)
-
-
-def advice(repo, branch, repos, worktrees):
-	"""Return (problem, commands) for one branch."""
-	prs = [pr for name in repos for pr in wc.pull_requests(name, branch)]
-	merged = [pr for pr in prs if pr["state"] == "MERGED"]
-	head = wc.git(repo, "rev-parse", branch)
-	if not prs:
-		return "no pull request", [f"git push -u origin {branch}", "# then open a pull request, or delete the branch"]
-	open_prs = [pr for pr in prs if pr["state"] == "OPEN"]
-	if open_prs:
-		return f"pull request #{open_prs[0]['number']} is open", ["# merge it on GitHub"]
-	if not merged:
-		return f"pull request #{prs[0]['number']} was closed without a merge", ["# decide: reopen it or delete the branch"]
-	if head not in {pr["headRefOid"] for pr in merged}:
-		return "it has commits after the merge", ["# open a new pull request for them, or delete the branch"]
-	return f"pull request #{merged[0]['number']} is merged", cleanup(repo, branch, worktrees, remote_has(repo, branch))
-
-
-def cleanup(repo, branch, worktrees, on_remote):
-	commands = []
-	if branch in worktrees:
-		commands += [f"python3 scripts/worktree-check.py {worktrees[branch]}", f"git worktree remove {worktrees[branch]}"]
-	commands.append(f"git branch -D {branch}")
-	if on_remote:
-		commands.append(f"git push origin --delete {branch}")
-	return commands
-
-
-def main(argv):
-	repo = Path(argv[0] if argv else ".").resolve()
-	repos = wc.github_repos(repo)
-	if not repos:
-		print("branch-check: no GitHub remote found")
-		return 2
-	worktrees = worktree_paths(repo)
-	unfinished = 0
-	for branch in old_branches(repo):
-		problem, commands = advice(repo, branch, repos, worktrees)
-		print(f"{branch}: {problem}")
-		print("\n".join(f"  {command}" for command in commands))
-		unfinished += 1
-	if not unfinished:
-		print("branch-check: no old branches. Start the next issue.")
-		return 0
-	print("\nThen update the base branch: git pull")
-	print("Finish these before the next issue.")
-	return 1
+def remotes_with(repo, branch):
+	"""Remotes that really have the branch. Ask the remote: local refs can be stale."""
+	env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+	found = []
+	for remote in wc.git(repo, "remote").split():
+		try:
+			out = subprocess.run(
+				["git", "-C", str(repo), "ls-remote", "--heads", remote, branch],
+				capture_output=True, text=True, env=env, timeout=20,
+			).stdout  # fmt: skip
+		except subprocess.TimeoutExpired:
+			continue
+		if out.strip():
+			found.append(remote)
+	return found
 
 
 if __name__ == "__main__":

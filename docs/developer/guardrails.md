@@ -17,6 +17,7 @@ the rules of its layers (`docs/developer/layers.md`): every repo gets
 | global | `git worktree remove` when `worktree-check.py` fails | deny |
 | global | `rm -r` outside a temp dir | deny |
 | global | PAN, Aadhaar or bank account number in a `gh` post, `gh api` call or commit message | deny |
+| global | start a branch (`checkout -b`, `switch -c`, `worktree add`, `branch <name>`) while `branch-check.py` finds an old branch | deny |
 | global | `git reset --hard`, `git branch -D`, `gh pr merge` | ask |
 | frappe-app | `bench migrate`, `backup`, `run-tests`, `drop-site`, `reinstall`, `restore`, `update` | deny |
 | frappe-app | `bench ... --force` | deny |

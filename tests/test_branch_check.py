@@ -31,7 +31,9 @@ class BranchCheckTest(unittest.TestCase):
 		git(self.repo, "symbolic-ref", "HEAD", "refs/heads/main")
 		git(self.repo, "config", "user.email", "t@example.com")
 		git(self.repo, "config", "user.name", "t")
-		git(self.repo, "remote", "add", "origin", "git@github.com:owner/demo.git")
+		self.origin = base / "origin.git"
+		git(base, "init", "-q", "--bare", str(self.origin))
+		git(self.repo, "remote", "add", "origin", str(self.origin))
 		(self.repo / "a.txt").write_text("a\n")
 		git(self.repo, "add", "a.txt")
 		git(self.repo, "commit", "-q", "-m", "init")
@@ -52,7 +54,7 @@ class BranchCheckTest(unittest.TestCase):
 		(self.prs / name.replace("/", "_")).write_text(json.dumps(prs))
 
 	def run_check(self):
-		env = dict(os.environ, WORKTREE_CHECK_GH=str(self.gh))
+		env = dict(os.environ, WORKTREE_CHECK_GH=str(self.gh), GH_REPO="owner/demo")
 		return subprocess.run([sys.executable, str(SCRIPT)], cwd=self.repo, capture_output=True, text=True, env=env)
 
 	def test_no_other_branch_is_clean(self):
@@ -107,3 +109,22 @@ class BranchCheckTest(unittest.TestCase):
 		result = self.run_check()
 		self.assertIn(f"python3 scripts/worktree-check.py {wt}", result.stdout)
 		self.assertIn(f"git worktree remove {wt}", result.stdout)
+
+	def test_remote_branch_gets_a_delete_command(self):
+		head = self.branch("feat/7-r")
+		git(self.repo, "push", "-q", "origin", "feat/7-r")
+		self.set_prs("feat/7-r", [{"number": 12, "state": "MERGED", "headRefOid": head}])
+		self.assertIn("git push origin --delete feat/7-r", self.run_check().stdout)
+
+	def test_stale_remote_ref_gets_no_delete_command(self):
+		head = self.branch("feat/8-s")
+		git(self.repo, "update-ref", "refs/remotes/origin/feat/8-s", head)  # stale: the remote has no such branch
+		self.set_prs("feat/8-s", [{"number": 13, "state": "MERGED", "headRefOid": head}])
+		result = self.run_check()
+		self.assertNotIn("--delete", result.stdout)
+		self.assertIn("git fetch --prune", result.stdout)
+
+	def test_merged_branch_points_to_gh_poi(self):
+		head = self.branch("feat/9-m")
+		self.set_prs("feat/9-m", [{"number": 14, "state": "MERGED", "headRefOid": head}])
+		self.assertIn("gh poi", self.run_check().stdout)

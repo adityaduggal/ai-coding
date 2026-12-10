@@ -77,6 +77,17 @@
 				}
 			},
 			{
+				"id": "old-branches-unfinished",
+				"match": "^git(\\s+-C\\s+\\S+)?\\s+(checkout\\s+-[bB]\\b|switch\\s+(-c|-C|--create)\\b|worktree\\s+add\\b|branch\\s+[^-\\s])",
+				"check": "old-branches",
+				"action": "deny",
+				"message": "Old branches are not finished. Run python3 scripts/branch-check.py and give the user its commands. Start the next branch after it exits 0 (rules/git-branches.md).",
+				"tests": {
+					"match": ["git checkout -b feat/2-x", "git switch -c feat/2-x", "git worktree add ../w", "git -C /r worktree add /w -b feat/3-y", "git branch feat/4-z"],
+					"allow": ["git checkout feat/2-x", "git branch -a", "git branch -D feat/2-x", "git worktree list", "git worktree remove /w", "git commit -m 'git checkout -b x'"]
+				}
+			},
+			{
 				"id": "git-reset-hard",
 				"match": "^git\\b.*\\breset\\b.*\\s--hard(\\s|$)",
 				"action": "ask",
