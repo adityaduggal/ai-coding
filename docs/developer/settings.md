@@ -15,11 +15,23 @@ Claude Code reads settings from three files. A later file wins:
 |---|---|---|
 | Personal | user settings, not managed | theme, model, effortLevel, editorMode, notifications, plugins, marketplaces, autoMemoryEnabled, defaultMode, skillOverrides |
 | Common, global layer | user settings, managed | guard and rtk hooks, status line, deny rules for force-push and force worktree removal, `worktree.baseRef` |
-| Common, type layer | project settings, managed | allow and deny rules for the repo type (frappe-app: next step) |
+| Common, type layer | project settings, managed | permissions for the repo type, see below |
 | Machine | local settings | absolute paths such as `Read(//home/u/v12/**)`, and approvals for one task. Prune them often. |
 
 Do not put a site name, a user name or an absolute path in a managed layer.
 Commands use `$HOME`, which the shell expands.
+
+## frappe-app permissions
+
+| List | Commands | Why |
+|---|---|---|
+| allow | read-only git and gh commands, `git add`, `bench version`, `bench --site * list-apps` | They change nothing that is shared. |
+| ask | `git commit`, `git push`, `gh issue create`, `gh issue comment`, `gh pr create`, `bench --site * console`, `mariadb`, `execute` | The apps' rules say ask before each commit. The rest publish text or can write to the database. |
+| deny | `migrate`, `run-tests`, `backup`, `reinstall`, `restore`, `drop-site`, `update` | The user runs them. |
+
+Every deny rule is also a guard rule (`standards/guardrails.json`). A test
+fails if the two lists drift apart. The guard is the main check: it also
+sees `cd x && bench migrate`, which a permission pattern does not match.
 
 ## Sync
 

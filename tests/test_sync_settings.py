@@ -69,6 +69,39 @@ class CliTest(unittest.TestCase):
 		self.assertFalse((repo / ".claude" / "settings.json").exists())
 
 
+class FrappeAppLayerTest(unittest.TestCase):
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.repo = Path(self.tmp.name)
+		subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True)
+		(self.repo / "app").mkdir()
+		(self.repo / "app" / "hooks.py").write_text("")
+		(self.repo / ".claude").mkdir()
+		(self.repo / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"x@y": True}}))
+
+	def tearDown(self):
+		self.tmp.cleanup()
+
+	def test_writes_permissions_and_keeps_plugins(self):
+		result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True)
+		self.assertEqual(result.returncode, 0, result.stdout)
+		data = json.loads((self.repo / ".claude" / "settings.json").read_text())
+		self.assertEqual(data["enabledPlugins"], {"x@y": True})
+		self.assertIn("Bash(git commit *)", data["permissions"]["ask"])
+		self.assertIn("Bash(bench --site * migrate *)", data["permissions"]["deny"])
+
+	def test_every_deny_is_also_denied_by_the_guard(self):
+		spec = importlib.util.spec_from_file_location("guard", ROOT / "scripts" / "guard.py")
+		guard = importlib.util.module_from_spec(spec)
+		spec.loader.exec_module(guard)
+		config = json.loads((ROOT / "standards" / "claude-settings.json").read_text())["layers"]
+		for layer in ("global", "frappe-app"):
+			for rule in config[layer].get("permissions", {}).get("deny", []):
+				command = rule[len("Bash("):-len(" *)")].replace("*", "s") + " x"
+				action, _ = guard.check_command(command, str(self.repo))
+				self.assertEqual(action, "deny", f"{layer}: {rule} is not in standards/guardrails.json")
+
+
 class StatuslineTest(unittest.TestCase):
 	def run_line(self, data):
 		env = dict(os.environ, NO_COLOR="1")
