@@ -39,7 +39,8 @@ issue number). Example: `feat/token-budget-report`.
 
 **Merging back:** squash merge into master as one clean atomic commit
 (Conventional Commits style, per [[atomic-commits]]), then delete the
-branch immediately. No lingering branches.
+branch immediately. No lingering branches. The cleanup order is in
+`rules/git-branches.md`.
 
 **Out of scope** (owned by other draft specs): commit message format
 details → [[atomic-commits]]; pre-commit checks → `precommit-hooks.md`.
