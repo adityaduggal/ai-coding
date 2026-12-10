@@ -18,7 +18,6 @@ the rules of its layers (`docs/developer/layers.md`): every repo gets
 | global | `rm -r` outside a temp dir | deny |
 | global | PAN, Aadhaar or bank account number in a `gh` post, `gh api` call or commit message | deny |
 | global | start a branch (`checkout -b`, `switch -c`, `worktree add`, `branch <name>`) while `branch-check.py` finds an old branch | deny |
-| global | `branch-check.py --clean` (the user runs it) | deny |
 | global | `git reset --hard`, `git branch -D`, `gh pr merge` | ask |
 | frappe-app | `bench migrate`, `backup`, `run-tests`, `drop-site`, `reinstall`, `restore`, `update` | deny |
 | frappe-app | `bench ... --force` | deny |

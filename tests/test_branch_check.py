@@ -53,9 +53,9 @@ class BranchCheckTest(unittest.TestCase):
 	def set_prs(self, name, prs):
 		(self.prs / name.replace("/", "_")).write_text(json.dumps(prs))
 
-	def run_check(self, *args, answer=""):
+	def run_check(self):
 		env = dict(os.environ, WORKTREE_CHECK_GH=str(self.gh), GH_REPO="owner/demo")
-		return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, input=answer, capture_output=True, text=True, env=env)
+		return subprocess.run([sys.executable, str(SCRIPT)], cwd=self.repo, capture_output=True, text=True, env=env)
 
 	def test_no_other_branch_is_clean(self):
 		result = self.run_check()
@@ -124,43 +124,7 @@ class BranchCheckTest(unittest.TestCase):
 		self.assertNotIn("--delete", result.stdout)
 		self.assertIn("git fetch --prune", result.stdout)
 
-	def merged(self, name, number):
-		head = self.branch(name)
-		self.set_prs(name, [{"number": number, "state": "MERGED", "headRefOid": head}])
-
-	def branches(self):
-		return git(self.repo, "branch", "--format=%(refname:short)").split()
-
-	def test_clean_deletes_a_merged_branch(self):
-		self.merged("feat/9-m", 14)
-		result = self.run_check("--clean", "--yes")
-		self.assertNotIn("feat/9-m", self.branches(), result.stdout)
-
-	def test_clean_asks_first_and_no_keeps_the_branch(self):
-		self.merged("feat/10-m", 15)
-		self.run_check("--clean", answer="n\n")
-		self.assertIn("feat/10-m", self.branches())
-
-	def test_clean_never_touches_an_open_pr_branch(self):
-		head = self.branch("feat/11-o")
-		self.set_prs("feat/11-o", [{"number": 16, "state": "OPEN", "headRefOid": head}])
-		result = self.run_check("--clean", "--yes")
-		self.assertIn("feat/11-o", self.branches())
-		self.assertEqual(result.returncode, 1)
-
-	def test_clean_removes_the_worktree_and_its_branch(self):
-		self.merged("feat/12-w", 17)
-		wt = Path(self.tmp.name) / "wt12"
-		git(self.repo, "worktree", "add", "-q", str(wt), "feat/12-w")
-		self.run_check("--clean", "--yes")
-		self.assertFalse(wt.exists())
-		self.assertNotIn("feat/12-w", self.branches())
-
-	def test_clean_keeps_a_dirty_worktree_and_its_branch(self):
-		self.merged("feat/13-d", 18)
-		wt = Path(self.tmp.name) / "wt13"
-		git(self.repo, "worktree", "add", "-q", str(wt), "feat/13-d")
-		(wt / "new.txt").write_text("unsaved\n")
-		self.run_check("--clean", "--yes")
-		self.assertTrue(wt.exists())
-		self.assertIn("feat/13-d", self.branches())
+	def test_merged_branch_points_to_gh_poi(self):
+		head = self.branch("feat/9-m")
+		self.set_prs("feat/9-m", [{"number": 14, "state": "MERGED", "headRefOid": head}])
+		self.assertIn("gh poi", self.run_check().stdout)

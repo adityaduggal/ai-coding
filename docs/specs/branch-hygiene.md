@@ -11,7 +11,7 @@ Old branches pile up. `branch-check.py` (#74) lists them, but it:
 
 - reads the remote branches from stale local refs, so it tells the user to
   delete branches that GitHub already deleted;
-- only prints commands, so cleanup is copy-paste;
+- only prints commands, so cleanup is copy-paste (`gh poi` does this, see below);
 - is a rule an agent can forget. Nothing stops an agent from starting a new
   branch while old ones are open.
 
@@ -26,17 +26,18 @@ Auto-opened pull requests (#72) also have no shared body: the PR template in
 for each branch. If the remote cannot be reached, it does not suggest a remote
 delete. It prints `git fetch --prune` once at the end, which clears stale refs.
 
-### `--clean`
+### Delete merged branches with `gh poi`
 
-`branch-check.py --clean` runs the printed commands for branches that are
-safe: the pull request is merged and the branch has no later commits.
+An earlier draft of this spec had a `branch-check.py --clean` script. The
+maintained extension [`gh poi`](https://github.com/seachicken/gh-poi) already
+does it: it finds squash-merged branches through their pull requests, skips
+the active branch, removes clean inactive worktrees, and has `--dry-run` and
+`lock`. So there is no `--clean`.
 
-- Before it removes a worktree it runs `worktree-check.py`. If that fails,
-  the worktree and its branch stay.
-- A branch with an open pull request, a closed one, no pull request, or
-  commits after the merge is never touched.
-- It lists what it will do and asks `y/N`. `--yes` skips the question.
-- The user runs it. The agent never does (guard rule `branch-clean-user-only`).
+`branch-check.py` keeps what `gh poi` does not do: it lists the branches that
+are not finished (open pull request, no pull request, closed, commits after the
+merge) and feeds the hard stop. For merged branches it prints the commands and
+a pointer to `gh poi`. The user runs `gh poi`, not the agent.
 
 ### Hard stop
 
@@ -65,8 +66,8 @@ pull request and the `lint` check on `master`. An agent cannot change it.
 ## Tasks
 
 - [x] `branch-check.py`: remote check with `ls-remote`, `git fetch --prune` line, tests
-- [x] `branch-check.py --clean` and `--yes`, tests
-- [x] Guard rules `old-branches-unfinished` and `branch-clean-user-only`, with tests
+- [x] Drop `--clean` again: use `gh poi`
+- [x] Guard rule `old-branches-unfinished`, with tests
 - [x] `.github/pull_request_template.md`, used by `ship-branch.py`, test
 - [x] `docs/developer/branch-protection.md`
 - [x] Update `rules/git-branches.md` and `docs/developer/guardrails.md`

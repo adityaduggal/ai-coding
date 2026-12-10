@@ -88,16 +88,6 @@
 				}
 			},
 			{
-				"id": "branch-clean-user-only",
-				"match": "^python3?\\s+\\S*branch-check\\.py\\b.*\\s--clean(\\s|$)",
-				"action": "deny",
-				"message": "The user runs branch-check.py --clean, because it deletes branches. Give the user the command.",
-				"tests": {
-					"deny": ["python3 scripts/branch-check.py --clean", "python3 scripts/branch-check.py . --clean --yes"],
-					"allow": ["python3 scripts/branch-check.py", "python3 scripts/branch-check.py /repo"]
-				}
-			},
-			{
 				"id": "git-reset-hard",
 				"match": "^git\\b.*\\breset\\b.*\\s--hard(\\s|$)",
 				"action": "ask",

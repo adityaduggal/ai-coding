@@ -15,21 +15,15 @@ version-N-hotfix) it says one of:
 
 Usage:
 	branch-check.py [repo path]
-	branch-check.py [repo path] --clean [--yes]
 
-Exits 0 when no old branch is left, or 1 and lists them.
-
---clean runs the commands of the merged branches, after a y/N question (--yes
-skips it). Before it removes a worktree it runs worktree-check.py: if that
-fails, the worktree and its branch stay. Every other branch is left alone. The
-user runs --clean, not the agent (guard rule branch-clean-user-only).
+Exits 0 when no old branch is left, or 1 and lists them. To delete all merged
+branches in one step the user runs `gh poi` (gh extension seachicken/gh-poi).
 
 Set WORKTREE_CHECK_GH to use another gh binary (for tests).
 """
 import importlib.util
 import os
 import re
-import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -42,9 +36,7 @@ spec.loader.exec_module(wc)
 
 
 def main(argv):
-	flags = [arg for arg in argv if arg.startswith("--")]
-	paths = [arg for arg in argv if not arg.startswith("--")]
-	repo = Path(paths[0] if paths else ".").resolve()
+	repo = Path(argv[0] if argv else ".").resolve()
 	repos = wc.github_repos(repo)
 	if not repos:
 		print("branch-check: no GitHub remote found")
@@ -57,42 +49,11 @@ def main(argv):
 	if not results:
 		print("branch-check: no old branches. Start the next issue.")
 		return 0
-	if "--clean" in flags:
-		merged = [(branch, commands) for branch, kind, _, commands in results if kind == "merged"]
-		clean(repo, merged, "--yes" in flags)
-		return 0 if len(merged) == len(results) else 1
-	print("\nThen update the base branch: git fetch --prune && git pull")
+	if any(kind == "merged" for _, kind, _, _ in results):
+		print("\nTo delete every merged branch in one step, the user runs: gh poi")
+	print("Then update the base branch: git fetch --prune && git pull")
 	print("Finish these before the next issue.")
 	return 1
-
-
-def clean(repo, merged, yes):
-	"""Run the commands of the merged branches. A failed command stops that branch only."""
-	if not merged:
-		return
-	if not yes and input("Run the commands of the merged branches above? [y/N] ").strip().lower() != "y":
-		print("branch-check: nothing was changed")
-		return
-	for branch, commands in merged:
-		print(f"{branch}:")
-		run_commands(repo, commands)
-	run_commands(repo, ["git fetch --prune"])
-
-
-def run_commands(repo, commands):
-	"""Run commands in order. Stop at the first failure and return False."""
-	for command in commands:
-		if command.startswith("#"):
-			continue
-		argv = shlex.split(command)
-		if argv[:2] == ["python3", "scripts/worktree-check.py"]:
-			argv = [sys.executable, str(HERE / "worktree-check.py"), *argv[2:]]
-		print(f"  $ {command}")
-		result = subprocess.run(argv, cwd=repo, capture_output=True, text=True)
-		if result.returncode:
-			print(f"  stopped: {(result.stdout + result.stderr).strip()}")
-			return False
-	return True
 
 
 def advice(repo, branch, repos, worktrees):

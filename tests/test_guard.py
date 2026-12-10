@@ -165,11 +165,6 @@ class BranchStopTest(unittest.TestCase):
 		self.assertEqual(self.check("git checkout feat/1-old").returncode, 0)
 		self.assertEqual(self.check("git status").returncode, 0)
 
-	def test_clean_is_user_only(self):
-		result = self.check("python3 scripts/branch-check.py --clean --yes")
-		self.assertEqual(result.returncode, 2)
-		self.assertIn("branch-clean-user-only", result.stdout)
-
 
 if __name__ == "__main__":
 	unittest.main()
