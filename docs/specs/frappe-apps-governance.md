@@ -201,14 +201,14 @@ Token budget:
 
 Each epic and sub-issue is a GitHub issue in ai-coding:
 
-- [ ] E1 Tool-neutral agent rules
-- [ ] E2 Git standards
-- [ ] E3 Lint and pre-commit
-- [ ] E4 Versions and requirements
-- [ ] E5 WSL environment
-- [ ] E6 Workflows and models
-- [ ] E7 Documentation workflow
-- [ ] E8 Token budget and on-demand skills
+- [ ] E1 Tool-neutral agent rules: #3 (#4–#7)
+- [ ] E2 Git standards: #8 (#9–#13)
+- [ ] E3 Lint and pre-commit: #14 (#15–#23)
+- [ ] E4 Versions and requirements: #24 (#25–#28)
+- [ ] E5 WSL environment: #29 (#30–#33)
+- [ ] E6 Workflows and models: #34 (#35–#38)
+- [ ] E7 Documentation workflow: #39 (#40–#42)
+- [ ] E8 Token budget and on-demand skills: #43 (#44–#48)
 
 ## Open Questions
 
