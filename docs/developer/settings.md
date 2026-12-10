@@ -58,9 +58,21 @@ and the context use:
 ai-coding (master) | Opus 5.5 | effort:medium | ctx 42% 85k/200k
 ```
 
-At the auto-compact threshold the context part is red and says `/compact`.
-It is yellow from 15 points before that, and green below. It uses only
-Python, so it does not need `jq`.
+The context part is green, then yellow from 15 points before the
+auto-compact threshold, then red from the threshold. From yellow on, it says
+what to do. It reads the git state of the session's directory:
+
+| Git state | Advice | Why |
+|---|---|---|
+| Clean, every commit on a remote | `-> /clear (work saved)` | The task is at a boundary. A fresh context costs less than a summary. |
+| Uncommitted or unpushed work | `-> /compact (work open)` | The task is still open. Keep a summary, or commit and push, then `/clear`. |
+| Not a git repo | `-> /compact (work open)` | No state to check. |
+
+```
+rigpl_erpnext (fix/12-x) | Opus 5.5 | effort:medium | ctx 52% 104k/200k -> /compact (work open)
+```
+
+It uses only Python, so it does not need `jq`.
 
 ## Auto-compact
 

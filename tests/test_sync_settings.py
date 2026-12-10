@@ -111,9 +111,32 @@ class StatuslineTest(unittest.TestCase):
 		out = subprocess.run([sys.executable, str(ROOT / "scripts" / "statusline.py")], input=json.dumps(data), capture_output=True, text=True, env=env)
 		return out.stdout.strip()
 
-	def test_compact_hint_follows_the_auto_compact_threshold(self):
-		self.assertTrue(self.run_line({"context_window": {"used_percentage": 61}}, "60").endswith("/compact"))
-		self.assertFalse(self.run_line({"context_window": {"used_percentage": 59}}, "60").endswith("/compact"))
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.repo = Path(self.tmp.name)
+		subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True)
+		subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"], cwd=self.repo, check=True)
+
+	def tearDown(self):
+		self.tmp.cleanup()
+
+	def at(self, used, threshold="60"):
+		return self.run_line({"workspace": {"current_dir": str(self.repo)}, "context_window": {"used_percentage": used}}, threshold)
+
+	def test_no_advice_below_the_warn_level(self):
+		self.assertTrue(self.at(44).endswith("ctx 44%"))
+
+	def test_unpushed_commit_means_compact(self):
+		self.assertTrue(self.at(50).endswith("-> /compact (work open)"))
+
+	def test_uncommitted_change_means_compact(self):
+		(self.repo / "f").write_text("x")
+		self.assertTrue(self.at(61).endswith("-> /compact (work open)"))
+
+	def test_pushed_and_clean_means_clear(self):
+		head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, capture_output=True, text=True).stdout.strip()
+		subprocess.run(["git", "update-ref", "refs/remotes/origin/master", head], cwd=self.repo, check=True)
+		self.assertTrue(self.at(61).endswith("-> /clear (work saved)"))
 
 	def test_global_layer_sets_the_auto_compact_threshold(self):
 		config = json.loads((ROOT / "standards" / "claude-settings.json").read_text())
@@ -125,8 +148,9 @@ class StatuslineTest(unittest.TestCase):
 			"context_window": {"used_percentage": 42.4, "total_input_tokens": 84800, "context_window_size": 200000}})
 		self.assertEqual(line, "repo | Opus 5.5 | effort:high | ctx 42% 85k/200k")
 
-	def test_warns_to_compact_from_80_percent(self):
-		self.assertTrue(self.run_line({"context_window": {"used_percentage": 85}}).endswith("ctx 85% /compact"))
+	def test_default_threshold_is_80_outside_git(self):
+		line = self.run_line({"workspace": {"current_dir": self.tmp.name + "/none"}, "context_window": {"used_percentage": 85}})
+		self.assertTrue(line.endswith("ctx 85% -> /compact (work open)"))
 
 	def test_bad_input_still_prints_a_line(self):
 		env = dict(os.environ, NO_COLOR="1")
