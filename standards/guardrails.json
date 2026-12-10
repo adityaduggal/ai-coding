@@ -1,0 +1,118 @@
+{
+	"_doc": "Guardrail rules per layer, checked by scripts/guard.py before an agent runs a command or edits a file. 'match' is a regex for one shell segment, from its start. 'action' is deny or ask. Optional: 'when_branch' (regex for the current branch), 'check' (a named check in guard.py), 'tool' (bash, default, or edit with 'path'). Each rule has tests. See docs/developer/guardrails.md.",
+	"layers": {
+		"global": [
+			{
+				"id": "git-force-push",
+				"match": "^git\\b.*\\bpush\\b.*\\s(--force|--force-with-lease|-f)(\\s|=|$)",
+				"action": "deny",
+				"message": "Force-push rewrites shared history. Push a new commit instead.",
+				"tests": {
+					"deny": ["git push --force origin feat/x", "git push -f", "cd /r && git push origin x --force-with-lease"],
+					"allow": ["git push origin feat/1-x", "git commit -m 'no --force here'"]
+				}
+			},
+			{
+				"id": "git-push-protected",
+				"match": "^git\\b.*\\bpush\\b.*\\s(\\S+:)?(master|main|version-\\d+)(\\s|$)",
+				"action": "deny",
+				"message": "Do not push to master, main or a version branch. Push a feature branch and open a pull request.",
+				"tests": {
+					"deny": ["git push origin master", "git push upstream HEAD:version-13", "git push origin main"],
+					"allow": ["git push origin feat/13-version-13-notes", "git push -u origin docs/x"]
+				}
+			},
+			{
+				"id": "git-push-from-protected-branch",
+				"match": "^git\\b.*\\bpush(\\s+(-u|--set-upstream|origin|upstream))*\\s*$",
+				"when_branch": "^(master|main|version-\\d+)$",
+				"action": "deny",
+				"message": "This push would send the current protected branch. Work on a feature branch.",
+				"tests": {
+					"deny": ["git push", "git push origin"],
+					"allow": ["git status"]
+				}
+			},
+			{
+				"id": "worktree-remove-force",
+				"match": "^git\\b.*\\bworktree\\s+remove\\b.*\\s(--force|-f)(\\s|$)",
+				"action": "deny",
+				"message": "Never force-remove a worktree. Run scripts/worktree-check.py on it first (rules/git-branches.md).",
+				"tests": {
+					"deny": ["git worktree remove --force /w", "git worktree remove -f -f /w"],
+					"allow": ["git worktree list"]
+				}
+			},
+			{
+				"id": "worktree-remove-unmerged",
+				"match": "^git\\b.*\\bworktree\\s+remove\\b",
+				"check": "worktree-merged",
+				"action": "deny",
+				"message": "scripts/worktree-check.py says this worktree is not safe to remove (rules/git-branches.md).",
+				"tests": {
+					"match": ["git worktree remove /w", "git -C /r worktree remove /w"],
+					"allow": ["git worktree add /w"]
+				}
+			},
+			{
+				"id": "rm-recursive-outside-temp",
+				"match": "^rm\\s+(.*\\s)?(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)(\\s|$)",
+				"check": "paths-outside-temp",
+				"action": "deny",
+				"message": "Recursive delete outside a temp dir. Ask the user to run it.",
+				"tests": {
+					"match": ["rm -rf /home/x/repo", "rm -r build", "rm --recursive x"],
+					"allow": ["rm file.txt", "rm -f a.pyc"]
+				}
+			},
+			{
+				"id": "git-reset-hard",
+				"match": "^git\\b.*\\breset\\b.*\\s--hard(\\s|$)",
+				"action": "ask",
+				"message": "git reset --hard drops uncommitted work.",
+				"tests": {"ask": ["git reset --hard HEAD~1"], "allow": ["git reset HEAD file.py"]}
+			},
+			{
+				"id": "git-branch-force-delete",
+				"match": "^git\\b.*\\bbranch\\b.*\\s(-D|--delete\\s+--force|-d\\s+--force)(\\s|$)",
+				"action": "ask",
+				"message": "Deleting a branch needs the user's go-ahead (rules/git-branches.md).",
+				"tests": {"ask": ["git branch -D feat/x"], "allow": ["git branch -a"]}
+			},
+			{
+				"id": "gh-pr-merge",
+				"match": "^gh\\s+pr\\s+merge\\b",
+				"action": "ask",
+				"message": "The user merges pull requests.",
+				"tests": {"ask": ["gh pr merge 52 --squash"], "allow": ["gh pr view 52"]}
+			}
+		],
+		"frappe-app": [
+			{
+				"id": "bench-user-only",
+				"match": "^bench\\b(.*\\s)?(migrate|backup|run-tests|run-parallel-tests|drop-site|reinstall|restore|partial-restore|update|setup\\s+requirements)(\\s|$)",
+				"action": "deny",
+				"message": "The user runs this bench command (AGENTS.md). Give the user the command instead.",
+				"tests": {
+					"deny": ["bench --site dev-rigpl-v12 migrate", "bench backup", "cd ~/v12 && bench --site s run-tests --module m", "bench drop-site x"],
+					"allow": ["bench --site s mariadb", "bench --site s console", "gh issue create --body 'run bench migrate'"]
+				}
+			},
+			{
+				"id": "bench-force",
+				"match": "^bench\\b.*\\s--force(\\s|$)",
+				"action": "deny",
+				"message": "Do not run bench with --force.",
+				"tests": {"deny": ["bench --site s install-app x --force"], "allow": ["bench version"]}
+			},
+			{
+				"id": "edit-frappe-core",
+				"tool": "edit",
+				"path": "/apps/(frappe|erpnext)/",
+				"action": "deny",
+				"message": "Do not edit frappe or erpnext core code. Use hooks or overrides in the app.",
+				"tests": {"deny": ["/home/u/v12/apps/frappe/frappe/__init__.py"], "allow": ["/home/u/v12/apps/rigpl_erpnext/hooks.py"]}
+			}
+		]
+	}
+}
