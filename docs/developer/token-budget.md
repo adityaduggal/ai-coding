@@ -30,7 +30,28 @@ session, but only rigpl website work uses it (#46).
 
 `rtk gain` on 2026-12-10: 5,626 commands, 444.5K tokens saved (21.9%).
 Most savings come from `read` (571.8K) and `grep` (322.0K). `bench`, `git log`
-and pytest are not in the top 10 (#47).
+and pytest are not in the top 10.
+
+Findings for #47 (2026-12-10):
+
+- No new rtk filter is needed now. Piped `bench --site <site> mariadb` and
+  `mysql -e` output is already tab-separated, with no table borders, when the
+  output is not a terminal.
+- The hook rewrites every tested form: `git status`, `git -C <path> status`,
+  `cd <path> && git status`, `git status | head`, `grep -n`, `cat -n`, `gh issue`.
+- `rtk discover` reports "missed" commands, but a session transcript keeps the
+  command before the hook rewrites it. Use `rtk gain` as the measure of real
+  savings, and `rtk discover` only to find commands that rtk does not support.
+
+Measure again each month:
+
+```sh
+rtk gain | head -10
+rtk discover --all --since 30 | sed -n '/UNHANDLED/,$p'
+```
+
+Add a filter in `~/.config/rtk/filters.toml` only for an unhandled command with
+noisy output, and give it inline tests.
 
 ## History
 
