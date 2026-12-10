@@ -1,6 +1,6 @@
 ---
 title: Push and open a pull request on commit
-status: in-progress
+status: superseded
 created: 2026-12-10
 updated: 2026-12-10
 ---
