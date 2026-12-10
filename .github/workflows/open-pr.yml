@@ -1,0 +1,39 @@
+name: Open PR
+
+# Opens a draft pull request when a branch is pushed and has none.
+# Spec: docs/specs/open-pr-workflow.md. Needs the repo setting
+# "Allow GitHub Actions to create and approve pull requests".
+on:
+  push:
+    branches-ignore: [master, main, "version-*"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  open-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Open a draft pull request if the branch has none
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ -n "$(gh pr list --head "$BRANCH" --state all --json number --jq '.[].number')" ]; then
+            exit 0
+          fi
+          ISSUE=$(printf '%s' "$BRANCH" | sed -nE 's#^[a-z]+/([0-9]+)-.*#\1#p')
+          TITLE=$(git log --reverse --format=%s "origin/$BASE..HEAD" | head -1)
+          {
+            if [ -f .github/pull_request_template.md ]; then
+              sed "s/^Closes #\$/Closes #$ISSUE/" .github/pull_request_template.md
+            fi
+            printf '\n## Commits\n\n'
+            git log --reverse --format='- %s' "origin/$BASE..HEAD"
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --draft --base "$BASE" --head "$BRANCH" --title "${TITLE:-$BRANCH}" --body-file "$RUNNER_TEMP/body.md"

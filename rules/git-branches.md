@@ -26,10 +26,9 @@ Frappe and ERPNext use this model. The apps use it too.
 
 ## Push and PR on commit
 
-A `post-commit` hook runs `scripts/ship-branch.py`: it pushes the branch and
-opens a draft pull request, then prints `gh pr ready N && gh pr merge N --squash`.
-Give that command to the user. The agent never merges. Set it up with
-`git config core.hooksPath .githooks` (`docs/developer/auto-pr.md`).
+After a push, the `open-pr` workflow opens a draft pull request for the branch
+(`docs/developer/open-pr.md`). Give the user the merge command:
+`gh pr ready N && gh pr merge N --squash`. The agent never merges.
 
 ## Finish a branch in this order
 

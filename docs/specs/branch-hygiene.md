@@ -55,7 +55,7 @@ because finishing an old branch is the point.
 ### PR template
 
 `.github/pull_request_template.md` has: linked issue, what changed, test
-evidence, doc-impact checkbox. `ship-branch.py` uses it as the body of an
+evidence, doc-impact checkbox. the open-pr workflow uses it as the body of an
 auto-opened PR and adds the `Closes #N` line and the commit list.
 
 ### Branch protection (user action)
@@ -68,7 +68,7 @@ pull request and the `lint` check on `master`. An agent cannot change it.
 - [x] `branch-check.py`: remote check with `ls-remote`, `git fetch --prune` line, tests
 - [x] Drop `--clean` again: use `gh poi`
 - [x] Guard rule `old-branches-unfinished`, with tests
-- [x] `.github/pull_request_template.md`, used by `ship-branch.py`, test
+- [x] `.github/pull_request_template.md`, used by the open-pr workflow ([[open-pr-workflow]])
 - [x] `docs/developer/branch-protection.md`
 - [x] Update `rules/git-branches.md` and `docs/developer/guardrails.md`
 
