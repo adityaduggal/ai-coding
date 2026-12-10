@@ -16,6 +16,7 @@ AI rules for working with code in this repo and the repos that use it.
   `GEMINI.md` and `.continue/rules/`. Do not edit those files.
 - Skills load by layer (global, repo type, version): `docs/developer/layers.md`.
   In each new repo or worktree, run `python3 scripts/sync-skills.py <path>`.
+- Settings: `docs/developer/settings.md`. Sync with `python3 scripts/sync-settings.py`.
 
 ## Workflow
 

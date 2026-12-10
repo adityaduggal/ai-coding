@@ -1,0 +1,29 @@
+{
+	"_doc": "Common Claude Code settings per layer, written by scripts/sync-settings.py. 'global' goes into ~/.claude/settings.json. A type layer (such as frappe-app) goes into the repo's .claude/settings.json. Only these keys are managed: personal keys (theme, model, plugins) are kept. $HOME is expanded by the shell that runs each command. See docs/developer/settings.md.",
+	"layers": {
+		"global": {
+			"hooks": {
+				"PreToolUse": [
+					{
+						"matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/guard.py\"", "timeout": 10}]
+					},
+					{
+						"matcher": "Bash",
+						"hooks": [{"type": "command", "command": "rtk hook claude"}]
+					}
+				]
+			},
+			"statusLine": {"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/statusline.py\""},
+			"permissions": {
+				"deny": [
+					"Bash(git push --force *)",
+					"Bash(git push -f *)",
+					"Bash(git worktree remove --force *)",
+					"Bash(git worktree remove -f *)"
+				]
+			},
+			"worktree": {"baseRef": "head"}
+		}
+	}
+}
