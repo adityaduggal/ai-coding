@@ -20,8 +20,9 @@ python3 scripts/check-env.py
    - `FRAPPE_MAJOR` matches the major of `frappe.__version__` in the bench.
    - `PYTHON_VERSION` matches `$BENCH_PATH/env/bin/python --version`.
    - `NODE_VERSION` matches `.nvmrc`.
-   - `BASE_BRANCH` matches the branch the work starts from.
-   - `GH_REPO` matches the URL of `GIT_REMOTE`.
+   - `BASE_BRANCH` exists as `GIT_REMOTE/BASE_BRANCH` and the current branch contains it.
+   - `GIT_REMOTE` is a remote of the repo, and `GH_REPO` matches its URL.
+   - If `BENCH_PATH` is wrong, the check reports only that and skips the bench checks.
 4. Print one line per failure. Print nothing else on success.
 
 ## Why
