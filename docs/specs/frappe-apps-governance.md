@@ -214,6 +214,7 @@ Each epic and sub-issue is a GitHub issue in ai-coding:
 - [ ] E6 Workflows and models: #34 (#35–#38)
 - [ ] E7 Documentation workflow: #39 (#40–#42)
 - [ ] E8 Token budget and on-demand skills: #43 (#44–#48)
+- [ ] E9 Security and guardrails by layer: #53 (#54–#58)
 
 ## Open Questions
 

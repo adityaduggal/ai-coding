@@ -12,6 +12,8 @@ AI rules for working with code in this repo and the repos that use it.
 - `AGENTS.md` is the only agent rules file. After you edit it, run
   `python3 scripts/sync-agent-files.py <repo root>` to update `CLAUDE.md`,
   `GEMINI.md` and `.continue/rules/`. Do not edit those files.
+- Skills load by layer (global, repo type, version): `docs/developer/layers.md`.
+  In each new repo or worktree, run `python3 scripts/sync-skills.py <path>`.
 
 ## Workflow
 
