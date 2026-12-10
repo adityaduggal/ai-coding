@@ -46,6 +46,27 @@ Do the steps in this order. Deleting a remote branch first closes its PR without
 
 An agent asks the user before it deletes a branch or a worktree.
 
+## Finish old branches before the next issue
+
+Before an agent starts the next issue, every old branch must be merged by pull
+request on GitHub and cleaned up. Run the check from the main checkout, on the
+base branch:
+
+```sh
+python3 scripts/branch-check.py
+```
+
+- It prints, for each old branch, what is left to do and the exact commands.
+  It never runs them.
+- The agent gives these commands to the user. The user merges and deletes
+  (`gh pr merge` and `git branch -D` are the user's actions).
+- Exit 0 means no old branch is left: start the next issue. Exit 1 means stop
+  and hand the commands to the user.
+- Never start the next issue from an old branch. Branch from the updated base
+  branch (`git pull` first).
+- A branch whose pull request was closed without a merge, or that has commits
+  after the merge, needs the user's decision. Do not delete it.
+
 ## Never remove a worktree without the check
 
 Run `scripts/worktree-check.py` before every `git worktree remove`, also when the user gives the command. Never use `git worktree remove --force` to skip a failed check.
