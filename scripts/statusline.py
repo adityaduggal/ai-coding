@@ -6,9 +6,15 @@ printed. Python only, so it does not need jq. Example:
 
 	ai-coding (master) | Opus 5.5 | effort:medium | ctx 42% 85k/200k
 
-The context part turns red with "/compact" at the auto-compact threshold
-(CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, else 80%), yellow 15 points before it,
-and is green below that. Set NO_COLOR to print it without colors.
+The context part is green below the warn level, yellow from 15 points
+before the auto-compact threshold (CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, else
+80%), and red from the threshold. From the warn level it also says what to
+do, from the git state of the working directory:
+
+	/clear    all work is committed and pushed: the task is at a boundary
+	/compact  work is uncommitted or not pushed: the task is still open
+
+Set NO_COLOR to print it without colors.
 """
 import json
 import os
@@ -35,15 +41,39 @@ def branch(cwd):
 	return out.stdout.strip()
 
 
-def context_part(window):
+def git_out(cwd, *args):
+	out = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True)
+	return out.stdout.strip() if out.returncode == 0 else None
+
+
+def work_saved(cwd):
+	"""True when nothing is uncommitted and every commit is on a remote. None outside git."""
+	status = git_out(cwd, "status", "--porcelain")
+	if status is None:
+		return None
+	if status:
+		return False
+	return git_out(cwd, "rev-list", "--count", "HEAD", "--not", "--remotes") in ("0", None)
+
+
+def advice(used, cwd):
+	if used < WARN:
+		return ""
+	if work_saved(cwd):
+		return " -> /clear (work saved)"
+	return " -> /compact (work open)"
+
+
+def context_part(window, cwd="."):
 	used = window.get("used_percentage")
 	if used is None:
 		return color("ctx n/a", "2")
 	text = f"ctx {used:.0f}%"
 	if window.get("total_input_tokens") is not None and window.get("context_window_size"):
 		text += f" {kilo(window['total_input_tokens'])}/{kilo(window['context_window_size'])}"
+	text += advice(used, cwd)
 	if used >= CRITICAL:
-		return color(text + " /compact", "31")
+		return color(text, "31")
 	return color(text, "33" if used >= WARN else "32")
 
 
@@ -57,7 +87,7 @@ def render(data):
 	effort = (data.get("effort") or {}).get("level")
 	if effort:
 		parts.append(f"effort:{effort}")
-	parts.append(context_part(data.get("context_window") or {}))
+	parts.append(context_part(data.get("context_window") or {}, cwd))
 	return " | ".join(parts)
 
 
