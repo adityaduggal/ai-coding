@@ -61,6 +61,25 @@ class EnvLoaderTest(unittest.TestCase):
 			env.require(self.repo, ["SITE"])
 		self.assertIn(".env.example", str(caught.exception))
 
+	def test_linked_worktree_uses_the_main_checkout_env(self):
+		main = self.repo / "main"
+		main.mkdir()
+		for args in (["init", "-q"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"], ["commit", "-q", "--allow-empty", "-m", "i"]):
+			subprocess.run(["git", *args], cwd=main, check=True, capture_output=True)
+		linked = self.repo / "linked"
+		subprocess.run(["git", "worktree", "add", "-q", str(linked)], cwd=main, check=True, capture_output=True)
+		(main / ".env").write_text("SITE=from-main\n")
+		os.environ.pop("SITE", None)
+		self.assertEqual(env.env_file(linked), main / ".env")
+		self.assertEqual(env.load(linked)["SITE"], "from-main")
+
+	def test_own_env_beats_the_main_checkout(self):
+		(self.repo / ".env").write_text("SITE=own\n")
+		self.assertEqual(env.env_file(self.repo), self.repo / ".env")
+
+	def test_no_env_anywhere_gives_none(self):
+		self.assertIsNone(env.env_file(self.repo))
+
 	def shell(self, names):
 		clean = {k: v for k, v in os.environ.items() if k not in ("SITE", "BASE_BRANCH")}
 		return subprocess.run(

@@ -118,7 +118,7 @@ CHECKS_WITHOUT_BENCH = [check_node_version, check_git_remote, check_gh_repo, che
 def failures(repo):
 	repo = Path(repo)
 	example = repo / ".env.example"
-	if not (repo / ".env").is_file():
+	if not env.env_file(repo):
 		return [".env not found: copy .env.example to .env and set the values"]
 	names = KEY.findall(example.read_text()) if example.is_file() else []
 	try:
