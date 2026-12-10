@@ -61,6 +61,7 @@ Add one row for each change that moves the numbers.
 |---|---|---|---|---|
 | 2026-12-10 | Baseline | 5,064 | 5,555 | 6,205 |
 | 2026-12-10 | SEO plugin off globally (#46) | 2,623 | 3,114 | 3,764 |
+| 2026-12-10 | Frappe skills load by layer, not globally (#44) | 2,357 | 3,114 | 3,764 |
 
 ## Plugins that load on demand
 

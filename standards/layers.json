@@ -1,0 +1,12 @@
+{
+	"_doc": "How scripts decide which layers apply to a repo. Used by sync-skills.py and the guardrails. See docs/developer/layers.md.",
+	"types": {
+		"frappe-app": {
+			"detect_any": ["hooks.py", "*/hooks.py"],
+			"version": {
+				"env": "FRAPPE_MAJOR",
+				"branch_pattern": "^version-(\\d+)"
+			}
+		}
+	}
+}

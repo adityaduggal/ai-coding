@@ -1,0 +1,18 @@
+{
+	"_doc": "Skills per layer. A layer is 'global', a repo type ('frappe-app') or a type and major version ('frappe-app:13'). Skills come from the store; the versions are pinned in ~/.agents/.skill-lock.json. See docs/developer/layers.md.",
+	"store": "~/.agents/skills",
+	"targets": [".claude/skills", ".agents/skills"],
+	"global_target": "~/.claude/skills",
+	"layers": {
+		"global": ["code-style", "technical-writing", "find-skills", "ui-design"],
+		"frappe-app": [
+			"frappe-app-dev",
+			"frappe-code-review",
+			"fix-issue",
+			"resolve-backport-conflicts",
+			"deep-app-audit",
+			"draft-security-advisory"
+		],
+		"frappe-app:13": []
+	}
+}
