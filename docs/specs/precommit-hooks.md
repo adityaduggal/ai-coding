@@ -1,6 +1,6 @@
 ---
 title: Pre-commit Hooks
-status: draft
+status: in-progress
 created: 2026-08-31
 updated: 2026-12-10
 ---
@@ -73,11 +73,11 @@ The test does not call the network.
 
 ## Tasks
 
-- [ ] Write `scripts/update-frappe-base.py` and a test for its output format
-- [ ] Run it at the pinned commit to create `standards/frappe/base/`
-- [ ] Write `tests/test_frappe_base.py`
-- [ ] Add a short section to `docs/developer/` on what the base is and how to bump it
-- [ ] Check `.pre-commit-hooks.yaml` still lists `pii-scan` only (the base adds no hook of ours)
+- [x] Write `scripts/update-frappe-base.py` and a test for its output format
+- [x] Run it at the pinned commit to create `standards/frappe/base/`
+- [x] Write `tests/test_frappe_base.py`
+- [x] Add `docs/developer/precommit-base.md`: what the base is and how to bump it
+- [x] Check `.pre-commit-hooks.yaml` still lists `pii-scan` only (the base adds no hook of ours)
 - [ ] Set status to `done` when #15 merges
 
 ## Open Questions
