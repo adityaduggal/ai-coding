@@ -1,0 +1,21 @@
+# AGENTS.md
+
+AI rules for working with code in this repo and the repos that use it.
+
+## Rules
+
+- Before the first code change, run the env check: `rules/env-check.md`.
+- Baseline for every change: `rules/vendor/karpathy-guidelines.md`
+  (think before coding, simplicity first, surgical changes, goal-driven execution).
+- Frappe apps: `rules/frappe-rules.md`. It says which vendored file to read for each task.
+- Branches: `rules/git-branches.md`. Tokens: `rules/token-savings.md`.
+- `AGENTS.md` is the only agent rules file. After you edit it, run
+  `python3 scripts/sync-agent-files.py <repo root>` to update `CLAUDE.md`,
+  `GEMINI.md` and `.continue/rules/`. Do not edit those files.
+
+## Workflow
+
+- Spec-driven: write the spec in `docs/specs/` before the code (`docs/specs/README.md`).
+- Use the superpowers skills for brainstorming, plans, TDD and verification.
+
+Good code solves today's problem simply, not tomorrow's problem prematurely.

@@ -12,5 +12,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-      - name: Lint CLAUDE.md length
-        run: python3 scripts/claude-md-lint.py
+      - name: Check agent file size caps
+        run: python3 scripts/agent-docs-lint.py .
+      - name: Check agent adapters are in sync with AGENTS.md
+        run: python3 scripts/sync-agent-files.py . --check
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests

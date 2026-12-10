@@ -1,0 +1,29 @@
+# Check the environment before coding
+
+These rules apply to every repo that uses ai-coding, for humans and for all agents.
+
+## Rule
+
+Before the first code change of a session, run the env check. If it fails, stop and fix the environment first. Do not guess a value.
+
+```sh
+python3 scripts/check-env.py
+```
+
+## What the check does
+
+1. Load `.env`. Fail if `.env` is missing, and name `.env.example` as the template.
+2. Fail if a variable from `.env.example` is missing or empty in `.env`.
+3. Compare each value with the real environment:
+   - `BENCH_PATH` exists and contains `apps/frappe`.
+   - `SITE` exists in `$BENCH_PATH/sites`.
+   - `FRAPPE_MAJOR` matches the major of `frappe.__version__` in the bench.
+   - `PYTHON_VERSION` matches `$BENCH_PATH/env/bin/python --version`.
+   - `NODE_VERSION` matches `.nvmrc`.
+   - `BASE_BRANCH` matches the branch the work starts from.
+   - `GH_REPO` matches the URL of `GIT_REMOTE`.
+4. Print one line per failure. Print nothing else on success.
+
+## Why
+
+A wrong value makes the agent work against the wrong site, branch, repo or Python version. The check catches this before any code changes, which costs less than a revert.

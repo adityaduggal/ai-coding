@@ -6,7 +6,7 @@ session on every project, whether it's needed that turn or not. See
 
 ## Rule 1 — 80-line hard cap
 
-`CLAUDE.md` must be **80 lines or fewer**. Enforced by `scripts/claude-md-lint.py`
+`AGENTS.md` and `CLAUDE.md` must be **80 lines or fewer**. Enforced by `scripts/agent-docs-lint.py`
 in CI (see §"Enforcement" below) — this is not a guideline, it's a build gate.
 
 ### Why 80
@@ -35,22 +35,30 @@ lines; it just can't fit its *content* there. That's the point.
 
 ## Enforcement
 
-`scripts/claude-md-lint.py` checks `CLAUDE.md` in the current repo (or a
-given path) against the line cap and exits non-zero if it's over. It has no
-dependencies beyond Python 3, so it can be copied into any project's
-`scripts/` and wired into CI:
+`scripts/agent-docs-lint.py` checks a repo root. It fails when `AGENTS.md`
+or `CLAUDE.md` is over the line cap, or when a `SKILL.md` in `.claude/skills`,
+`.agents/skills` or `skills` is over 500 lines. It needs only Python 3.8.
+
+Do not copy the script into another repo. Call the ai-coding copy at a pinned
+commit, so every repo uses the same checker:
 
 ```yaml
-# .github/workflows/ci.yml
-- run: python3 scripts/claude-md-lint.py
+# .github/workflows/ai-docs.yml in an app repo
+- uses: actions/checkout@v4
+- uses: actions/checkout@v4
+  with:
+    repository: adityaduggal/ai-coding
+    ref: <pinned commit sha>
+    path: .ai-coding
+- run: python3 .ai-coding/scripts/agent-docs-lint.py . --max-chars 500
 ```
 
-Or run locally:
+Or run it locally:
 
 ```bash
-python3 scripts/claude-md-lint.py            # lints ./CLAUDE.md
-python3 scripts/claude-md-lint.py path/to/CLAUDE.md
-python3 scripts/claude-md-lint.py --max-lines 100 path/to/CLAUDE.md
+python3 scripts/agent-docs-lint.py                     # this repo
+python3 scripts/agent-docs-lint.py ~/v12/apps/rohit_common
+python3 scripts/agent-docs-lint.py . --max-chars 500   # also cap AGENTS.md size
 ```
 
 This is the first rule from `docs/developer/architecture.md` to move from
