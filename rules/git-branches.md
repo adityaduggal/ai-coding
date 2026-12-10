@@ -60,8 +60,15 @@ python3 scripts/branch-check.py
   It never runs them.
 - The agent gives these commands to the user. The user merges and deletes
   (`gh pr merge` and `git branch -D` are the user's actions).
+- To delete the merged branches in one step the user runs
+  `python3 scripts/branch-check.py --clean`. It asks first, runs
+  `worktree-check.py` before each worktree removal, and touches only branches
+  with a merged pull request and no later commits. The agent never runs it.
 - Exit 0 means no old branch is left: start the next issue. Exit 1 means stop
   and hand the commands to the user.
+- **Hard stop.** While the check exits 1, the guard denies
+  `git checkout -b`, `git switch -c`, `git worktree add` and `git branch <name>`.
+  Do not look for another way to start a branch. Give the user the commands.
 - Never start the next issue from an old branch. Branch from the updated base
   branch (`git pull` first).
 - A branch whose pull request was closed without a merge, or that has commits
