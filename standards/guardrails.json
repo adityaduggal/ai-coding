@@ -3,16 +3,6 @@
 	"layers": {
 		"global": [
 			{
-				"id": "git-force-push",
-				"match": "^git\\b.*\\bpush\\b.*\\s(--force|--force-with-lease|-f)(\\s|=|$)",
-				"action": "deny",
-				"message": "Force-push rewrites shared history. Push a new commit instead.",
-				"tests": {
-					"deny": ["git push --force origin feat/x", "git push -f", "cd /r && git push origin x --force-with-lease"],
-					"allow": ["git push origin feat/1-x", "git commit -m 'no --force here'"]
-				}
-			},
-			{
 				"id": "git-push-protected",
 				"match": "^git\\b.*\\bpush\\b.*\\s(\\S+:)?(master|main|version-\\d+(-hotfix)?)(\\s|$)",
 				"action": "deny",
@@ -31,16 +21,6 @@
 				"tests": {
 					"deny": ["git push", "git push origin"],
 					"allow": ["git status"]
-				}
-			},
-			{
-				"id": "worktree-remove-force",
-				"match": "^git\\b.*\\bworktree\\s+remove\\b.*\\s(--force|-f)(\\s|$)",
-				"action": "deny",
-				"message": "Never force-remove a worktree. Run scripts/worktree-check.py on it first (rules/git-branches.md).",
-				"tests": {
-					"deny": ["git worktree remove --force /w", "git worktree remove -f -f /w"],
-					"allow": ["git worktree list"]
 				}
 			},
 			{
@@ -86,55 +66,9 @@
 					"match": ["git checkout -b feat/2-x", "git switch -c feat/2-x", "git worktree add ../w", "git -C /r worktree add /w -b feat/3-y", "git branch feat/4-z"],
 					"allow": ["git checkout feat/2-x", "git branch -a", "git branch -D feat/2-x", "git worktree list", "git worktree remove /w", "git commit -m 'git checkout -b x'"]
 				}
-			},
-			{
-				"id": "git-reset-hard",
-				"match": "^git\\b.*\\breset\\b.*\\s--hard(\\s|$)",
-				"action": "ask",
-				"message": "git reset --hard drops uncommitted work.",
-				"tests": {"ask": ["git reset --hard HEAD~1"], "allow": ["git reset HEAD file.py"]}
-			},
-			{
-				"id": "git-branch-force-delete",
-				"match": "^git\\b.*\\bbranch\\b.*\\s(-D|--delete\\s+--force|-d\\s+--force)(\\s|$)",
-				"action": "ask",
-				"message": "Deleting a branch needs the user's go-ahead (rules/git-branches.md).",
-				"tests": {"ask": ["git branch -D feat/x"], "allow": ["git branch -a"]}
-			},
-			{
-				"id": "gh-pr-merge",
-				"match": "^gh\\s+pr\\s+merge\\b",
-				"action": "ask",
-				"message": "The user merges pull requests.",
-				"tests": {"ask": ["gh pr merge 52 --squash"], "allow": ["gh pr view 52"]}
 			}
 		],
 		"frappe-app": [
-			{
-				"id": "bench-user-only",
-				"match": "^bench\\b(.*\\s)?(migrate|backup|run-tests|run-parallel-tests|drop-site|reinstall|restore|partial-restore|update|setup\\s+requirements)(\\s|$)",
-				"action": "deny",
-				"message": "The user runs this bench command (AGENTS.md). Give the user the command instead.",
-				"tests": {
-					"deny": ["bench --site dev-rigpl-v12 migrate", "bench backup", "cd ~/v12 && bench --site s run-tests --module m", "bench drop-site x"],
-					"allow": ["bench --site s mariadb", "bench --site s console", "gh issue create --body 'run bench migrate'"]
-				}
-			},
-			{
-				"id": "bench-force",
-				"match": "^bench\\b.*\\s--force(\\s|$)",
-				"action": "deny",
-				"message": "Do not run bench with --force.",
-				"tests": {"deny": ["bench --site s install-app x --force"], "allow": ["bench version"]}
-			},
-			{
-				"id": "edit-frappe-core",
-				"tool": "edit",
-				"path": "/apps/(frappe|erpnext)/",
-				"action": "deny",
-				"message": "Do not edit frappe or erpnext core code. Use hooks or overrides in the app.",
-				"tests": {"deny": ["/home/u/v12/apps/frappe/frappe/__init__.py"], "allow": ["/home/u/v12/apps/rigpl_erpnext/hooks.py"]}
-			}
 		]
 	}
 }

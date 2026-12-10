@@ -14,7 +14,7 @@ Claude Code reads settings from three files. A later file wins:
 | Level | File | Keys |
 |---|---|---|
 | Personal | user settings, not managed | theme, model, effortLevel, editorMode, notifications, plugins, marketplaces, autoMemoryEnabled, defaultMode, skillOverrides |
-| Common, global layer | user settings, managed | guard and rtk hooks, status line, auto-compact threshold, deny rules for force-push and force worktree removal, `worktree.baseRef` |
+| Common, global layer | user settings, managed | guard and rtk hooks, status line, auto-compact threshold, deny rules for force-push and force worktree removal, ask rules for `reset --hard`, `branch -D` and `gh pr merge`, `worktree.baseRef` |
 | Common, type layer | project settings, managed | permissions for the repo type, see below |
 | Machine | local settings | absolute paths such as `Read(//home/u/v12/**)`, and approvals for one task. Prune them often. |
 
@@ -27,11 +27,14 @@ Commands use `$HOME`, which the shell expands.
 |---|---|---|
 | allow | read-only git and gh commands, `git add`, `bench version`, `bench --site * list-apps` | They change nothing that is shared. |
 | ask | `git commit`, `git push`, `gh issue create`, `gh issue comment`, `gh pr create`, `bench --site * console`, `mariadb`, `execute` | The apps' rules say ask before each commit. The rest publish text or can write to the database. |
-| deny | `migrate`, `run-tests`, `backup`, `reinstall`, `restore`, `drop-site`, `update` | The user runs them. |
+| deny | `bench` `migrate`, `run-tests`, `backup`, `reinstall`, `restore`, `partial-restore`, `drop-site`, `update`, `setup requirements`, and `--force`; edits in `apps/frappe` and `apps/erpnext` | The user runs them. Core code is never edited. |
 
-Every deny rule is also a guard rule (`standards/guardrails.json`). A test
-fails if the two lists drift apart. The guard is the main check: it also
-sees `cd x && bench migrate`, which a permission pattern does not match.
+Claude Code fires a deny or ask rule when any subcommand of a compound
+command matches, so `cd x && bench migrate` is denied too. A pattern matches
+the command as written: a script that runs `bench migrate` inside Python is
+not caught. `tests/test_settings_permissions.py` checks the patterns against
+sample commands. The guard (`docs/developer/guardrails.md`) keeps only the
+rules that a pattern cannot express.
 
 ## Sync
 
