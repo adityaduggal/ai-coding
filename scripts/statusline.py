@@ -6,15 +6,20 @@ printed. Python only, so it does not need jq. Example:
 
 	ai-coding (master) | Opus 5.5 | effort:medium | ctx 42% 85k/200k
 
-The context part is green below 50%, yellow below 80%, and red with
-"/compact" from 80%. Set NO_COLOR to print it without colors.
+The context part turns red with "/compact" at the auto-compact threshold
+(CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, else 80%), yellow 15 points before it,
+and is green below that. Set NO_COLOR to print it without colors.
 """
 import json
 import os
 import subprocess
 import sys
 
-WARN, CRITICAL = 50, 80
+try:
+	CRITICAL = float(os.environ.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "80"))
+except ValueError:
+	CRITICAL = 80.0
+WARN = CRITICAL - 15
 
 
 def color(text, code):

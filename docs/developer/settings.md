@@ -14,7 +14,7 @@ Claude Code reads settings from three files. A later file wins:
 | Level | File | Keys |
 |---|---|---|
 | Personal | user settings, not managed | theme, model, effortLevel, editorMode, notifications, plugins, marketplaces, autoMemoryEnabled, defaultMode, skillOverrides |
-| Common, global layer | user settings, managed | guard and rtk hooks, status line, deny rules for force-push and force worktree removal, `worktree.baseRef` |
+| Common, global layer | user settings, managed | guard and rtk hooks, status line, auto-compact threshold, deny rules for force-push and force worktree removal, `worktree.baseRef` |
 | Common, type layer | project settings, managed | permissions for the repo type, see below |
 | Machine | local settings | absolute paths such as `Read(//home/u/v12/**)`, and approvals for one task. Prune them often. |
 
@@ -58,5 +58,23 @@ and the context use:
 ai-coding (master) | Opus 5.5 | effort:medium | ctx 42% 85k/200k
 ```
 
-The context part is green below 50% and yellow below 80%. From 80% it is
-red and says `/compact`. It uses only Python, so it does not need `jq`.
+At the auto-compact threshold the context part is red and says `/compact`.
+It is yellow from 15 points before that, and green below. It uses only
+Python, so it does not need `jq`.
+
+## Auto-compact
+
+The global layer sets `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` to 60. Claude Code
+then compacts at 60% of the context window, not at the default of about 83%.
+
+- The override can only lower the threshold. A value above about 83% is ignored.
+- 60% is a safety net. The main habit is manual: run `/compact` when a
+  task is done, and `/clear` before an unrelated task.
+- A low value such as 35% is not recommended. Each compaction is lossy
+  (exact code, errors and decisions become a summary). It also costs a
+  summary call over the whole context and drops the prompt cache. At 35%
+  of 200k, a long task compacts every few steps.
+- Known bugs (anthropics/claude-code #63186, #70477): the value in the
+  settings `env` block can be ignored, and remote or background sessions
+  can ignore it. To be sure, also export it in `~/.bashrc`:
+  `export CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=60`.
