@@ -1,6 +1,15 @@
 # Secrets and personal IDs: docs/specs/gitleaks-pii.md. The rules are in .gitleaks.toml.
+# Commit format and branch rule: standards/GIT-STANDARDS.md.
+default_install_hook_types: [pre-commit, commit-msg]
+
 repos:
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
     hooks:
       - id: gitleaks
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: no-commit-to-branch
+        args: ['--branch', 'master']
