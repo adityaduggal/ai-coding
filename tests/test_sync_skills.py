@@ -57,7 +57,7 @@ class LayersTest(unittest.TestCase):
 		(self.repo / "app").mkdir()
 		(self.repo / "app" / "hooks.py").write_text("")
 		self.assertIn("semgrep-frappe", layers.enabled_jobs(self.repo))
-		self.assertIn("pii-scan", layers.enabled_jobs(self.repo))
+		self.assertIn("gitleaks", layers.enabled_jobs(self.repo))
 
 
 class SyncSkillsTest(unittest.TestCase):

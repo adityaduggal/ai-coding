@@ -1,0 +1,3 @@
+# Fake test string "order <12 digits>" in the old standards/pii.json (removed in this branch).
+# It stays in history, so the history scan needs this fingerprint.
+5c17d205a8057b3e6d75b6edfc076323e36733e4:standards/pii.json:india-aadhaar-grouped:22

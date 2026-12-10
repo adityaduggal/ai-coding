@@ -35,7 +35,7 @@ hook must never fail or undo a commit. The next commit tries again.
 Install in a repo: `git config core.hooksPath .githooks`.
 
 Each push publishes the commit. The PII scan already checks commit messages
-(`no-pii-in-posts`) and staged files (`pii-scan`); the script adds no scan.
+(`no-pii-in-posts`) and staged files; the script adds no scan.
 
 ## Tasks
 
