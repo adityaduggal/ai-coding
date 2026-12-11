@@ -166,6 +166,13 @@ class SyncSkillsTest(unittest.TestCase):
 		result = self.run_sync(str(self.repo))
 		self.assertIn("saves about 101 tokens", result.stdout)
 
+	def test_hook_prints_one_short_line_and_nothing_when_unchanged(self):
+		first = self.run_sync(str(self.repo), "--hook")
+		self.assertEqual(first.returncode, 0)
+		self.assertEqual(len(first.stdout.strip().splitlines()), 1)
+		self.assertIn("tokens per message", first.stdout)
+		self.assertEqual(self.run_sync(str(self.repo), "--hook").stdout, "")
+
 
 if __name__ == "__main__":
 	unittest.main()

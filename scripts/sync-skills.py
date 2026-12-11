@@ -23,6 +23,8 @@ Usage:
 	sync-skills.py <repo> [--check]
 
 --check  change nothing, exit 1 when a link or an override is missing or extra
+--hook   for SessionStart: print one line about what changed (stdout goes into the
+         session context, so it must stay short), nothing when nothing changed. Exit 0.
 """
 import importlib.util
 import json
@@ -162,28 +164,27 @@ def sync(targets, store, skills, check, repo=None):
 
 
 def sync_overrides(config, repo, layer_names, check):
-	"""Write skillOverrides and enabledPlugins into the repo's settings.local.json. Return the changes."""
+	"""Write skillOverrides and enabledPlugins into the repo's settings.local.json. Return (changes, tokens saved)."""
 	skills_off, plugins_off, wanted_skill, wanted_plugin = desired_overrides(config, layer_names)
 	path = repo / ".claude" / "settings.local.json"
 	try:
 		settings = json.loads(path.read_text()) if path.is_file() else {}
 	except ValueError:
 		print(f"sync-skills: {path} is not valid JSON. Fix it by hand.")
-		return []
+		return [], 0
 	new, changes = plan_overrides(settings, skills_off, plugins_off, wanted_skill, wanted_plugin)
 	saved = tokens_saved(load_token_report(), repo, skills_off, plugins_off) if changes else 0  # before the write: the write switches them off
 	if changes and not check:
 		path.parent.mkdir(parents=True, exist_ok=True)
 		path.write_text(json.dumps(new, indent=2) + "\n")
 		exclude(repo, ["/.claude/settings.local.json"])
-	if changes:
-		print(f"sync-skills: {'would save' if check else 'saves'} about {saved} tokens per message (estimate, chars / 4)")
-	return [f"{change} in {path}" for change in changes]
+	return [f"{change} in {path}" for change in changes], saved
 
 
 def main(argv):
 	check = "--check" in argv
-	args = [a for a in argv if a != "--check"]
+	hook = "--hook" in argv
+	args = [a for a in argv if a not in ("--check", "--hook")]
 	if len(args) != 1:
 		print(__doc__)
 		return 2
@@ -198,8 +199,16 @@ def main(argv):
 		targets = [repo / t for t in config["targets"]]
 
 	changes, missing = sync(targets, store, wanted_skills(config, layer_names), check, repo)
+	saved = 0
 	if repo is not None:
-		changes += sync_overrides(config, repo, ["global"] + layer_names, check)
+		override_changes, saved = sync_overrides(config, repo, ["global"] + layer_names, check)
+		changes += override_changes
+	if hook:
+		if changes:
+			print(f"sync-skills: {len(changes)} skill and plugin changes for layers {', '.join(layer_names) or 'none'}; saves about {saved} tokens per message")
+		return 0
+	if saved:
+		print(f"sync-skills: {'would save' if check else 'saves'} about {saved} tokens per message (estimate, chars / 4)")
 	print(f"sync-skills: layers {', '.join(layer_names) or 'none'}")
 	for change in changes:
 		print(f"sync-skills: {'would ' if check else ''}{change}")

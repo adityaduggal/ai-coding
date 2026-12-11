@@ -9,7 +9,10 @@
 						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/sync-repos.py\" --hook", "timeout": 120}]
 					},
 					{
-						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/sync-skills.py\" \"$CLAUDE_PROJECT_DIR\" || true", "timeout": 20}]
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/sync-skills.py\" \"$CLAUDE_PROJECT_DIR\" --hook || true", "timeout": 20}]
+					},
+					{
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/session-check.py\" --hook", "timeout": 30}]
 					}
 				],
 				"PreToolUse": [

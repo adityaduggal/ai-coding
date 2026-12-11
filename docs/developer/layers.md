@@ -49,9 +49,21 @@ git-ignored `.claude/settings.local.json`:
 
 Other keys and entries in the file stay. The output says how many tokens the
 overrides save (`token-report.py` counting). `--check` exits 1 when an override
-is missing or extra. A change that the hook writes may show only in the next
-session. `engineering` and `anthropic-skills` are not installed plugins here,
+is missing or extra. The hook runs `sync-skills.py --hook`: one line when something
+changed, nothing otherwise, because hook output goes into the session context.
+It also runs after `/clear`, `/compact` and resume, so a long-lived session
+re-checks the loaded skills each time. A change that the hook writes may show
+only in the next session. `engineering` and `anthropic-skills` are not installed plugins here,
 so settings cannot switch them.
+
+### Missing settings
+
+`scripts/session-check.py --hook` also runs at every session start and after
+`/clear`. It runs `sync-settings.py --check` for the global settings and for the
+repo. If managed entries are missing (a new hook, a deny rule), it tells the
+agent to give the user the fix commands in its first reply, before any other
+command. Nothing is printed when all is in sync. Repos in `standards/repos.json`
+are reported by `sync-repos.py` instead.
 
 Run the repo sync in each new worktree too, because a worktree has its own
 `.claude/skills` folder.
