@@ -80,19 +80,30 @@ class GhSshTest(unittest.TestCase):
 	def test_the_cli_guide_names_the_exact_key_path_without_punctuation(self):
 		self.fake_ssh(LOCKED, 255)
 		result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo), "--guide"], capture_output=True, text=True)
-		self.assertIn("`! ssh-add %s`" % KEY, result.stdout)
+		self.assertIn("ssh-add %s" % KEY, result.stdout)
 
 	def test_key_of_strips_trailing_punctuation(self):
 		self.assertEqual(ghssh.key_of("GitHub accepts the key /a/b, but x"), "/a/b")
 		self.assertEqual(ghssh.key_of("GitHub refused the key /a/b: it is"), "/a/b")
 		self.assertEqual(ghssh.key_of("no key here"), "")
 
-	def test_locked_guide_says_ssh_add_with_the_key_and_not_to_make_a_new_key(self):
+	def test_locked_guide_says_ssh_add_in_a_real_terminal_not_with_a_bang(self):
+		os.environ["SSH_AUTH_SOCK"] = "/tmp/ssh-x/agent.1"
 		text = ghssh.guide("locked", KEY)
-		self.assertIn("! ssh-add %s" % KEY, text)
-		self.assertIn("passphrase", text)
+		self.assertIn("SSH_AUTH_SOCK=/tmp/ssh-x/agent.1 ssh-add %s" % KEY, text)
+		self.assertIn("separate terminal", text)
+		self.assertIn("no terminal", text)
+		self.assertNotIn("`! ssh-add", text)
 		self.assertNotIn("Generate a new SSH key", text)
 		self.assertIn("one step at a time", text)
+
+	def test_locked_guide_without_an_agent_socket_says_to_start_one(self):
+		os.environ.pop("SSH_AUTH_SOCK", None)
+		self.assertIn("ssh-agent", ghssh.guide("locked", KEY))
+
+	def test_guides_run_the_check_from_this_checkout(self):
+		for kind in ("locked", "not-on-account", "no-key"):
+			self.assertIn(str(ghssh.ROOT / "scripts" / "gh-ssh-check.py"), ghssh.guide(kind, KEY))
 
 	def test_not_on_account_guide_uploads_the_public_key(self):
 		text = ghssh.guide("not-on-account", KEY)

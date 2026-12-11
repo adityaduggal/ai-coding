@@ -7,7 +7,10 @@ Set GH_SSH_CMD to use another ssh binary (for tests).
 import os
 import re
 import subprocess
+from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent.parent
+CHECK = ROOT / "scripts" / "gh-ssh-check.py"
 DOCS = "https://docs.github.com/en/authentication/connecting-to-github-with-ssh"
 KEY_OFFERED = re.compile(r"Offering public key: (\S+)")
 SSH_URL = re.compile(r"^(git@github\.com:|ssh://git@github\.com/)")
@@ -72,7 +75,8 @@ HAND_HOLD = (
 	"Hand-hold the user through this, one step at a time. "
 	"Say what the step does, ask the user to run it, wait for the result, then go on. "
 	"Do not run these yourself: they ask questions, so the user types each command "
-	"in the Claude Code prompt with a leading `!`, which runs it in this session.\n"
+	"in the Claude Code prompt with a leading `!`, which runs it in this session, unless the step says "
+	"to use a separate terminal. A `!` command has no terminal, so a command that asks for a passphrase fails there.\n"
 )
 
 
@@ -80,14 +84,21 @@ def guide(kind="no-key", key=""):
 	"""The steps for one kind of failure, for the agent to walk the user through."""
 	key = key or "~/.ssh/id_ed25519"
 	if kind == "locked":
+		sock = os.environ.get("SSH_AUTH_SOCK")
+		load = (
+			"SSH_AUTH_SOCK=%s ssh-add %s" % (sock, key) if sock
+			else "eval \"$(ssh-agent -s)\" && ssh-add %s" % key
+		)
 		return (
 			"GitHub SSH: the key is on the account but locked. %s"
-			"Do not make a new key.\n"
-			"1. `! ssh-add %s`  Asks for the key passphrase once and loads the key into ssh-agent.\n"
+			"Do not make a new key. A `!` command has no terminal, so ssh-add cannot ask for the passphrase "
+			"there (it fails with ssh_askpass: No such file or directory).\n"
+			"1. In a separate terminal (a normal WSL shell, not the Claude Code prompt) run: `%s`  "
+			"It asks for the key passphrase once and loads the key into the agent that this session uses. "
+			"(No agent in this session? The command starts one, but then start Claude Code from that same shell.)\n"
 			"2. `! ssh -T git@github.com`  Expect \"Hi <user>! You've successfully authenticated\".\n"
-			"3. `! python3 ~/ai-coding/scripts/gh-ssh-check.py`  Prints nothing when SSH works.\n"
-			"The agent forgets the key when WSL restarts. `AddKeysToAgent yes` in ~/.ssh/config makes "
-			"the first ssh or git command in the user's own terminal load it, or the user runs step 1 again." % (HAND_HOLD, key)
+			"3. `! python3 %s`  Prints nothing when SSH works.\n"
+			"The agent forgets the key when WSL restarts: run step 1 again then." % (HAND_HOLD, load, CHECK)
 		)
 	if kind == "not-on-account":
 		return (
@@ -96,7 +107,7 @@ def guide(kind="no-key", key=""):
 			"Opens a device-code page.\n"
 			"2. `! gh ssh-key add %s.pub --title \"<machine name>\"`  Uploads the public key.\n"
 			"3. `! ssh -T git@github.com`  Expect \"Hi <user>! You've successfully authenticated\".\n"
-			"4. `! python3 ~/ai-coding/scripts/gh-ssh-check.py`  Prints nothing when SSH works." % (HAND_HOLD, key)
+			"4. `! python3 %s`  Prints nothing when SSH works." % (HAND_HOLD, key, CHECK)
 		)
 	return (
 		"GitHub SSH is not set up. %s"
@@ -109,7 +120,7 @@ def guide(kind="no-key", key=""):
 		"Answer yes if it asks to trust the host key.\n"
 		"3. If step 2 times out, port 22 is blocked. Add this to ~/.ssh/config, then run step 2 again:\n"
 		"   Host github.com\n     HostName ssh.github.com\n     Port 443\n     User git\n"
-		"4. `! python3 ~/ai-coding/scripts/gh-ssh-check.py`  Prints nothing when SSH works.\n"
+		"4. `! python3 %s`  Prints nothing when SSH works.\n"
 		"5. In each repo that still uses an https remote, change it: "
-		"`! git remote set-url <remote> git@github.com:<owner>/<name>.git`" % (HAND_HOLD, DOCS)
+		"`! git remote set-url <remote> git@github.com:<owner>/<name>.git`" % (HAND_HOLD, DOCS, CHECK)
 	)

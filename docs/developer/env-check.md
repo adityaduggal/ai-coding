@@ -27,7 +27,7 @@ If a repo has an SSH GitHub remote and `ssh -T git@github.com` does not say "suc
 |---|---|---|
 | No key | nothing is offered to GitHub | `! gh auth login -h github.com -p ssh` makes the key and uploads it |
 | Key not on the account | the key is offered and refused | `! gh auth refresh -h github.com -s admin:public_key`, then `! gh ssh-key add <key>.pub` |
-| Key locked | `Server accepts key`, then `Permission denied` | `! ssh-add <key>`: the key has a passphrase and is not in ssh-agent | Check it by hand with `python3 scripts/gh-ssh-check.py [repo] [--guide]`.
+| Key locked | `Server accepts key`, then `Permission denied` | In a separate terminal: `SSH_AUTH_SOCK=<this session's socket> ssh-add <key>`. The key has a passphrase and is not in ssh-agent. A `!` command has no terminal, so `ssh-add` cannot ask for the passphrase there. | Check it by hand with `python3 scripts/gh-ssh-check.py [repo] [--guide]`.
 
 ## Session start sync
 
