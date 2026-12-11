@@ -120,6 +120,40 @@
 					"match": ["git checkout -b feat/2-x", "git switch -c feat/2-x", "git worktree add ../w", "git -C /r worktree add /w -b feat/3-y", "git branch feat/4-z"],
 					"allow": ["git checkout feat/2-x", "git branch -a", "git branch -D feat/2-x", "git worktree list", "git worktree remove /w", "git commit -m 'git checkout -b x'"]
 				}
+			},
+			{
+				"id": "bench-run-tests-wipes-data",
+				"match": "^bench\\b.*\\brun-(parallel-)?tests\\b(?!.*--skip-before-tests)",
+				"action": "deny",
+				"message": "bench run-tests without --skip-before-tests deletes all Item Price, Leave Allocation, Leave Application and Salary Slip rows (adityaduggal/rigpl-erpnext#256). Use --skip-before-tests --skip-test-records, and only on a test site.",
+				"tests": {
+					"deny": ["bench --site s run-tests --app x", "bench --site s run-parallel-tests"],
+					"allow": ["bench --site s run-tests --skip-before-tests --skip-test-records", "bench version"]
+				}
+			},
+			{
+				"id": "bench-destructive",
+				"match": "^bench\\b(\\s+--site\\s+\\S+)?\\s+(migrate|backup|reinstall|restore|drop-site|update)(\\s|$)",
+				"action": "deny",
+				"message": "This bench command changes or deletes site data. Ask the user to run it.",
+				"tests": {
+					"deny": ["bench --site s migrate", "bench migrate", "bench --site s backup", "bench --site s reinstall", "bench --site s restore f", "bench backup", "bench drop-site s", "bench update"],
+					"allow": ["bench --site s list-apps", "bench version", "bench --site s console"]
+				}
+			}
+		],
+		"tooling": [
+			{
+				"id": "env-check",
+				"tool": "edit",
+				"path": "^(?!.*/\\.env[^/]*$).+",
+				"check": "env-check",
+				"action": "deny",
+				"message": "The env check failed (rules/env-check.md). Fix ai-coding.json or the branch, then try again.",
+				"tests": {
+					"deny": ["/home/u/ai-coding/scripts/a.py", "/home/u/ai-coding/README.md"],
+					"allow": ["/home/u/ai-coding/.env", "/home/u/ai-coding/.env.example"]
+				}
 			}
 		],
 		"frappe-app": [

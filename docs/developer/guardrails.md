@@ -7,7 +7,7 @@ The rules turn the "never do this" lines in `AGENTS.md` into checks.
 
 The rules are in `standards/guardrails.json`, grouped by layer. A repo gets
 the rules of its layers (`docs/developer/layers.md`): every repo gets
-`global`, a Frappe app also gets `frappe-app`.
+`global`, a Frappe app also gets `frappe-app`, and ai-coding itself gets `tooling`.
 
 | Layer | Rule | Action |
 |---|---|---|
@@ -20,6 +20,8 @@ the rules of its layers (`docs/developer/layers.md`): every repo gets
 | global | PAN, Aadhaar or bank account number in a `gh` post, `gh api` call or commit message | deny |
 | global | start a branch (`checkout -b`, `switch -c`, `worktree add`, `branch <name>`) while `branch-check.py` finds an old branch | deny |
 | global | create a new `SKILL.md` | ask |
+| global | `bench run-tests` without `--skip-before-tests` (it deletes data), and `bench migrate`, `backup`, `reinstall`, `restore`, `drop-site`, `update` | deny |
+| tooling | edit a file in ai-coding while `check-env.py` fails (wrong branch or manifest) | deny |
 | frappe-app | edit a file in the repo while `check-env.py` fails (`.env` and `.env.example` stay editable) | deny |
 | frappe-app | edit a file when no linter covers its type (`standards/linters.json`) | deny |
 
@@ -40,6 +42,16 @@ Claude Code permissions in `standards/claude-settings.json` (force-push,
 3. Each rule's `match` regex is tested from the start of each segment. A
    rule can also need a branch (`when_branch`) or a named check (`check`).
 4. `deny` beats `ask`. The agent sees the rule id and its message.
+
+The guard finds the repo, its layers and its branch from the target, not from
+the session folder. An edit uses the folder of the edited file. A command uses
+the folder of a leading `cd` and of `git -C <dir>`. A file outside every repo
+gets only the `global` layer.
+
+A Bash command that writes a file inside a repo (`>`, `>>`, `sed -i`, `tee`)
+gets the env check of that repo, like an edit does. It does not get the linter
+check, and it cannot catch every write (`cp`, `mv`, a script). The commit hook
+is the backstop (#123).
 
 A guardrail is not a sandbox. A script that runs `bench migrate` inside
 Python is not caught. The rules stop mistakes, not attacks.
