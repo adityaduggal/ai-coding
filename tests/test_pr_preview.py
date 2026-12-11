@@ -37,7 +37,10 @@ class PrPreviewTest(unittest.TestCase):
 	def write_gh(self, issue, code=0):
 		data = Path(self.tmp.name) / "issue.json"
 		data.write_text(json.dumps(issue))
-		self.gh.write_text("#!/bin/sh\ncat '%s'\nexit %d\n" % (data, code))
+		self.drafts = Path(self.tmp.name) / "drafts.json"
+		if not self.drafts.exists():
+			self.drafts.write_text("[]")
+		self.gh.write_text("#!/bin/sh\nif [ \"$1\" = pr ]; then cat '%s'; exit 0; fi\ncat '%s'\nexit %d\n" % (self.drafts, data, code))
 		self.gh.chmod(0o755)
 
 	def commit(self, name, text, message):
@@ -99,6 +102,22 @@ class PrPreviewTest(unittest.TestCase):
 		self.assertIn("Ask the user", last)
 		self.assertIn("anything else", last)
 		self.assertIn("--draft", last)
+
+	def test_open_draft_prs_are_offered_for_adding_the_work(self):
+		self.commit("new.py", "x\n", "feat: add new (#5)")
+		self.drafts.write_text(json.dumps([{"number": 9, "title": "feat: other (#4)", "headRefName": "feat/4-other"}, {"number": 10, "title": "own", "headRefName": "feat/5-thing"}]))
+		out = self.preview().stdout
+		self.assertIn("#9 feat: other (#4) (branch feat/4-other)", out)
+		self.assertNotIn("#10 own", out)
+		self.assertIn("cherry-pick", out)
+		self.assertIn("closes #", out)
+		self.assertIn("add this work to an open draft PR", out.strip().splitlines()[-1])
+
+	def test_no_draft_pr_keeps_the_plain_question(self):
+		self.commit("new.py", "x\n", "feat: add new (#5)")
+		out = self.preview().stdout
+		self.assertNotIn("Open draft PRs", out)
+		self.assertNotIn("draft PR above", out)
 
 	def test_no_commits_ahead_exits_1(self):
 		result = self.preview()
