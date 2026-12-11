@@ -79,8 +79,15 @@ class RepoTest(unittest.TestCase):
 	def test_a_pr_is_always_created_as_a_draft(self):
 		for command in ("gh pr create --title x --body y", "gh pr create", "gh pr create --base master --head feat/1-x"):
 			self.assertEqual(run("--check", command, "--cwd", str(self.plain)).returncode, 2, command)
-		for command in ("gh pr create --draft --title x", "gh pr create --title x --draft", "gh pr create -d --title x", "gh pr view 5", "gh pr list"):
+		for command in ("gh pr view 5", "gh pr list"):
 			self.assertEqual(run("--check", command, "--cwd", str(self.plain)).returncode, 0, command)
+
+	def test_creating_a_draft_pr_asks_the_follow_up_question_first(self):
+		for command in ("gh pr create --draft --title x", "gh pr create --title x --draft", "gh pr create -d --title x"):
+			result = run("--check", command, "--cwd", str(self.plain))
+			self.assertEqual(result.returncode, 1, command)
+			self.assertIn("anything else", result.stdout)
+			self.assertIn("pr-preview.py", result.stdout)
 
 	def test_deny_beats_ask(self):
 		hits = [{"id": "a", "action": "ask", "message": "m"}, {"id": "d", "action": "deny", "message": "n"}]
