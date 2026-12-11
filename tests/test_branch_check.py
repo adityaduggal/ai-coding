@@ -8,8 +8,12 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "branch-check.py"
 FAKE_GH = """#!/usr/bin/env python3
+import os
 import sys
 args = sys.argv[1:]
+if args[:1] == ["extension"]:
+	print(open("EXT_FILE").read() if os.path.exists("EXT_FILE") else "poi\tseachicken/gh-poi\tv1")
+	sys.exit(0)
 branch = args[args.index("--head") + 1]
 path = "PRS_DIR/" + branch.replace("/", "_")
 import os
@@ -40,7 +44,8 @@ class BranchCheckTest(unittest.TestCase):
 		self.prs = base / "prs"
 		self.prs.mkdir()
 		self.gh = base / "gh"
-		self.gh.write_text(FAKE_GH.replace("PRS_DIR", str(self.prs)))
+		self.ext = base / "ext"
+		self.gh.write_text(FAKE_GH.replace("PRS_DIR", str(self.prs)).replace("EXT_FILE", str(self.ext)))
 		self.gh.chmod(0o755)
 
 	def tearDown(self):
@@ -170,6 +175,17 @@ class BranchCheckTest(unittest.TestCase):
 		head = self.branch("feat/9-m")
 		self.set_prs("feat/9-m", [{"number": 14, "state": "MERGED", "headRefOid": head}])
 		self.assertIn("gh poi", self.run_check().stdout)
+
+	def test_missing_gh_poi_gets_the_install_command(self):
+		head = self.branch("feat/9-m")
+		self.set_prs("feat/9-m", [{"number": 14, "state": "MERGED", "headRefOid": head}])
+		self.ext.write_text("")
+		self.assertIn("gh extension install seachicken/gh-poi", self.run_check().stdout)
+
+	def test_installed_gh_poi_gets_no_install_command(self):
+		head = self.branch("feat/9-m")
+		self.set_prs("feat/9-m", [{"number": 14, "state": "MERGED", "headRefOid": head}])
+		self.assertNotIn("extension install", self.run_check().stdout)
 
 	def test_squash_merged_commits_before_the_merge_are_not_listed(self):
 		self.branch("feat/13-p")

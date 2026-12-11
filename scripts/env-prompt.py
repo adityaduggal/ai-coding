@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Claude Code UserPromptSubmit hook: check the environment before each message.
 
-Only a frappe-app repo is checked. Silent when all is well.
+Only a frappe-app repo is checked, except the gh poi hint, which every repo
+type gets. Silent when all is well.
 
 - Major: `check-env.py` fails. The agent sees the failures on every prompt,
   and is told to stop and tell the user. The guard also denies edits. When
@@ -90,15 +91,23 @@ def cleanup_hints(repo):
 	slug = env.load(repo).get("GH_REPO") if manifest and manifest["type"] == "frappe-app" else ""
 	gh = os.environ.get("ENV_PROMPT_GH", "gh")
 	if not slug or not shutil.which(gh):
-		return []
+		return poi_hints()
 	hints = []
 	setting = run([gh, "api", "repos/%s" % slug, "--jq", ".delete_branch_on_merge"])
 	if setting and setting.returncode == 0 and setting.stdout.strip() == "false":
 		hints.append("merged branches are not deleted on GitHub: `gh api -X PATCH repos/%s -F delete_branch_on_merge=true`" % slug)
+	return hints + poi_hints()
+
+
+def poi_hints():
+	"""gh poi deletes local branches whose PR is merged. Needed in every repo type."""
+	gh = os.environ.get("ENV_PROMPT_GH", "gh")
+	if not shutil.which(gh):
+		return []
 	extensions = run([gh, "extension", "list"])
 	if extensions and extensions.returncode == 0 and "gh-poi" not in extensions.stdout:
-		hints.append("gh poi (deletes local branches whose PR is merged, never the others) is not installed: `gh extension install seachicken/gh-poi`")
-	return hints
+		return ["gh poi (deletes local branches whose PR is merged, never the others) is not installed: `gh extension install seachicken/gh-poi`"]
+	return []
 
 
 def protection_hints(repo):
@@ -175,8 +184,10 @@ def main():
 		return 0
 	repo = Path(out.stdout.strip())
 	if "frappe-app" not in layers.resolve(repo):
-		return 0
-	text = message(repo, data.get("session_id", ""))
+		hints = poi_hints() if first_time(data.get("session_id", ""), repo) else []
+		text = "Optional, for the user to run if wanted:\n" + "\n".join("- " + hint for hint in hints) if hints else ""
+	else:
+		text = message(repo, data.get("session_id", ""))
 	if text:
 		print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}))
 	return 0

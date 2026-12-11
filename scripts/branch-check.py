@@ -25,6 +25,7 @@ Usage:
 Exits 0 when no old branch is left, or only branches with an open pull request
 remain. Exits 1 and lists the others. To delete all merged
 branches in one step the user runs `gh poi` (gh extension seachicken/gh-poi).
+When the extension is missing, the script prints the install command.
 
 Set WORKTREE_CHECK_GH to use another gh binary (for tests).
 """
@@ -65,9 +66,20 @@ def main(argv):
 		return 0
 	if any(kind == "merged" for _, kind, _, _ in results):
 		print("\nTo delete every merged branch in one step, the user runs: gh poi")
+		if poi_missing():
+			print("gh poi is not installed. The user installs it once: gh extension install seachicken/gh-poi")
 	print("Then update the base branch: git fetch --prune && git pull")
 	print("Finish these before the next issue.")
 	return 1
+
+
+def poi_missing():
+	"""True when gh runs and its extension list lacks gh-poi. Silent (False) when gh fails."""
+	try:
+		result = subprocess.run([os.environ.get("WORKTREE_CHECK_GH", "gh"), "extension", "list"], capture_output=True, text=True, timeout=20)
+	except (OSError, subprocess.TimeoutExpired):
+		return False
+	return result.returncode == 0 and "gh-poi" not in result.stdout
 
 
 def advice(repo, branch, repos, worktrees):

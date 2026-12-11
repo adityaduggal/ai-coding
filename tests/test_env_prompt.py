@@ -122,6 +122,19 @@ class EnvPromptTest(unittest.TestCase):
 		self.fake_gh("", 0, extensions="")
 		self.assertIn("gh extension install seachicken/gh-poi", self.hook())
 
+	def test_gh_poi_missing_is_suggested_in_a_repo_that_is_not_a_frappe_app(self):
+		self.fake_gh("", 0, extensions="")
+		(self.repo / "pkg" / "hooks.py").unlink()
+		first = self.hook()
+		self.assertIn("gh extension install seachicken/gh-poi", first)
+		self.assertNotIn("ENV CHECK", first)
+		self.assertEqual(self.hook(), "")
+
+	def test_gh_poi_installed_in_a_repo_that_is_not_a_frappe_app_is_silent(self):
+		self.fake_gh("", 0)
+		(self.repo / "pkg" / "hooks.py").unlink()
+		self.assertEqual(self.hook(), "")
+
 	def test_branch_cleanup_set_up_says_nothing(self):
 		self.fake_gh("", 0)
 		text = self.hook()

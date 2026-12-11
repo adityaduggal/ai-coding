@@ -45,7 +45,7 @@ A dependent app also gets the sync commands when its settings or skills differ f
 
 ## Branch cleanup after a merge
 
-GitHub deletes the remote branch when the PR is merged (`delete_branch_on_merge`). The local branches go with `gh poi`, which deletes only branches whose PR is merged, or with the commands of `scripts/branch-check.py`. The session hook suggests `gh api -X PATCH repos/<owner>/<name> -F delete_branch_on_merge=true` when the setting is off, and `gh extension install seachicken/gh-poi` when the extension is missing.
+GitHub deletes the remote branch when the PR is merged (`delete_branch_on_merge`). The local branches go with `gh poi`, which deletes only branches whose PR is merged, or with the commands of `scripts/branch-check.py`. The session hook suggests `gh api -X PATCH repos/<owner>/<name> -F delete_branch_on_merge=true` when the setting is off, and `gh extension install seachicken/gh-poi` when the extension is missing, in every repo type, and `scripts/branch-check.py` prints the same command when merged branches exist.
 
 ## After a merge
 

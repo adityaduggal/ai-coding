@@ -85,6 +85,7 @@ python3 scripts/branch-check.py
   (`gh extension install seachicken/gh-poi`; try `gh poi --dry-run` first). It
   finds squash-merged branches through their pull requests and skips the active
   branch. The agent does not run it: deleting branches is the user's action.
+  `branch-check.py` prints the install command when the extension is missing.
 - Exit 0 means no old branch is left, or only branches with an open PR remain:
   start the next issue. Exit 1 means stop and hand the commands to the user.
   An open PR never blocks.
