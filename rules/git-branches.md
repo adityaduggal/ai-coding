@@ -74,6 +74,35 @@ python3 scripts/branch-check.py
   branch (`git pull` first).
 - A branch whose pull request was closed without a merge, or that has commits
   after the merge, needs the user's decision. Do not delete it.
+- For a branch with commits that the base branch lacks, the check lists them and
+  prints `gh pr create --draft --head <branch>`. A squash merge leaves the merged
+  commits out of the base branch, so the check lists only the commits after the
+  merged PR head.
+- An empty branch (no PR and no commits of its own) is listed with delete
+  commands. The branch you work on is not listed while it is empty.
+
+## Clean up from a second terminal
+
+The agent cannot remove the worktree it runs in, and it cannot run `git branch -D`.
+End the session, then the user runs this in a terminal in the main checkout.
+Delete only a branch whose PR is merged (or an empty branch). GitHub deletes the
+remote branch on merge, so the second command is needed only if it is still there.
+
+```sh
+cd <main checkout>
+git worktree remove <worktree path>     # if the branch has a worktree
+git branch -D <branch>
+git push origin --delete <branch>       # only if the remote branch is still there
+git fetch --prune && git pull
+```
+
+To start the next issue, make its worktree here, then tell the agent. The guard
+denies `git worktree add` for the agent while the check fails:
+
+```sh
+git worktree add .claude/worktrees/<name> -b <type>/<issue#>-<slug> origin/<base branch>
+```
+
 
 ## Never remove a worktree without the check
 
