@@ -69,31 +69,53 @@ def strip_heredocs(command):
 	return "\n".join(out)
 
 
-def segments(command):
-	"""Return each simple command as a token list, prefixes removed."""
-	result, current, skip_next = [], [], False
+def is_write_redirect(token):
+	return bool(token) and set(token) <= set("<>&|") and ">" in token
+
+
+def parse(command):
+	"""Return (segment, redirect targets) for each simple command, prefixes removed.
+
+	The targets are the files the segment writes with >, >> or &>.
+	"""
+	result, current, targets, state = [], [], [], None
 	for token in tokens(strip_heredocs(command)) + [";"]:
-		if skip_next:
-			skip_next = False
+		if state == "write":
+			targets.append(token)
+			state = None
+		elif state == "skip":
+			state = None
 		elif token and set(token) <= set("<>&") and set(token) & set("<>"):
-			skip_next = True  # a redirect: the next word is a file, not a command
+			# A redirect: the next word is a file, not a command. ">&" followed by a
+			# number or "-" duplicates a descriptor and writes nothing.
+			state = "write" if is_write_redirect(token) and not token.endswith(">&") else "skip"
+			if token.endswith(">&"):
+				state = "dup"
+		elif state == "dup":
+			state = None
+			if not re.fullmatch(r"\d+|-", token):
+				targets.append(token)
 		elif token and set(token) <= SEPARATORS:
-			if current:
-				result.append(current)
-			current = []
+			if current or targets:
+				result.append((current, targets))
+			current, targets = [], []
 		else:
 			current.append(token)
 	cleaned = []
-	for seg in result:
+	for seg, written in result:
 		while seg and (seg[0] in PREFIXES or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", seg[0])):
 			seg = seg[1:]
-		if not seg:
+		if seg and seg[0] in SHELLS and "-c" in seg[1:-1]:
+			cleaned += parse(seg[seg.index("-c") + 1])
+			cleaned.append(([], written))
 			continue
-		if seg[0] in SHELLS and "-c" in seg[1:-1]:
-			cleaned += segments(seg[seg.index("-c") + 1])
-			continue
-		cleaned.append(seg)
+		cleaned.append((seg, written))
 	return cleaned
+
+
+def segments(command):
+	"""Return each simple command as a token list, prefixes removed."""
+	return [seg for seg, _ in parse(command) if seg]
 
 
 def segment_text(seg):
@@ -108,6 +130,26 @@ def current_branch(cwd):
 def repo_root(cwd):
 	out = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
 	return Path(out.stdout.strip()) if out.returncode == 0 else Path(cwd)
+
+
+def nearest_dir(path):
+	"""The closest existing folder of a path, which may not exist yet."""
+	path = Path(path)
+	while not path.is_dir() and path != path.parent:
+		path = path.parent
+	return path
+
+
+def repo_of(path):
+	"""Root of the git repo that holds a path, or None when it is in no repo."""
+	out = subprocess.run(["git", "-C", str(nearest_dir(path)), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+	return Path(out.stdout.strip()) if out.returncode == 0 else None
+
+
+def layers_of(path):
+	"""Layers of the repo that holds a path. Outside every repo, only the global layer."""
+	root = repo_of(path)
+	return layers.resolve(root) if root else ["global"]
 
 
 def args_after(seg, word):
@@ -202,9 +244,48 @@ def decide(hits):
 	return action, reason
 
 
+def git_dir_option(seg, cwd):
+	"""Folder named by `git -C <dir>`, else the current folder."""
+	if seg[0] == "git" and "-C" in seg[1:-1]:
+		return (Path(cwd) / os.path.expanduser(seg[seg.index("-C") + 1])).resolve()
+	return Path(cwd)
+
+
+def bash_write_targets(seg, written):
+	"""Files that a segment writes: redirect targets, sed -i files and tee files."""
+	targets = list(written)
+	if seg and seg[0] == "sed" and any(t == "--in-place" or re.match(r"^-[a-zA-Z]*i", t) for t in seg[1:] if t.startswith("-")):
+		files, scripted, skip = [], False, False
+		for token in seg[1:]:
+			if skip:
+				skip = False
+			elif token in ("-e", "-f", "--expression", "--file"):
+				scripted, skip = True, True
+			elif not token.startswith("-"):
+				files.append(token)
+		targets += files if scripted else files[1:]
+	elif seg and seg[0] == "tee":
+		targets += [t for t in seg[1:] if not t.startswith("-")]
+	return [t for t in targets if not t.startswith("/dev/")]
+
+
 def check_command(command, cwd):
-	rules = load_rules(layers.resolve(repo_root(cwd)))
-	hits = [rule for seg in segments(command) for rule in rules if rule_fires(rule, seg, cwd)]
+	"""Check each segment against the layers of the repo that it works in.
+
+	The folder follows a leading `cd` and `git -C`, so a command that targets
+	another repo is checked with that repo's layers and branch.
+	"""
+	hits, here = [], Path(cwd)
+	for seg, written in parse(command):
+		if seg and seg[0] == "cd" and len(seg) > 1:
+			here = (here / os.path.expanduser(seg[1])).resolve()
+			continue
+		target = git_dir_option(seg, here) if seg else here
+		rules = load_rules(layers_of(target))
+		if seg:
+			hits += [rule for rule in rules if rule_fires(rule, seg, target)]
+		for path in bash_write_targets(seg, written):
+			hits += edit_hits(path, here, only={"env-check"})
 	return decide(hits)
 
 
@@ -250,19 +331,27 @@ def edit_new_file(path, cwd):
 EDIT_CHECKS = {"env-check": edit_env_failures, "linter-defined": edit_linter_failures, "new-file": edit_new_file}
 
 
-def check_edit(path, cwd):
-	rules = load_rules(layers.resolve(repo_root(cwd)))
+def edit_hits(path, cwd, only=None):
+	"""Rule hits for an edit. The repo comes from the edited file, not from the session folder."""
+	target = (Path(cwd) / Path(os.path.expanduser(str(path)))).resolve()
+	where = nearest_dir(target)
 	hits = []
-	for rule in rules:
-		if rule.get("tool") != "edit" or not re.search(rule["path"], str(path)):
+	for rule in load_rules(layers_of(where)):
+		if rule.get("tool") != "edit" or not re.search(rule["path"], str(target)):
+			continue
+		if only and rule.get("check") not in only:
 			continue
 		if rule.get("check"):
-			lines = EDIT_CHECKS[rule["check"]](path, cwd)
+			lines = EDIT_CHECKS[rule["check"]](target, where)
 			if not lines:
 				continue
 			rule = dict(rule, message=rule["message"] + " " + "; ".join(lines))
 		hits.append(rule)
-	return decide(hits)
+	return hits
+
+
+def check_edit(path, cwd):
+	return decide(edit_hits(path, cwd))
 
 
 def run_tests():
