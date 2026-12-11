@@ -4,7 +4,7 @@ These rules apply to every repo that uses ai-coding, for humans and for all agen
 
 ## Steps
 
-1. **Issue.** Make a gh issue before any code change. Use the issue form (`.github/ISSUE_TEMPLATE`). The agent asks the user before it runs `gh issue create`.
+1. **Issue.** Make a gh issue before any code change. Use the issue form (`.github/ISSUE_TEMPLATE`). The agent asks the user before it runs `gh issue create`. Before work on an existing issue, run `python3 scripts/issue-status.py <issue#>`. Exit 1 lists commits on the base branch that name the issue: the work may be done already. Read them and tell the user, and close the issue instead of building twice.
 2. **Branch.** Branch from the base branch in `ai-coding.json`. Name it `<type>/<issue#>-<slug>` (`standards/GIT-STANDARDS.md`). The env check fails on any other name.
 3. **Micro-commits.** One logical change in each commit, tests green, subject ends with `(#<issue>)`. Before each commit the agent runs `python3 scripts/commit-summary.py` and tells the user, in brief, which files changed, which were added or deleted, and why. The agent commits after the user agrees.
 4. **Push.** The user pushes the branch. Nobody pushes a protected branch.
@@ -29,6 +29,8 @@ These rules apply to every repo that uses ai-coding, for humans and for all agen
 | No merge before the tests pass | GitHub refuses to merge a draft, and branch protection requires the `lint` check (`docs/developer/branch-protection.md`) |
 | The user is asked before a PR is created | `scripts/pr-preview.py` and the guard rule `gh-pr-create-ask` |
 | Merged branches are deleted, nothing else | GitHub `delete_branch_on_merge`, `gh poi`, `scripts/branch-check.py`; the session hook suggests the setup |
+| A merged PR closes every issue its commits name | `open-pr.yml` writes `Closes #N` for the branch issue and for each `(#N)` in the commit subjects |
+| Work is not built twice | `scripts/issue-status.py` |
 | Issues and epic are updated after a merge | `scripts/after-merge.py` lists what to update; the `after-merge` step in every workflow |
 | No new branch while an old one is unfinished | guard rule `old-branches-unfinished` |
 
