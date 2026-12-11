@@ -57,7 +57,7 @@ Do the steps in this order. Deleting a remote branch first closes its PR without
 1. Squash-merge the PR on GitHub. The user does the merge.
 2. Run the worktree check: `python3 scripts/worktree-check.py <worktree path>`.
    If it does not print "safe to remove", stop. Do not remove the worktree.
-3. End the agent session that owns the worktree. A running session locks its worktree.
+3. End the agent session that owns the worktree. A running session locks its worktree, and `git worktree remove` fails with "cannot remove a locked working tree". `remove -f -f` is not the fix. If the process is dead, run `git worktree unlock <path>`.
 4. Remove the worktree: `git worktree remove <path>`.
 5. Delete the local branch: `git branch -D <branch>`.
 6. Delete the remote branch, if GitHub did not delete it: `git push origin --delete <branch>`.
@@ -125,6 +125,21 @@ git worktree add .claude/worktrees/<name> -b <type>/<issue#>-<slug> origin/<base
 ```
 
 
+## After `/clear`, leave the old worktree first
+
+`/clear` does not end the worktree session. The old worktree stays the session's
+working directory, and the user may have removed it already. Then every Bash call
+fails ("resolved to the shared checkout") and `EnterWorktree` fails ("Already in a
+worktree session"). So, as the first tool call after `/clear` and before any
+other command:
+
+1. Call `ExitWorktree` with action `keep`. It deletes nothing, and it is a no-op
+   when no worktree session is active.
+2. Work from the main checkout until the new task needs edits.
+3. Call `EnterWorktree` with a new name (letters, digits, `.`, `_`, `-`: no `/` or `+`).
+
+Never use action `remove` for this: the old worktree may hold work.
+
 ## Never remove a worktree without the check
 
 Run `scripts/worktree-check.py` before every `git worktree remove`, also when the user gives the command. Never use `git worktree remove --force` to skip a failed check.
@@ -135,6 +150,7 @@ The check fails when one of these is true:
 - The worktree has uncommitted or untracked changes.
 - The branch has no merged PR. A closed, unmerged PR fails too.
 - The worktree has commits after the PR head.
+- The worktree is locked. A running Claude session holds the lock: the check names its pid. End that session, or run `git worktree unlock <path>` when the pid is dead. Never use `git worktree remove -f -f`.
 
 A squash merge makes new commits, so `git branch --merged` cannot tell if a branch is merged. The script asks GitHub instead.
 

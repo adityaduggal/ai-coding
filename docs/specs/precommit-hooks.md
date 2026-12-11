@@ -46,6 +46,9 @@ against upstream stays small and honest:
 - The config has `files: "frappe.*"`, `--branch develop`, the `island-tests`
   hook and `frappe/...` path excludes. These only make sense in the frappe
   repo. The merge script (#17) drops or rewrites them for an app.
+- The commitlint hook has `additional_dependencies: ['conventional-changelog-conventionalcommits']`.
+  It crashes under Node 26 and our config needs no preset. The v13 overlay (#16)
+  and the merge script (#17) drop it, as ai-coding does (#92).
 - The `ci:` block (autoupdate, `skip`) is for pre-commit.ci. We do not use it.
 
 ### Update the base

@@ -1,4 +1,6 @@
 import re
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -26,6 +28,26 @@ class CommitlintConfigTest(unittest.TestCase):
 		# The hook env cannot resolve a preset from the repo folder (Node 26).
 		self.assertNotIn("parserPreset", (ROOT / "commitlint.config.js").read_text())
 		self.assertNotIn("additional_dependencies", (ROOT / ".pre-commit-config.yaml").read_text())
+
+	def run_hook(self, message):
+		# The hook has pass_filenames: false. It reads <git dir>/COMMIT_EDITMSG.
+		git_dir = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+		path = Path(git_dir) / "COMMIT_EDITMSG"
+		saved = path.read_text() if path.is_file() else None
+		path.write_text(message)
+		try:
+			return subprocess.run(["pre-commit", "run", "commitlint", "--hook-stage", "commit-msg", "--commit-msg-filename", str(path)], cwd=ROOT, capture_output=True, text=True, timeout=300)
+		finally:
+			if saved is None:
+				path.unlink(missing_ok=True)
+			else:
+				path.write_text(saved)
+
+	@unittest.skipUnless(shutil.which("pre-commit"), "pre-commit is not installed")
+	def test_hook_accepts_a_valid_and_rejects_a_wrong_message(self):
+		# Run from any checkout or worktree: no node_modules link is needed.
+		self.assertEqual(self.run_hook("feat: add a thing (#1)\n").returncode, 0)
+		self.assertNotEqual(self.run_hook("added a thing\n").returncode, 0)
 
 	def test_precommit_has_commitlint_hook(self):
 		text = (ROOT / ".pre-commit-config.yaml").read_text()
