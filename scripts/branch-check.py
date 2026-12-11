@@ -9,7 +9,7 @@ For each local branch that is not long-lived (master, main, version-N,
 version-N-hotfix) it says one of:
 
 - merged, no later commits: the cleanup commands
-- open pull request: merge it on GitHub
+- open pull request: merge it on GitHub (listed, but it does not block the next issue)
 - closed without a merge, or commits after the merge: the commits that the
   base branch lacks, and the command to open a draft pull request
 - no pull request, with commits of its own: the same list and command
@@ -22,7 +22,8 @@ request, with the command to delete them.
 Usage:
 	branch-check.py [repo path]
 
-Exits 0 when no old branch is left, or 1 and lists them. To delete all merged
+Exits 0 when no old branch is left, or only branches with an open pull request
+remain. Exits 1 and lists the others. To delete all merged
 branches in one step the user runs `gh poi` (gh extension seachicken/gh-poi).
 
 Set WORKTREE_CHECK_GH to use another gh binary (for tests).
@@ -58,6 +59,9 @@ def main(argv):
 		print("\n".join(f"  {command}" for command in commands))
 	if not results:
 		print("branch-check: no old branches. Start the next issue.")
+		return 0
+	if all(kind == "open" for _, kind, _, _ in results):
+		print("\nbranch-check: only open pull requests. They do not block the next issue.")
 		return 0
 	if any(kind == "merged" for _, kind, _, _ in results):
 		print("\nTo delete every merged branch in one step, the user runs: gh poi")

@@ -114,6 +114,65 @@ class SyncSkillsTest(unittest.TestCase):
 		result = self.run_sync(str(self.repo))
 		self.assertIn("fix-issue is not in", result.stdout)
 
+	def settings(self):
+		return json.loads((self.repo / ".claude" / "settings.local.json").read_text())
+
+	def test_overrides_switch_off_skills_and_plugins_outside_the_layers(self):
+		self.run_sync(str(self.repo))
+		settings = self.settings()
+		self.assertNotIn("skillOverrides", settings)
+		self.assertIs(settings["enabledPlugins"]["frontend-design@claude-plugins-official"], False)
+		self.assertNotIn("caveman@caveman", settings["enabledPlugins"])
+		self.assertIn("/.claude/settings.local.json", (self.repo / ".git" / "info" / "exclude").read_text())
+
+	def test_plain_repo_switches_off_the_type_skills(self):
+		plain = self.repo.parent / "plain"
+		plain.mkdir()
+		git(plain, "init", "-q")
+		self.run_sync(str(plain))
+		off = json.loads((plain / ".claude" / "settings.local.json").read_text())["skillOverrides"]
+		self.assertEqual(off.get("frappe-app-dev"), "off")
+		self.assertNotIn("code-style", off)
+
+	def test_overrides_keep_other_keys_and_entries(self):
+		(self.repo / ".claude").mkdir()
+		(self.repo / ".claude" / "settings.local.json").write_text(
+			json.dumps({"permissions": {"allow": ["Bash(ls)"]}, "skillOverrides": {"mine": "off", "frappe-app-dev": "off"}, "enabledPlugins": {"mine@x": True}})
+		)
+		self.run_sync(str(self.repo))
+		settings = self.settings()
+		self.assertEqual(settings["permissions"], {"allow": ["Bash(ls)"]})
+		self.assertEqual(settings["skillOverrides"]["mine"], "off")
+		self.assertNotIn("frappe-app-dev", settings["skillOverrides"])
+		self.assertIs(settings["enabledPlugins"]["mine@x"], True)
+
+	def test_check_fails_when_an_override_is_missing_and_changes_nothing(self):
+		self.run_sync(str(self.repo))
+		(self.repo / ".claude" / "settings.local.json").write_text("{}")
+		result = self.run_sync(str(self.repo), "--check")
+		self.assertEqual(result.returncode, 1)
+		self.assertIn("switch off plugin frontend-design@claude-plugins-official", result.stdout)
+		self.assertEqual(self.settings(), {})
+
+	def test_output_reports_the_tokens_saved_for_an_enabled_plugin(self):
+		plugin = self.home / "plugins" / "fd"
+		(plugin / "skills" / "s").mkdir(parents=True)
+		(plugin / "skills" / "s" / "SKILL.md").write_text("---\nname: s\ndescription: " + "x" * 400 + "\n---\n")
+		(self.home / ".claude" / "plugins").mkdir(parents=True)
+		(self.home / ".claude" / "plugins" / "installed_plugins.json").write_text(
+			json.dumps({"plugins": {"frontend-design@claude-plugins-official": [{"installPath": str(plugin)}]}})
+		)
+		(self.home / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"frontend-design@claude-plugins-official": True}}))
+		result = self.run_sync(str(self.repo))
+		self.assertIn("saves about 101 tokens", result.stdout)
+
+	def test_hook_prints_one_short_line_and_nothing_when_unchanged(self):
+		first = self.run_sync(str(self.repo), "--hook")
+		self.assertEqual(first.returncode, 0)
+		self.assertEqual(len(first.stdout.strip().splitlines()), 1)
+		self.assertIn("tokens per message", first.stdout)
+		self.assertEqual(self.run_sync(str(self.repo), "--hook").stdout, "")
+
 
 if __name__ == "__main__":
 	unittest.main()

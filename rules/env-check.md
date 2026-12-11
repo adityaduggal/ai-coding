@@ -28,6 +28,7 @@ python3 scripts/check-env.py
    - The work branch is not protected, and is named `<type>/<issue#>-<slug>`. Make a gh issue first.
    - `BASE_BRANCH` equals `base_branch`.
    - `.pre-commit-config.yaml` exists and the pre-commit hook is installed.
+   - The commitlint hook runs on a valid message. A hook that crashes blocks every commit.
    - Frappe apps: the prod and dev requirements files exist.
 5. Print one line per failure. Print nothing else on success.
 

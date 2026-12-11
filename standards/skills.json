@@ -1,5 +1,5 @@
 {
-	"_doc": "Skills per layer. A layer is 'global', a repo type ('frappe-app') or a type and major version ('frappe-app:13'). Skills come from the store; the versions are pinned in ~/.agents/.skill-lock.json. See docs/developer/layers.md.",
+	"_doc": "Skills per layer. A layer is 'global', a repo type ('frappe-app') or a type and major version ('frappe-app:13'). Skills come from the store. 'plugins' lists the plugins that stay on per layer; 'plugins_off_by_default' lists plugins that are off in every repo unless a layer lists them. Plugins are switched as a whole (skillOverrides does not cover plugin skills); the versions are pinned in ~/.agents/.skill-lock.json. See docs/developer/layers.md.",
 	"store": "~/.agents/skills",
 	"targets": [".claude/skills", ".agents/skills"],
 	"global_target": "~/.claude/skills",
@@ -14,5 +14,16 @@
 			"draft-security-advisory"
 		],
 		"frappe-app:13": []
-	}
+	},
+	"plugins": {
+		"global": ["superpowers@claude-plugins-official", "caveman@caveman"],
+		"frappe-app": []
+	},
+	"plugins_off_by_default": [
+		"frontend-design@claude-plugins-official",
+		"claude-seo@agricidaniel-claude-seo",
+		"seo-aeo-geo-ultimate@anthropic-plugin-directory",
+		"github@claude-plugins-official",
+		"claude-md-management@claude-plugins-official"
+	]
 }

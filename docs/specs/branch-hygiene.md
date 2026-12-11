@@ -36,7 +36,7 @@ the active branch, removes clean inactive worktrees, and has `--dry-run` and
 
 `branch-check.py` keeps what `gh poi` does not do: it lists the branches that
 are not finished (open pull request, no pull request, closed, commits after the
-merge) and feeds the hard stop. For merged branches it prints the commands and
+merge). An open pull request is listed but does not make it exit 1 and feeds the hard stop. For merged branches it prints the commands and
 a pointer to `gh poi`. The user runs `gh poi`, not the agent.
 
 ### Hard stop

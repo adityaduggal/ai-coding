@@ -1,8 +1,8 @@
 # Which model runs each tier, for each provider. Tiers are used by
 # standards/workflows.yml. scripts/lib/workflows.py resolves a step to a model.
 #
-# To add a provider (Ollama, OpenRouter), add one entry with all three tiers.
-# No code changes.
+# To add a provider, add one entry with all three tiers and a how_to_read.
+# No code changes. Open-model names change often: edit the values here only.
 #
 #   large  plan, review
 #   mid    implement, docs
@@ -19,3 +19,24 @@ providers:
       Claude Code: run a step in a subagent whose model is the tier value, or
       switch the session with /model <tier value>. Pass the value as a model
       alias or id.
+  ollama:
+    # Local models. Pull each one first: ollama pull <tier value>.
+    tiers:
+      large: qwen3-coder:30b
+      mid: qwen2.5-coder:14b
+      small: qwen2.5-coder:7b
+    how_to_read: >-
+      Ollama has no subagents. The agent tool (Continue, Aider, or Claude
+      Code with ANTHROPIC_BASE_URL on an Ollama proxy) sets the model name to
+      the tier value for the step. Continue: one model entry per tier in
+      .continue/config.yaml, with provider ollama and the tier value as model.
+  openrouter:
+    tiers:
+      large: deepseek/deepseek-r1
+      mid: qwen/qwen3-coder
+      small: qwen/qwen3-coder-30b-a3b-instruct
+    how_to_read: >-
+      The tool calls the OpenRouter API with the tier value as the model id
+      (vendor/name). Continue: one model entry per tier, provider openrouter,
+      with OPENROUTER_API_KEY in the environment. Claude Code: ANTHROPIC_BASE_URL
+      on an OpenRouter-compatible endpoint, then /model <tier value>.

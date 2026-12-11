@@ -70,11 +70,11 @@ class BranchCheckTest(unittest.TestCase):
 		self.assertIn("git branch -D feat/1-x", result.stdout)
 		self.assertIn("git pull", result.stdout)
 
-	def test_open_pr_says_merge_it(self):
+	def test_open_pr_is_listed_but_does_not_block(self):
 		head = self.branch("feat/2-y")
 		self.set_prs("feat/2-y", [{"number": 8, "state": "OPEN", "headRefOid": head}])
 		result = self.run_check()
-		self.assertEqual(result.returncode, 1)
+		self.assertEqual(result.returncode, 0)
 		self.assertIn("#8 is open", result.stdout)
 		self.assertNotIn("git branch -D", result.stdout)
 

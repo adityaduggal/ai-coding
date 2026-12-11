@@ -19,8 +19,13 @@ class CommitlintConfigTest(unittest.TestCase):
 
 	def test_config_follows_frappe_rules(self):
 		text = (ROOT / "commitlint.config.js").read_text()
-		for rule in ("subject-empty", "type-case", "type-empty", "conventional-changelog-conventionalcommits"):
+		for rule in ("subject-empty", "type-case", "type-empty"):
 			self.assertIn(rule, text)
+
+	def test_config_needs_no_package_outside_the_hook(self):
+		# The hook env cannot resolve a preset from the repo folder (Node 26).
+		self.assertNotIn("parserPreset", (ROOT / "commitlint.config.js").read_text())
+		self.assertNotIn("additional_dependencies", (ROOT / ".pre-commit-config.yaml").read_text())
 
 	def test_precommit_has_commitlint_hook(self):
 		text = (ROOT / ".pre-commit-config.yaml").read_text()
