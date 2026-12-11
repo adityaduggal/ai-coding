@@ -30,6 +30,18 @@ After a push, the `open-pr` workflow opens a draft pull request for the branch
 (`docs/developer/open-pr.md`). Give the user the merge command:
 `gh pr ready N && gh pr merge N --squash`. The agent never merges.
 
+## Leave the worktree after the PR is created
+
+A branch that a worktree has checked out cannot be deleted. Once the PR exists, the
+branch is pushed and the working tree is clean, the agent leaves its worktree with
+`ExitWorktree` (action `remove`). The branch and its commits stay, and nothing
+locks the branch. If the tree is not clean or the branch is not pushed, the agent
+uses action `keep` and tells the user. To continue the work:
+
+```sh
+git worktree add <path> <branch>
+```
+
 ## Finish a branch in this order
 
 Do the steps in this order. Deleting a remote branch first closes its PR without a merge.
