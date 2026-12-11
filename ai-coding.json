@@ -1,0 +1,7 @@
+{
+  "type": "tooling",
+  "base_branch": "master",
+  "protected_branches": [
+    "master"
+  ]
+}

@@ -3,7 +3,9 @@
 
 Usage:
 	env-sync.py [repo] [--check]    add missing keys to .env, report extra keys
-	env-sync.py [repo] --init       write .env.example from the repo (GH_REPO, remote, branch)
+	env-sync.py [repo] --init [--type tooling]
+	                                write .env.example and ai-coding.json from the repo
+	                                (GH_REPO, remote, branch). Type tooling: manifest only.
 
 Sync: creates .env from the example when it is missing, appends each key that
 is missing (with the example value, which you then review), keeps your own
@@ -11,12 +13,13 @@ values and extra keys, and adds `.env` to .gitignore. Prints one line for each
 change, and nothing when .env is in step. --check changes nothing and exits 1
 when it would change something.
 
-Init: for an app that has no .env.example yet. It never overwrites one.
+Init: for an app that has no .env.example or ai-coding.json yet. It never overwrites one.
 Values that depend on the machine (BENCH_PATH, SITE) are the v13 defaults:
 edit them, then commit the file.
 
 Python 3.8, no third-party dependencies.
 """
+import json
 import re
 import subprocess
 import sys
@@ -58,19 +61,28 @@ def detect_remote(repo):
 	return "origin", "OWNER/NAME"
 
 
-def init(repo):
-	target = repo / ".env.example"
-	if target.exists():
-		print(".env.example exists: edit it, or delete it to start again")
-		return 1
+def init(repo, kind):
+	"""Write .env.example (frappe-app only) and ai-coding.json. Existing files stay."""
 	remote, gh_repo = detect_remote(repo)
 	branch = git(repo, "symbolic-ref", "--short", "HEAD")
 	found = re.match(r"^version-(\d+)", branch)
-	base = found.group(0) if found else "version-13"
-	values = dict(DEFAULTS, FRAPPE_MAJOR=found.group(1) if found else "13", GH_REPO=gh_repo, GIT_REMOTE=remote, BASE_BRANCH=base)
-	order = [k for k, _ in DEFAULTS] + ["GH_REPO", "GIT_REMOTE", "BASE_BRANCH"]
-	target.write_text("".join("%s=%s\n" % (k, values[k]) for k in order))
-	print("created .env.example (review the values, then commit it)")
+	base = found.group(0) if found else ("version-13" if kind == "frappe-app" else "master")
+	manifest = {"type": kind, "base_branch": base, "protected_branches": [base]}
+	files = {}
+	if kind == "frappe-app":
+		manifest["protected_branches"] = [base, base + "-hotfix"]
+		manifest["requirements"] = {"prod": "requirements.txt", "dev": "requirements-dev.txt"}
+		values = dict(DEFAULTS, FRAPPE_MAJOR=found.group(1) if found else "13", GH_REPO=gh_repo, GIT_REMOTE=remote, BASE_BRANCH=base)
+		order = [k for k, _ in DEFAULTS] + ["GH_REPO", "GIT_REMOTE", "BASE_BRANCH"]
+		files[".env.example"] = "".join("%s=%s\n" % (k, values[k]) for k in order)
+	files["ai-coding.json"] = json.dumps(manifest, indent=2) + "\n"
+	missing = {name: text for name, text in files.items() if not (repo / name).exists()}
+	if not missing:
+		print("%s exist: edit them, or delete them to start again" % " and ".join(files))
+		return 1
+	for name, text in missing.items():
+		(repo / name).write_text(text)
+		print("created %s (review the values, then commit it)" % name)
 	return 0
 
 
@@ -109,10 +121,10 @@ def sync(repo, check):
 
 
 def main(argv):
-	args = [a for a in argv[1:] if not a.startswith("--")]
+	args = [a for i, a in enumerate(argv[1:], 1) if not a.startswith("--") and argv[i - 1] != "--type"]
 	repo = Path(args[0] if args else ".").resolve()
 	if "--init" in argv:
-		return init(repo)
+		return init(repo, argv[argv.index("--type") + 1] if "--type" in argv else "frappe-app")
 	return sync(repo, "--check" in argv)
 
 

@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import tempfile
@@ -83,11 +84,36 @@ class EnvSyncTest(unittest.TestCase):
 		self.assertEqual(values["FRAPPE_MAJOR"], "14")
 		self.assertEqual(set(values), {"BENCH_PATH", "SITE", "FRAPPE_MAJOR", "PYTHON_VERSION", "NODE_VERSION", "GH_REPO", "GIT_REMOTE", "BASE_BRANCH"})
 
-	def test_init_does_not_overwrite_an_example(self):
+	def test_init_writes_the_manifest(self):
+		git(self.repo, "remote", "add", "upstream", "https://github.com/owner/app.git")
+		self.run_sync("--init")
+		manifest = json.loads((self.repo / "ai-coding.json").read_text())
+		self.assertEqual(manifest["type"], "frappe-app")
+		self.assertEqual(manifest["base_branch"], "version-14")
+		self.assertEqual(manifest["protected_branches"], ["version-14", "version-14-hotfix"])
+		self.assertEqual(manifest["requirements"], {"prod": "requirements.txt", "dev": "requirements-dev.txt"})
+
+	def test_init_keeps_existing_files_and_writes_the_missing_one(self):
 		(self.repo / ".env.example").write_text(EXAMPLE)
 		result = self.run_sync("--init")
-		self.assertEqual(result.returncode, 1)
+		self.assertEqual(result.returncode, 0)
 		self.assertEqual((self.repo / ".env.example").read_text(), EXAMPLE)
+		self.assertTrue((self.repo / "ai-coding.json").is_file())
+
+	def test_init_with_both_files_present_is_an_error(self):
+		(self.repo / ".env.example").write_text(EXAMPLE)
+		(self.repo / "ai-coding.json").write_text("{}")
+		result = self.run_sync("--init")
+		self.assertEqual(result.returncode, 1)
+		self.assertEqual((self.repo / "ai-coding.json").read_text(), "{}")
+
+	def test_init_tooling_writes_only_the_manifest(self):
+		result = self.run_sync("--init", "--type", "tooling")
+		self.assertEqual(result.returncode, 0, result.stderr)
+		manifest = json.loads((self.repo / "ai-coding.json").read_text())
+		self.assertEqual(manifest["type"], "tooling")
+		self.assertNotIn("requirements", manifest)
+		self.assertFalse((self.repo / ".env.example").exists())
 
 
 if __name__ == "__main__":

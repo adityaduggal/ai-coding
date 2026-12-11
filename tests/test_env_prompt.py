@@ -6,59 +6,31 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import envfixture  # noqa: E402
+from envfixture import VALUES  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "env-prompt.py"
-VALUES = {
-	"SITE": "dev.local", "FRAPPE_MAJOR": "13", "PYTHON_VERSION": "3.8", "NODE_VERSION": "14.21",
-	"GH_REPO": "owner/app", "GIT_REMOTE": "upstream", "BASE_BRANCH": "version-13",
-}
-
-
-def git(cwd, *args):
-	subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
-
-
 class EnvPromptTest(unittest.TestCase):
 	"""UserPromptSubmit hook: a failing env is stated on every prompt, optional hints once per session."""
 
 	def setUp(self):
 		self.tmp = tempfile.TemporaryDirectory()
-		base = Path(self.tmp.name)
-		self.state = base / "state"
-		self.bench = base / "bench"
-		(self.bench / "apps" / "frappe" / "frappe").mkdir(parents=True)
-		(self.bench / "apps" / "frappe" / "frappe" / "__init__.py").write_text('__version__ = "13.1.0"\n')
-		(self.bench / "sites" / "dev.local").mkdir(parents=True)
-		(self.bench / "env" / "bin").mkdir(parents=True)
-		python = self.bench / "env" / "bin" / "python"
-		python.write_text('#!/bin/sh\necho "Python 3.8.10"\n')
-		python.chmod(0o755)
-		self.repo = base / "app"
-		(self.repo / "pkg").mkdir(parents=True)
-		(self.repo / "pkg" / "hooks.py").write_text("")
-		for args in (
-			("init", "-q"), ("config", "user.email", "t@example.com"), ("config", "user.name", "t"),
-			("remote", "add", "upstream", "git@github.com:owner/app.git"),
-		):
-			git(self.repo, *args)
-		(self.repo / ".nvmrc").write_text("14.21.3\n")
-		(self.repo / ".pre-commit-config.yaml").write_text("repos: []\n")
-		(self.repo / ".env.example").write_text("".join("%s=x\n" % k for k in ["BENCH_PATH", *VALUES]))
-		git(self.repo, "add", ".")
-		git(self.repo, "commit", "-q", "-m", "init")
-		git(self.repo, "update-ref", "refs/remotes/upstream/version-13", "HEAD")
-		git(self.repo, "checkout", "-q", "-b", "version-13-feat")
+		self.state = Path(self.tmp.name) / "state"
+		self.gh = str(Path(self.tmp.name) / "gh")
+		self.bench, self.repo = envfixture.build(self.tmp.name)
 
 	def tearDown(self):
 		self.tmp.cleanup()
 
 	def write_env(self, **overrides):
-		values = {"BENCH_PATH": str(self.bench), **VALUES, **overrides}
-		(self.repo / ".env").write_text("".join("%s=%s\n" % item for item in values.items()))
+		envfixture.write_env(self.repo, self.bench, **overrides)
 
 	def hook(self, cwd=None, session="s1"):
 		env = {k: v for k, v in os.environ.items() if k not in VALUES and k != "BENCH_PATH"}
 		env["ENV_PROMPT_STATE"] = str(self.state)
+		env["ENV_PROMPT_GH"] = self.gh
 		payload = json.dumps({"cwd": str(cwd or self.repo), "session_id": session, "hook_event_name": "UserPromptSubmit", "prompt": "hi"})
 		result = subprocess.run([sys.executable, str(SCRIPT)], input=payload, capture_output=True, text=True, env=env)
 		self.assertEqual(result.returncode, 0, result.stderr)
@@ -84,22 +56,61 @@ class EnvPromptTest(unittest.TestCase):
 		self.assertIn(".env", self.hook())
 
 	def test_good_env_says_no_failure(self):
-		self.write_env()
 		self.assertNotIn("Do not change code", self.hook())
 
-	def test_pre_commit_hint_comes_once_per_session(self):
-		self.write_env()
-		first = self.hook()
-		self.assertIn("pre-commit install", first)
-		self.assertEqual(self.hook(), "")
-		self.assertIn("pre-commit install", self.hook(session="s2"))
+	def test_pre_commit_not_installed_is_a_failure_on_every_prompt(self):
+		(self.repo / ".git" / "hooks" / "pre-commit").unlink()
+		self.assertIn("pre-commit install", self.hook())
+		self.assertIn("Do not change code", self.hook())
 
-	def test_node_mismatch_suggests_nvm(self):
-		self.write_env()
-		(self.repo / ".nvmrc").write_text("v14.21.3\n")
+	def test_settings_drift_must_be_fixed_before_work(self):
 		text = self.hook()
-		# the real node may or may not match: the hint appears only on a mismatch
-		self.assertTrue("nvm" not in text or "nvm use" in text)
+		self.assertIn("sync-settings.py", text)
+		self.assertIn("sync-skills.py", text)
+		self.assertNotIn("Do not change code", text)
+		self.assertIn("sync-settings.py", self.hook())
+
+	def test_md_size_limits_are_checked(self):
+		(self.repo / "AGENTS.md").write_text("line\n" * 200)
+		self.assertIn("AGENTS.md", self.hook())
+
+	def test_optional_hints_come_once_per_session(self):
+		(self.repo / ".nvmrc").write_text("v1.0.0\n")
+		self.write_env(NODE_VERSION="1.0")
+		first = self.hook()
+		self.assertIn("nvm install", first)
+		self.assertNotIn("nvm install", self.hook())
+		self.assertIn("nvm install", self.hook(session="s2"))
+
+	def fake_gh(self, stderr, code):
+		Path(self.gh).write_text("#!/bin/sh\necho '%s' >&2\nexit %d\n" % (stderr, code))
+		Path(self.gh).chmod(0o755)
+
+	def test_branch_that_github_does_not_protect_is_suggested(self):
+		self.fake_gh('{"message":"Branch not protected"}', 1)
+		text = self.hook()
+		self.assertIn("version-13 is not protected on GitHub", text)
+		self.assertIn("version-13-hotfix is not protected on GitHub", text)
+
+	def test_protected_branch_on_github_is_not_suggested(self):
+		self.fake_gh("", 0)
+		self.assertNotIn("not protected on GitHub", self.hook())
+
+	def test_gh_error_other_than_not_protected_is_not_suggested(self):
+		self.fake_gh("HTTP 401", 1)
+		self.assertNotIn("not protected on GitHub", self.hook())
+
+	def test_missing_manifest_prints_the_setup_steps(self):
+		(self.repo / "ai-coding.json").unlink()
+		text = self.hook()
+		self.assertIn("Set up this app", text)
+		self.assertIn("env-sync.py", text)
+		self.assertIn("sync-settings.py", text)
+		self.assertIn("docs/developer/env-check.md", text)
+
+	def test_missing_env_prints_the_setup_steps(self):
+		(self.repo / ".env").unlink()
+		self.assertIn("Set up this app", self.hook())
 
 	def test_not_a_frappe_app_is_silent(self):
 		(self.repo / "pkg" / "hooks.py").unlink()

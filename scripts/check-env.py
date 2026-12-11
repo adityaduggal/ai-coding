@@ -9,19 +9,24 @@ Usage:
 Prints one line per failure and exits 1. Prints nothing and exits 0 when
 every value matches. Python 3.8, no third-party dependencies.
 """
+import fnmatch
+import json
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import env  # noqa: E402
 
 REQUIRED = [
 	"BENCH_PATH", "SITE", "FRAPPE_MAJOR", "PYTHON_VERSION",
 	"NODE_VERSION", "GH_REPO", "GIT_REMOTE", "BASE_BRANCH",
 ]
+TYPES = ("frappe-app", "tooling")
+ISSUE_BRANCH = re.compile(r"^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)/\d+-[a-z0-9][a-z0-9-]*$")
 KEY = re.compile(r"^\s*(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=", re.M)
 
 
@@ -119,22 +124,93 @@ CHECKS = [
 CHECKS_WITHOUT_BENCH = [check_node_version, check_git_remote, check_gh_repo, check_base_branch]
 
 
-def failures(repo):
-	repo = Path(repo)
+def read_manifest(repo):
+	"""(manifest dict, None), or (None, one failure line). Validates the fields for the repo type."""
+	path = Path(repo) / "ai-coding.json"
+	setup = "run python3 %s/scripts/env-sync.py %s --init (docs/developer/env-check.md)" % (ROOT, repo)
+	if not path.is_file():
+		return None, "ai-coding.json not found: " + setup
+	try:
+		manifest = json.loads(path.read_text())
+	except ValueError as error:
+		return None, "ai-coding.json is not valid JSON: %s" % error
+	kind = manifest.get("type")
+	if kind not in TYPES:
+		return None, "ai-coding.json: type must be one of %s" % ", ".join(TYPES)
+	if not isinstance(manifest.get("base_branch"), str) or not manifest["base_branch"]:
+		return None, "ai-coding.json: base_branch is missing"
+	protected = manifest.get("protected_branches")
+	if not isinstance(protected, list) or not protected:
+		return None, "ai-coding.json: protected_branches must list at least the base branch"
+	requirements = manifest.get("requirements")
+	if kind == "frappe-app" and not (isinstance(requirements, dict) and requirements.get("prod") and requirements.get("dev")):
+		return None, "ai-coding.json: requirements needs a prod file and a dev file, for example requirements.txt and requirements-dev.txt"
+	return manifest, None
+
+
+def branch_of(repo):
+	return run(["git", "symbolic-ref", "--short", "-q", "HEAD"], repo) or ""
+
+
+def check_branch(manifest, repo):
+	"""Work happens on a short-lived branch named <type>/<issue#>-<slug>, never on a protected branch."""
+	branch = branch_of(repo)
+	if any(fnmatch.fnmatch(branch, pattern) for pattern in manifest["protected_branches"]):
+		return ["branch %s is protected: make a gh issue, then branch <type>/<issue#>-<slug> from %s" % (branch, manifest["base_branch"])]
+	if not ISSUE_BRANCH.match(branch):
+		return ["branch %s has no issue number: make a gh issue first, then branch <type>/<issue#>-<slug> (standards/GIT-STANDARDS.md)" % (branch or "(detached HEAD)")]
+	return []
+
+
+def check_pre_commit(manifest, repo):
+	if not (Path(repo) / ".pre-commit-config.yaml").is_file():
+		return [".pre-commit-config.yaml not found: add the lint config (standards/frappe/base)"]
+	path = run(["git", "rev-parse", "--git-path", "hooks/pre-commit"], repo)
+	if path is None or not (Path(repo) / path).exists():
+		return ["pre-commit hook is not installed: run pre-commit install"]
+	return []
+
+
+def check_requirements(manifest, repo):
+	lines = []
+	for kind in ("prod", "dev"):
+		name = manifest["requirements"][kind]
+		if not (Path(repo) / name).is_file():
+			lines.append("requirements: %s file %s not found" % (kind, name))
+	return lines
+
+
+def check_manifest_base(values, manifest):
+	if values["BASE_BRANCH"] != manifest["base_branch"]:
+		return ["BASE_BRANCH: .env says %s, ai-coding.json says %s" % (values["BASE_BRANCH"], manifest["base_branch"])]
+	return []
+
+
+def env_failures(repo, manifest):
 	example = repo / ".env.example"
 	if not env.env_file(repo):
 		return [".env not found: copy .env.example to .env and set the values"]
 	if not example.is_file():
-		return [".env.example not found: run python3 ~/ai-coding/scripts/env-sync.py %s --init" % repo]
+		return [".env.example not found: run python3 %s/scripts/env-sync.py %s --init" % (ROOT, repo)]
 	names = REQUIRED + [k for k in KEY.findall(example.read_text()) if k not in REQUIRED]
 	try:
 		values = env.require(repo, names)
 	except env.EnvError as error:
 		return [str(error)]
-	lines = check_bench_path(values, repo)
-	checks = CHECKS if not lines else CHECKS_WITHOUT_BENCH
-	for check in checks:
+	lines = check_bench_path(values, repo) + check_manifest_base(values, manifest)
+	for check in CHECKS if not lines else CHECKS_WITHOUT_BENCH:
 		lines.extend(check(values, repo))
+	return lines
+
+
+def failures(repo):
+	repo = Path(repo)
+	manifest, error = read_manifest(repo)
+	if error:
+		return [error]
+	lines = check_branch(manifest, repo) + check_pre_commit(manifest, repo)
+	if manifest["type"] == "frappe-app":
+		lines += check_requirements(manifest, repo) + env_failures(repo, manifest)
 	return lines
 
 

@@ -4,10 +4,13 @@
 Only a frappe-app repo is checked. Silent when all is well.
 
 - Major: `check-env.py` fails. The agent sees the failures on every prompt,
-  and is told to stop and tell the user. The guard also denies edits.
-- Optional: commands the user may want to run (pre-commit install, nvm use,
-  settings, skills, .env drift). They are shown once per session, so they
-  cost no tokens on later prompts.
+  and is told to stop and tell the user. The guard also denies edits. When
+  ai-coding.json or .env is missing, the message has the setup steps.
+- Fix first: settings, skills and md size caps that ai-coding controls are
+  out of date. Shown on every prompt until fixed.
+- Optional: commands the user may want to run (nvm use, .env drift, a branch
+  that GitHub does not protect). Shown once per session, so they cost no
+  tokens on later prompts.
 
 If the hook itself fails, it prints nothing and exits 0.
 Python 3.8, no third-party dependencies. See docs/developer/env-check.md.
@@ -16,6 +19,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -23,6 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+import env  # noqa: E402
 import layers  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("check_env", ROOT / "scripts" / "check-env.py")
@@ -43,26 +48,52 @@ def script_drifts(name, repo):
 	return bool(result) and result.returncode == 1
 
 
+def script_line(name, repo):
+	return "python3 %s/scripts/%s %s" % (ROOT, name, repo)
+
+
+def sync_failures(repo):
+	"""Settings, skills and md size caps that ai-coding controls. The user fixes them before work."""
+	lines = []
+	if script_drifts("sync-settings.py", repo):
+		lines.append("Claude settings differ from standards/claude-settings.json: `%s`" % script_line("sync-settings.py", repo))
+	if script_drifts("sync-skills.py", repo):
+		lines.append("skills are not linked for this repo: `%s`" % script_line("sync-skills.py", repo))
+	lint = run([sys.executable, str(ROOT / "scripts" / "agent-docs-lint.py"), str(repo)])
+	if lint and lint.returncode == 1:
+		lines += ["md size cap: " + line for line in lint.stdout.strip().splitlines() if line.strip()]
+	return lines
+
+
 def optional_hints(repo):
 	hints = []
-	if (repo / ".pre-commit-config.yaml").is_file():
-		out = run(["git", "-C", str(repo), "rev-parse", "--git-path", "hooks/pre-commit"])
-		hook = Path(repo) / out.stdout.strip() if out and out.returncode == 0 else None
-		if hook and not hook.exists():
-			hints.append(("pre-commit hooks are not installed", "pre-commit install"))
 	nvmrc = repo / ".nvmrc"
 	if nvmrc.is_file():
 		wanted = nvmrc.read_text().strip().lstrip("v")
 		node = run(["node", "--version"])
 		have = node.stdout.strip().lstrip("v") if node and node.returncode == 0 else ""
 		if not have or not (have == wanted or have.startswith(wanted + ".") or wanted.startswith(have + ".")):
-			hints.append(("node is %s, .nvmrc says %s" % (have or "missing", wanted), "nvm install && nvm use"))
-	if script_drifts("sync-settings.py", repo):
-		hints.append(("Claude settings differ from standards/claude-settings.json", "python3 %s/scripts/sync-settings.py %s" % (ROOT, repo)))
-	if script_drifts("sync-skills.py", repo):
-		hints.append(("skills are not linked for this repo", "python3 %s/scripts/sync-skills.py %s" % (ROOT, repo)))
+			hints.append("node is %s, .nvmrc says %s: `nvm install && nvm use`" % (have or "missing", wanted))
 	if script_drifts("env-sync.py", repo):
-		hints.append((".env differs from .env.example", "python3 %s/scripts/env-sync.py %s" % (ROOT, repo)))
+		hints.append(".env differs from .env.example: `%s`" % script_line("env-sync.py", repo))
+	hints += protection_hints(repo)
+	return hints
+
+
+def protection_hints(repo):
+	"""Protected branches that GitHub does not protect. Skipped when gh or the manifest is not usable."""
+	manifest, error = check_env.read_manifest(repo)
+	slug = env.load(repo).get("GH_REPO") if manifest and manifest["type"] == "frappe-app" else ""
+	gh = os.environ.get("ENV_PROMPT_GH", "gh")
+	if not slug or not shutil.which(gh):
+		return []
+	hints = []
+	for branch in manifest["protected_branches"]:
+		if "*" in branch:
+			continue
+		result = run([gh, "api", "repos/%s/branches/%s/protection" % (slug, branch)])
+		if result and result.returncode != 0 and "Branch not protected" in result.stderr + result.stdout:
+			hints.append("%s is not protected on GitHub: see docs/developer/branch-protection.md" % branch)
 	return hints
 
 
@@ -79,19 +110,37 @@ def first_time(session, repo):
 	return True
 
 
+def setup_steps(repo):
+	script = lambda name, *rest: " ".join(["python3 %s/scripts/%s %s" % (ROOT, name, repo), *rest])  # noqa: E731
+	return (
+		"Set up this app (docs/developer/env-check.md). Give the user these commands:\n"
+		"1. `%s`  writes .env.example and ai-coding.json. Edit the values, then commit both.\n"
+		"2. `%s`  creates .env and git-ignores it.\n"
+		"3. `%s`  writes the Claude settings and this hook.\n"
+		"4. `%s`  links the skills for this repo.\n"
+		"5. `pre-commit install`\n"
+		"6. `%s`  prints nothing when all is right."
+		% (script("env-sync.py", "--init"), script("env-sync.py"), script("sync-settings.py"), script("sync-skills.py"), script("check-env.py"))
+	)
+
+
 def message(repo, session):
 	parts = []
 	failed = check_env.failures(repo)
 	if failed:
 		parts.append(
-			"ENV CHECK FAILED (rules/env-check.md). Do not change code. Tell the user these lines, "
-			"and the fix: edit .env (standards/env.md), or run python3 %s/scripts/env-sync.py %s\n%s"
-			% (ROOT, repo, "\n".join("- " + line for line in failed))
+			"ENV CHECK FAILED (rules/env-check.md). Do not change code. Tell the user these lines and the fix:\n"
+			+ "\n".join("- " + line for line in failed)
 		)
+		if any("not found" in line and ("ai-coding.json" in line or ".env" in line) for line in failed):
+			parts.append(setup_steps(repo))
+	fix_first = sync_failures(repo)
+	if fix_first:
+		parts.append("Fix before work (ai-coding controls these). Give the user the commands:\n" + "\n".join("- " + line for line in fix_first))
 	if first_time(session, repo):
 		hints = optional_hints(repo)
 		if hints:
-			parts.append("Optional, for the user to run if wanted:\n" + "\n".join("- %s: `%s`" % item for item in hints))
+			parts.append("Optional, for the user to run if wanted:\n" + "\n".join("- " + hint for hint in hints))
 	return "\n\n".join(parts)
 
 
