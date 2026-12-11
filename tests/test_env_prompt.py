@@ -19,6 +19,8 @@ class EnvPromptTest(unittest.TestCase):
 		self.tmp = tempfile.TemporaryDirectory()
 		self.state = Path(self.tmp.name) / "state"
 		self.gh = str(Path(self.tmp.name) / "gh")
+		self.ssh = Path(self.tmp.name) / "ssh"
+		self.fake_ssh("Hi someone! You have successfully authenticated.", 1)
 		self.bench, self.repo = envfixture.build(self.tmp.name)
 
 	def tearDown(self):
@@ -31,6 +33,7 @@ class EnvPromptTest(unittest.TestCase):
 		env = {k: v for k, v in os.environ.items() if k not in VALUES and k != "BENCH_PATH"}
 		env["ENV_PROMPT_STATE"] = str(self.state)
 		env["ENV_PROMPT_GH"] = self.gh
+		env["GH_SSH_CMD"] = str(self.ssh)
 		payload = json.dumps({"cwd": str(cwd or self.repo), "session_id": session, "hook_event_name": "UserPromptSubmit", "prompt": "hi"})
 		result = subprocess.run([sys.executable, str(SCRIPT)], input=payload, capture_output=True, text=True, env=env)
 		self.assertEqual(result.returncode, 0, result.stderr)
@@ -80,6 +83,25 @@ class EnvPromptTest(unittest.TestCase):
 		self.assertIn("nvm install", first)
 		self.assertNotIn("nvm install", self.hook())
 		self.assertIn("nvm install", self.hook(session="s2"))
+
+	def fake_ssh(self, output, code):
+		out = Path(self.tmp.name) / "ssh.out"
+		out.write_text(output + "\n")
+		self.ssh.write_text("#!/bin/sh\ncat '%s' >&2\nexit %d\n" % (out, code))
+		self.ssh.chmod(0o755)
+
+	def test_github_ssh_not_set_up_gives_the_link_and_the_steps_once(self):
+		self.fake_ssh("git@github.com: Permission denied (publickey).", 255)
+		first = self.hook()
+		self.assertIn("GitHub SSH", first)
+		self.assertIn("https://docs.github.com/en/authentication/connecting-to-github-with-ssh", first)
+		self.assertIn("gh auth login", first)
+		self.assertIn("one step at a time", first)
+		self.assertNotIn("GitHub SSH", self.hook())
+		self.assertIn("GitHub SSH", self.hook(session="s2"))
+
+	def test_github_ssh_that_works_says_nothing(self):
+		self.assertNotIn("GitHub SSH", self.hook())
 
 	def fake_gh(self, stderr, code):
 		Path(self.gh).write_text("#!/bin/sh\necho '%s' >&2\nexit %d\n" % (stderr, code))
