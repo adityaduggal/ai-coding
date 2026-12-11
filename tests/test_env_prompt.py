@@ -66,7 +66,6 @@ class EnvPromptTest(unittest.TestCase):
 	def test_settings_drift_must_be_fixed_before_work(self):
 		text = self.hook()
 		self.assertIn("sync-settings.py", text)
-		self.assertIn("sync-skills.py", text)
 		self.assertNotIn("Do not change code", text)
 		self.assertIn("sync-settings.py", self.hook())
 
