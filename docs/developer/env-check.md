@@ -39,6 +39,10 @@ If a repo has an SSH GitHub remote and `ssh -T git@github.com` does not say "suc
 
 A dependent app also gets the sync commands when its settings or skills differ from ai-coding. ai-coding is pulled first, so the hooks and rules are current. Run it by hand with `python3 scripts/sync-repos.py [--check]`.
 
+## After a merge
+
+`python3 scripts/after-merge.py <pr>` lists the issues a merged PR closes or mentions, with their state and their unchecked tasks, and the epic of each. The agent comments on each, ticks the finished tasks, closes what is done, updates the epic, and asks the user to run `/clear` (`rules/gh-workflow.md`, step 7).
+
 ## Before a commit and before a new skill
 
 - `python3 scripts/commit-summary.py` lists the staged files as changed, added, deleted and renamed. The agent tells the user why each changed, then commits after the user agrees (`rules/gh-workflow.md`).

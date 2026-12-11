@@ -157,6 +157,8 @@ Order matters. Each task is one commit, written test first.
   `scripts/commit-summary.py`, `scripts/sync-repos.py` as a `SessionStart`
   hook, `scripts/find-existing.py` and `rules/reuse-first.md`, guard rule
   `new-skill`.
+- [x] T23 After-merge rule (#85): `scripts/after-merge.py`, the `after-merge`
+  workflow step, and the rule to update issues and epic, then ask for `/clear`.
 - [ ] T16 Models enforced (requirement 8): `scripts/sync-agents.py` writes
   `.claude/agents/ai-large.md`, `ai-mid.md` and `ai-small.md` (model from
   `models.yml`) into each repo, and the hook names the tier for the step.

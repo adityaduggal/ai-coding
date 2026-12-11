@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""After a pull request is merged: list the issues and the epic to update.
+
+The rule is in rules/gh-workflow.md (step 8). The agent runs this once the
+user has merged the PR, then:
+
+- comments on each linked issue with the PR link and what is done
+- ticks the finished tasks, and closes an issue when all its tasks are done
+- updates the epic: ticks the sub-issue and adds a progress comment
+- asks the user to run /clear, because a new issue rarely needs this context
+
+Usage:
+	after-merge.py <pr number>
+
+Lists the issues the PR closes or mentions (#N in the title or body), each with
+its state and its number of unchecked tasks, and the epic of each issue (an
+epic is an issue with the label type:epic, mentioned in the PR or in an issue
+body). Exits 0, 1 when the PR is not merged, 2 when gh fails or no PR is given.
+Set AFTER_MERGE_GH to use another gh binary (for tests).
+Python 3.8, no third-party dependencies.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+EPIC = "type:epic"
+OPEN_TASK = re.compile(r"^\s*- \[ \]", re.M)
+REFERENCE = re.compile(r"(?<![\w/])#(\d+)\b")
+
+
+def gh_json(*args):
+	"""Parsed JSON from gh, or None when gh fails."""
+	try:
+		result = subprocess.run([os.environ.get("AFTER_MERGE_GH", "gh"), *args], capture_output=True, text=True, timeout=60)
+		return json.loads(result.stdout) if result.returncode == 0 else None
+	except (OSError, ValueError, subprocess.TimeoutExpired):
+		return None
+
+
+def get_issue(number):
+	return gh_json("issue", "view", str(number), "--json", "number,title,state,labels,body,url")
+
+
+def is_epic(issue):
+	return EPIC in [label["name"] for label in issue["labels"]]
+
+
+def describe(issue, kind):
+	tasks = len(OPEN_TASK.findall(issue.get("body") or ""))
+	notes = [kind] + (["epic"] if is_epic(issue) else [])
+	return "  #%d %s (%s)  %s  open tasks: %d" % (issue["number"], issue["state"].lower(), ", ".join(notes), issue["title"], tasks)
+
+
+def main(argv):
+	if len(argv) < 2 or not argv[1].isdigit():
+		print("usage: after-merge.py <pr number>")
+		return 2
+	number = int(argv[1])
+	pr = gh_json("pr", "view", str(number), "--json", "number,title,body,state,mergedAt,mergeCommit,url,closingIssuesReferences")
+	if pr is None:
+		print("gh could not read PR #%d: is gh logged in, and is the number right?" % number)
+		return 2
+	if pr["state"] != "MERGED":
+		print("PR #%d is not merged (%s): update the issues after the user merges it" % (number, pr["state"].lower()))
+		return 1
+	text = "%s\n%s" % (pr["title"], pr.get("body") or "")
+	closing = [ref["number"] for ref in pr.get("closingIssuesReferences") or []]
+	numbers = closing + [int(n) for n in REFERENCE.findall(text) if int(n) not in closing and int(n) != number]
+	issues = {}
+	for n in numbers:
+		found = get_issue(n)
+		if found:
+			issues[n] = (found, "closes" if n in closing else "refs")
+	epics = {}
+	for n, (found, _) in list(issues.items()):
+		for ref in REFERENCE.findall(found.get("body") or ""):
+			ref = int(ref)
+			if ref in issues or ref in epics or ref == number:
+				continue
+			parent = get_issue(ref)
+			if parent and is_epic(parent):
+				epics[ref] = (parent, "epic of #%d" % n)
+	sha = (pr.get("mergeCommit") or {}).get("oid", "")[:7]
+	print("PR #%d merged %s (%s): %s" % (number, (pr.get("mergedAt") or "")[:10], sha, pr["title"]))
+	print("Linked issues:")
+	for found, kind in list(issues.values()) + list(epics.values()):
+		print(describe(found, kind))
+	print("Update now:")
+	print("- On each issue: gh issue comment N --body \"Merged in PR #%d: <what is done, what is left>\". Tick the finished tasks in the body. Close the issue when all its tasks are done." % number)
+	print("- On each epic: tick the sub-issue this PR finished, and comment the progress. Keep the epic open until all its sub-issues are done.")
+	print("Then ask the user to run /clear: a new issue rarely needs this context, and a long context costs tokens on every message.")
+	return 0
+
+
+if __name__ == "__main__":
+	sys.exit(main(sys.argv))
