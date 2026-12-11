@@ -83,6 +83,21 @@ class WorktreeCheckTest(unittest.TestCase):
 		self.assertEqual(result.returncode, 1)
 		self.assertIn("uncommitted", result.stdout)
 
+	def test_locked_worktree_is_not_safe(self):
+		self.set_prs([{"number": 7, "state": "MERGED", "headRefOid": self.head}])
+		git(self.repo, "worktree", "lock", "--reason", "claude session feat/1-x (pid 4242 start 1)", str(self.wt))
+		result = self.run_check()
+		self.assertEqual(result.returncode, 1)
+		self.assertIn("locked", result.stdout)
+		self.assertIn("pid 4242", result.stdout)
+		self.assertIn("git worktree unlock", result.stdout)
+
+	def test_unlocked_worktree_has_no_lock_problem(self):
+		self.set_prs([{"number": 7, "state": "MERGED", "headRefOid": self.head}])
+		git(self.repo, "worktree", "lock", str(self.wt))
+		git(self.repo, "worktree", "unlock", str(self.wt))
+		self.assertEqual(self.run_check().returncode, 0)
+
 	def test_checks_every_github_remote(self):
 		git(self.repo, "remote", "add", "upstream", "https://github.com/owner/fork.git")
 		self.fake_gh.write_text(

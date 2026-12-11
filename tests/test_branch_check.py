@@ -135,6 +135,9 @@ class BranchCheckTest(unittest.TestCase):
 		result = self.run_check()
 		self.assertIn(f"python3 scripts/worktree-check.py {wt}", result.stdout)
 		self.assertIn(f"git worktree remove {wt}", result.stdout)
+		check, end, remove = (result.stdout.index(s) for s in (f"worktree-check.py {wt}", "end the Claude session", f"git worktree remove {wt}"))
+		self.assertLess(check, end)
+		self.assertLess(end, remove)
 
 	def test_remote_branch_gets_a_delete_command(self):
 		head = self.branch("feat/7-r")

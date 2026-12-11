@@ -13,10 +13,8 @@ import fnmatch
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -180,7 +178,10 @@ def check_commitlint(manifest, repo):
 	config = Path(repo) / ".pre-commit-config.yaml"
 	if not config.is_file() or "id: commitlint" not in config.read_text():
 		return []
-	message = Path(tempfile.mkdtemp()) / "msg"
+	# The hook reads <git dir>/COMMIT_EDITMSG and ignores --commit-msg-filename.
+	git_dir = subprocess.run(["git", "-C", str(repo), "rev-parse", "--absolute-git-dir"], capture_output=True, text=True).stdout.strip()
+	message = Path(git_dir) / "COMMIT_EDITMSG"
+	saved = message.read_text() if message.is_file() else None
 	message.write_text("feat: env check (#1)\n")
 	try:
 		result = subprocess.run(
@@ -189,7 +190,10 @@ def check_commitlint(manifest, repo):
 	except (OSError, subprocess.TimeoutExpired) as error:
 		return ["commitlint: cannot run the hook (%s): fix node and pre-commit" % error]
 	finally:
-		shutil.rmtree(message.parent, ignore_errors=True)
+		if saved is None:
+			message.unlink(missing_ok=True)
+		else:
+			message.write_text(saved)
 	if result.returncode == 0:
 		return []
 	lines = [l.strip() for l in (result.stdout + result.stderr).splitlines() if "error" in l.lower()]

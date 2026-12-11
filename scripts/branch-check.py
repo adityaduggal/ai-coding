@@ -123,7 +123,11 @@ def pr_commands(branch, own):
 def cleanup(branch, worktrees, remotes):
 	commands = []
 	if branch in worktrees:
-		commands += [f"python3 scripts/worktree-check.py {worktrees[branch]}", f"git worktree remove {worktrees[branch]}"]
+		commands += [
+			f"python3 scripts/worktree-check.py {worktrees[branch]}",
+			"# end the Claude session that owns the worktree: it locks the worktree",
+			f"git worktree remove {worktrees[branch]}",
+		]
 	commands.append(f"git branch -D {branch}")
 	commands += [f"git push {remote} --delete {branch}" for remote in remotes]
 	return commands

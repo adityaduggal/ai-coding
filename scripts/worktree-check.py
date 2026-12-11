@@ -8,6 +8,8 @@ A worktree is safe to remove only when all of these are true:
 3. Its branch has a merged pull request on GitHub.
 4. Its HEAD is the head commit of that pull request, so no commit was made
    after the merge.
+5. It is not locked. A running Claude session locks its worktree, and
+   `git worktree remove` fails on a lock.
 
 A squash merge makes new commits on the base branch, so "is the branch an
 ancestor of the base" does not work. The script asks GitHub instead.
@@ -54,6 +56,22 @@ def pull_requests(repo, branch):
 	return json.loads(out or "[]")
 
 
+def lock_reason(path):
+	"""The lock reason of a linked worktree, or None when it is not locked.
+
+	Reads the lock file: `git worktree list --porcelain` shows locks only from git 2.31."""
+	lock = Path(git(path, "rev-parse", "--absolute-git-dir")) / "locked"
+	if not lock.is_file():
+		return None
+	return lock.read_text().strip() or "no reason given"
+
+
+def lock_problem(reason):
+	pid = re.search(r"pid (\d+)", reason)
+	who = f" (pid {pid.group(1)})" if pid else ""
+	return f"it is locked: {reason}. End the session{who} that owns it, or run `git worktree unlock <path>` when the process is dead"
+
+
 def problems(path):
 	path = Path(path).resolve()
 	if git(path, "rev-parse", "--git-dir") == git(path, "rev-parse", "--git-common-dir"):
@@ -62,6 +80,9 @@ def problems(path):
 	found = []
 	if git(path, "status", "--porcelain"):
 		found.append("it has uncommitted or untracked changes")
+	reason = lock_reason(path)
+	if reason:
+		found.append(lock_problem(reason))
 
 	branch = git(path, "rev-parse", "--abbrev-ref", "HEAD")
 	head = git(path, "rev-parse", "HEAD")

@@ -18,6 +18,7 @@ AI rules for working with code in this repo and the repos that use it.
 - Deterministic task: write a script, not a skill (`rules/scripts-over-skills.md`).
 - Before you build a skill, script or action, search for an existing one: `rules/reuse-first.md`.
 - Session start: `scripts/sync-repos.py` runs as a hook. GitHub SSH and commit summary: `docs/developer/env-check.md`.
+- First tool call after `/clear`: `ExitWorktree` (action `keep`), then `EnterWorktree` with a new name (`rules/git-branches.md`).
 - Before the next issue: `python3 scripts/branch-check.py`, give its commands to the user (`rules/git-branches.md`).
 - `AGENTS.md` is the only agent rules file. After you edit it, run
   `python3 scripts/sync-agent-files.py <repo root>` to update `CLAUDE.md`,
