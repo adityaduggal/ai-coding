@@ -37,7 +37,7 @@ the active branch, removes clean inactive worktrees, and has `--dry-run` and
 `branch-check.py` keeps what `gh poi` does not do: it lists the branches that
 are not finished (open pull request, no pull request, closed, commits after the
 merge). An open pull request is listed but does not make it exit 1 and feeds the hard stop. For merged branches it prints the commands and
-a pointer to `gh poi`. The user runs `gh poi`, not the agent.
+a pointer to `gh poi`, and the install command when the extension is missing. The user runs `gh poi`, not the agent.
 
 ### Hard stop
 
@@ -71,6 +71,7 @@ pull request and the `lint` check on `master`. An agent cannot change it.
 - [x] `.github/pull_request_template.md`, used by the open-pr workflow ([[open-pr-workflow]])
 - [x] `docs/developer/branch-protection.md`
 - [x] Update `rules/git-branches.md` and `docs/developer/guardrails.md`
+- [x] Install command for `gh poi` in `branch-check.py` and in the session hook of every repo type (#96)
 
 ## Open Questions
 
