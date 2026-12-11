@@ -35,7 +35,8 @@
 					"Bash(git worktree remove -f *)",
 					"Bash(git worktree remove*--force*)",
 					"Bash(git worktree remove* -f)",
-					"Bash(git worktree remove* -f *)"
+					"Bash(git worktree remove* -f *)",
+					"Bash(gh pr ready*)"
 				],
 				"ask": [
 					"Bash(git reset --hard*)",

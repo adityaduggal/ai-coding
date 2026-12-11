@@ -12,6 +12,7 @@ the rules of its layers (`docs/developer/layers.md`): every repo gets
 | Layer | Rule | Action |
 |---|---|---|
 | global | `git commit` or `git merge` on a protected branch | deny |
+| global | `gh pr create` without `--draft` | deny |
 | global | push to `master`, `main` or `version-N`, also a bare `git push` on one | deny |
 | global | `git worktree remove` when `worktree-check.py` fails | deny |
 | global | `rm -r` outside a temp dir | deny |

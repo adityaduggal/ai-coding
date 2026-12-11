@@ -44,6 +44,12 @@ class GlobalPermissionsTest(unittest.TestCase):
 			self.assertTrue(self.deny(command), command)
 		self.assertFalse(self.deny("git worktree remove /w"))
 
+	def test_the_agent_never_marks_a_pr_ready(self):
+		for command in ("gh pr ready 84", "gh pr ready", "gh pr ready 84 --undo"):
+			self.assertTrue(self.deny(command), command)
+		for command in ("gh pr view 84", "gh pr list --draft", "gh pr checks 84"):
+			self.assertFalse(self.deny(command), command)
+
 	def test_risky_commands_ask(self):
 		for command in ("git reset --hard HEAD~1", "git -C /r reset --hard", "git branch -D feat/x", "gh pr merge 52 --squash"):
 			self.assertTrue(self.ask(command), command)

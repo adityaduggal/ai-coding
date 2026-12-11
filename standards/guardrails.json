@@ -24,6 +24,16 @@
 				}
 			},
 			{
+				"id": "gh-pr-create-not-draft",
+				"match": "^gh\\s+pr\\s+create\\b(?!.*(--draft|\\s-d(\\s|$)))",
+				"action": "deny",
+				"message": "A pull request is always created as a draft: add --draft. The user marks it ready after the tests pass, then merges it (rules/gh-workflow.md).",
+				"tests": {
+					"deny": ["gh pr create --title x", "gh pr create"],
+					"allow": ["gh pr create --draft --title x", "gh pr create -d", "gh pr view 5"]
+				}
+			},
+			{
 				"id": "git-commit-on-protected-branch",
 				"match": "^git(\\s+-C\\s+\\S+)?\\s+commit\\b",
 				"when_branch": "^(master|main|version-\\d+(-hotfix)?)$",

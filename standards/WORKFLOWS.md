@@ -19,8 +19,8 @@ Model tiers map to models in `models.yml`. Step 1 is always the env check
 | `docs` | mid | technical-writing | agent | Update the docs the change affects (doc-impact checkbox). |
 | `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
 | `push` | - | - | user | Print the push command. The user runs it. |
-| `pr` | small | - | agent | Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command. |
-| `merge` | - | - | user | Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges. |
+| `pr` | small | - | agent | Check the draft PR that the open-pr workflow opened, or open one with gh pr create --draft. Title in commit format, linked issue, test evidence, doc-impact box. Keep it a draft. The agent never marks it ready. |
+| `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash). The agent never marks ready and never merges. |
 | `cleanup` | - | - | user | Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch. |
 
 ## bugfix
