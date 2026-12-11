@@ -61,6 +61,16 @@ class CliTest(unittest.TestCase):
 		self.assertTrue(Path(str(self.settings) + ".bak").exists())
 		self.assertEqual(self.run_script("--global", "--check").returncode, 0)
 
+	def test_global_layer_denies_bash_reads_before_rtk_and_enables_caveman(self):
+		self.run_script("--global")
+		data = json.loads(self.settings.read_text())
+		commands = [h["hooks"][0]["command"] for h in data["hooks"]["PreToolUse"]]
+		deny = next(i for i, c in enumerate(commands) if "deny-bash-reads.py" in c)
+		self.assertLess(deny, commands.index("rtk hook claude"))
+		self.assertTrue(data["enabledPlugins"]["caveman@caveman"])
+		self.settings.write_text(json.dumps({**data, "enabledPlugins": {"caveman@caveman": False}}))
+		self.assertEqual(self.run_script("--global", "--check").returncode, 1)
+
 	def test_repo_without_type_settings_is_left_alone(self):
 		repo = Path(self.tmp.name) / "repo"
 		repo.mkdir()
