@@ -1,10 +1,11 @@
 # Env check
 
-Three scripts keep a repo's environment and policy correct. `ai-coding.json` (committed) holds the policy, `.env` (git-ignored) holds the machine values. The rule is in `rules/env-check.md`. The variables are in `standards/env.md`.
+Four scripts keep a repo's environment and policy correct. `ai-coding.json` (committed) holds the policy, `.env` (git-ignored) holds the machine values. The rule is in `rules/env-check.md`. The variables are in `standards/env.md`.
 
 | Script | What it does |
 |---|---|
-| `scripts/env-sync.py <repo>` | Creates `.env` from `.env.example`, adds missing keys, reports extra keys, git-ignores `.env`. `--check` changes nothing. `--init` writes `.env.example` and `ai-coding.json` from the repo (`--type tooling`: the manifest only). |
+| `scripts/env-sync.py <repo>` | Creates `.env` from `.env.example`, adds missing keys, reports extra keys, git-ignores `.env`. `--check` changes nothing. `--init [--site SITE]` writes `.env.example`, `.nvmrc` and `ai-coding.json` from the repo (`--type tooling`: the manifest only). SITE comes from `--site`, else a prompt, else the default `dev-rigpl-v12`. |
+| `scripts/setup-repo.py <repo> [--site SITE]` | One command to set a repo up: the steps below, each skipped when done, then `check-env.py`. It creates `requirements-dev.txt`, copies the lint config and `commitlint.config.js`, runs `pre-commit install`, `sync-settings.py` and `sync-skills.py`. It does not make the issue or the branch. Exit 0 when `check-env.py` is clean. |
 | `scripts/check-env.py <repo>` | Compares each value with the real bench, site, frappe major, Python, `.nvmrc`, remote and base branch. Checks the policy: protected branches, issue-numbered branch, pre-commit installed, requirements files. One line per failure, nothing on success. |
 | `scripts/env-prompt.py` | Claude Code `UserPromptSubmit` hook. Runs the check before each message. |
 
@@ -13,7 +14,7 @@ Three scripts keep a repo's environment and policy correct. `ai-coding.json` (co
 Only a `frappe-app` repo is checked. The hook is silent when all is well. The full requirement list is in `standards/env.md`.
 
 - **Stop.** `check-env.py` fails. The agent sees the failure lines on every prompt. It is told not to change code and to tell the user the fix. The guard (`docs/developer/guardrails.md`) also denies file edits until the check passes.
-- **Setup.** When `ai-coding.json` or `.env` is missing, the message has the setup steps (`env-sync.py --init`, `env-sync.py`, `sync-settings.py`, `sync-skills.py`, `pre-commit install`, `check-env.py`).
+- **Setup.** When `ai-coding.json` or `.env` is missing, the message has the setup steps. The one command is `setup-repo.py <repo> --site <site>`. The guard keeps these setup files editable while the check fails: `.env*`, `ai-coding.json`, `.nvmrc`, `.pre-commit-config.yaml` and `requirements*.txt`, and its deny message names the command.
 - **Fix first.** Claude settings, skill links or md size caps are out of date. Shown on every prompt until fixed.
 - **Optional.** Shown once per session: `nvm install && nvm use`, `.env` drift, a protected branch that GitHub does not protect. The agent does not run them. The user decides.
 

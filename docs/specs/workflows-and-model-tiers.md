@@ -171,7 +171,7 @@ Order matters. Each task is one commit, written test first.
 - [ ] T18 Version control (requirement 10): one version source and SemVer
   tags in all three repos (#25). Add a `version_file` field to
   `ai-coding.json` and check it.
-- [ ] T19 Gate ai-coding itself: a `tooling` layer so the edit gate and the
+- [ ] T19 Gate ai-coding itself (#117 added the edit gate; the prompt hook is open): a `tooling` layer so the edit gate and the
   prompt hook run in ai-coding too. Today only `frappe-app` has them.
 - [ ] T20 Requirements install check: verify the prod and dev packages are
   installed in the bench env (#26, #28).
