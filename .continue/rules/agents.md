@@ -7,9 +7,12 @@ AI rules for working with code in this repo and the repos that use it.
 ## Rules
 
 - Before the first code change, run the env check: `rules/env-check.md`.
+- Env variables and repo policy (`ai-coding.json`): `standards/env.md`. No env: `docs/developer/env-check.md`.
+- Steps, model tiers and skills for each kind of work: `standards/WORKFLOWS.md`.
 - Baseline for every change: `rules/vendor/karpathy-guidelines.md`
   (think before coding, simplicity first, surgical changes, goal-driven execution).
 - Frappe apps: `rules/frappe-rules.md`. It says which vendored file to read for each task.
+- Every change: gh issue, branch, micro-commits, PR, user merges, cleanup (`rules/gh-workflow.md`).
 - Commits, branch names, labels: `standards/GIT-STANDARDS.md`.
 - Branches: `rules/git-branches.md`. Tokens: `rules/token-savings.md`.
 - Deterministic task: write a script, not a skill (`rules/scripts-over-skills.md`).

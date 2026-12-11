@@ -1,0 +1,110 @@
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+STANDARDS = ROOT / "standards"
+RENDER = ROOT / "scripts" / "render-workflows.py"
+TIERS = {"large", "mid", "small"}
+NAMES = {"feature", "bugfix", "docs", "upgrade", "backport"}
+USER_ONLY = {"push", "migrate", "run-tests", "merge", "cleanup"}
+CODE_WORKFLOWS = NAMES - {"docs"}
+
+
+def load():
+	return yaml.safe_load((STANDARDS / "workflows.yml").read_text())
+
+
+def known_skills(data):
+	layers = json.loads((STANDARDS / "skills.json").read_text())["layers"]
+	return {name for names in layers.values() for name in names} | set(data["external_skills"])
+
+
+class WorkflowsTest(unittest.TestCase):
+	def setUp(self):
+		self.data = load()
+		self.workflows = self.data["workflows"]
+
+	def test_has_the_five_workflows(self):
+		self.assertEqual(set(self.workflows), NAMES)
+
+	def test_every_workflow_starts_with_check_env(self):
+		for name, workflow in self.workflows.items():
+			first = workflow["steps"][0]
+			self.assertEqual(first["id"], "check-env", name)
+			self.assertEqual(first["tier"], "small", name)
+
+	def test_check_env_runs_the_script(self):
+		step = self.workflows["feature"]["steps"][0]
+		self.assertIn("scripts/check-env.py", step["do"])
+
+	def test_each_step_has_id_do_and_a_valid_tier(self):
+		for name, workflow in self.workflows.items():
+			ids = [s["id"] for s in workflow["steps"]]
+			self.assertEqual(len(ids), len(set(ids)), name)
+			for step in workflow["steps"]:
+				self.assertTrue(step["do"], (name, step["id"]))
+				if "tier" in step:
+					self.assertIn(step["tier"], TIERS, (name, step["id"]))
+				else:
+					self.assertTrue(step.get("user_only"), (name, step["id"], "tier missing"))
+
+	def test_user_only_steps_are_exactly_the_ones_the_user_runs(self):
+		for name, workflow in self.workflows.items():
+			for step in workflow["steps"]:
+				self.assertEqual(bool(step.get("user_only")), step["id"] in USER_ONLY, (name, step["id"]))
+
+	def test_every_workflow_follows_issue_then_pr_then_merge_then_cleanup(self):
+		for name, workflow in self.workflows.items():
+			ids = [s["id"] for s in workflow["steps"]]
+			self.assertEqual(ids[1], "issue", name)
+			self.assertEqual(ids[-4:], ["push", "pr", "merge", "cleanup"], name)
+			self.assertLess(ids.index("commit"), ids.index("push"), name)
+
+	def test_nothing_is_committed_before_the_issue_step(self):
+		for name, workflow in self.workflows.items():
+			ids = [s["id"] for s in workflow["steps"]]
+			self.assertLess(ids.index("issue"), ids.index("commit"), name)
+
+	def test_code_workflows_run_tests_and_review(self):
+		for name in CODE_WORKFLOWS:
+			ids = [s["id"] for s in self.workflows[name]["steps"]]
+			self.assertIn("run-tests", ids, name)
+			self.assertIn("review", ids, name)
+
+	def test_skills_are_known(self):
+		known = known_skills(self.data)
+		for name, workflow in self.workflows.items():
+			for step in workflow["steps"]:
+				for skill in step.get("skills", []):
+					self.assertIn(skill, known, (name, step["id"]))
+
+	def test_heavy_user_invoked_skills_never_load_in_a_step(self):
+		heavy = {"deep-app-audit", "ship-it", "draft-security-advisory"}
+		for name, workflow in self.workflows.items():
+			for step in workflow["steps"]:
+				self.assertFalse(heavy & set(step.get("skills", [])), (name, step["id"]))
+
+
+class RenderTest(unittest.TestCase):
+	def test_rendered_file_is_in_sync(self):
+		result = subprocess.run([sys.executable, str(RENDER), "--check"], capture_output=True, text=True)
+		self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+	def test_rendered_file_names_every_workflow_and_step(self):
+		text = (STANDARDS / "WORKFLOWS.md").read_text()
+		for name, workflow in load()["workflows"].items():
+			self.assertIn("## " + name, text)
+			for step in workflow["steps"]:
+				self.assertIn("`%s`" % step["id"], text)
+
+	def test_agents_md_links_the_workflows(self):
+		self.assertIn("standards/WORKFLOWS.md", (ROOT / "AGENTS.md").read_text())
+
+
+if __name__ == "__main__":
+	unittest.main()

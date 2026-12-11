@@ -22,6 +22,7 @@ tools that have no Claude Code hooks.
 If the guard itself fails, it allows the action and prints the error on
 stderr, so a bug cannot lock the agent out.
 """
+import fnmatch
 import json
 import os
 import re
@@ -207,9 +208,54 @@ def check_command(command, cwd):
 	return decide(hits)
 
 
+def edit_env_failures(path, cwd):
+	"""Failure lines of check-env.py for an edit inside the repo, or [] (also when the script cannot run)."""
+	root = repo_root(cwd).resolve()
+	target = Path(os.path.expanduser(str(path)))
+	target = (Path(cwd) / target).resolve()
+	if root != target and root not in target.parents:
+		return []
+	result = subprocess.run([sys.executable, str(ROOT / "scripts" / "check-env.py"), str(root)], capture_output=True, text=True)
+	return result.stdout.strip().splitlines() if result.returncode == 1 else []
+
+
+def edit_linter_failures(path, cwd):
+	"""One line when the repo defines no linter for the file, else []. Files outside the repo are free."""
+	root = repo_root(cwd).resolve()
+	target = (Path(cwd) / Path(os.path.expanduser(str(path)))).resolve()
+	if root not in target.parents:
+		return []
+	config = json.loads((ROOT / "standards" / "linters.json").read_text())
+	if any(fnmatch.fnmatch(target.name, pattern) for pattern in config["exempt"]):
+		return []
+	ids = config["extensions"].get(target.suffix.lower())
+	where = "%s files" % target.suffix if target.suffix else "file %s" % target.name
+	if ids is None:
+		return ["no linter is defined for %s. Do not edit it: add a linter hook to .pre-commit-config.yaml and its extension to standards/linters.json" % where]
+	if "builtin" in ids:
+		return []
+	precommit = root / ".pre-commit-config.yaml"
+	text = precommit.read_text() if precommit.is_file() else ""
+	if not any(re.search(r"\bid:\s*%s\s*$" % re.escape(hook), text, re.M) for hook in ids):
+		return ["no linter is defined for %s: .pre-commit-config.yaml needs a hook with id %s" % (where, " or ".join(ids))]
+	return []
+
+
+EDIT_CHECKS = {"env-check": edit_env_failures, "linter-defined": edit_linter_failures}
+
+
 def check_edit(path, cwd):
 	rules = load_rules(layers.resolve(repo_root(cwd)))
-	hits = [r for r in rules if r.get("tool") == "edit" and re.search(r["path"], str(path))]
+	hits = []
+	for rule in rules:
+		if rule.get("tool") != "edit" or not re.search(rule["path"], str(path)):
+			continue
+		if rule.get("check"):
+			lines = EDIT_CHECKS[rule["check"]](path, cwd)
+			if not lines:
+				continue
+			rule = dict(rule, message=rule["message"] + " " + "; ".join(lines))
+		hits.append(rule)
 	return decide(hits)
 
 

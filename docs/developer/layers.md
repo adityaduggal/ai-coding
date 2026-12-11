@@ -39,7 +39,9 @@ Run the repo sync in each new worktree too, because a worktree has its own
 `.claude/skills` folder.
 
 The script changes only symlinks into the store. A skill folder committed to
-a repo (for example `rigpl-v13`) stays as it is.
+a repo stays as it is. The `frappe-v13` overlay skill is one of these: it lives in
+`.agents/skills/frappe-v13/` in the `version-13` branch of each app, not in this repo.
+It replaces the old `rigpl-v13` and `frappe-dev` skills.
 
 ## Add a type, a version or a skill
 

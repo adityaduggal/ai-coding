@@ -68,6 +68,14 @@ class RepoTest(unittest.TestCase):
 		self.assertEqual(run("--check", "git push", "--cwd", str(self.app)).returncode, 2)
 		self.assertEqual(run("--check", "git push", "--cwd", str(self.plain)).returncode, 0)
 
+	def test_no_commit_or_local_merge_on_a_protected_branch(self):
+		for command in ("git commit -m x", "git -C . commit -m x", "git merge feat/1-x", "git merge --no-ff feat/1-x"):
+			self.assertEqual(run("--check", command, "--cwd", str(self.app)).returncode, 2, command)
+			self.assertEqual(run("--check", command, "--cwd", str(self.plain)).returncode, 0, command)
+
+	def test_log_with_the_word_commit_is_allowed_on_a_protected_branch(self):
+		self.assertEqual(run("--check", "git log --grep commit", "--cwd", str(self.app)).returncode, 0)
+
 	def test_deny_beats_ask(self):
 		hits = [{"id": "a", "action": "ask", "message": "m"}, {"id": "d", "action": "deny", "message": "n"}]
 		action, reason = guard.decide(hits)

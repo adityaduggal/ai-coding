@@ -4,10 +4,11 @@ The rules live in standards/layers.json, so a new repo type or version source
 needs no code change. Python 3.8, no third-party dependencies.
 """
 import json
-import os
 import re
 import subprocess
 from pathlib import Path
+
+import env
 
 STANDARDS = Path(__file__).resolve().parent.parent.parent / "standards"
 
@@ -16,16 +17,7 @@ def load(name):
 	return json.loads((STANDARDS / name).read_text())
 
 
-def read_env(repo):
-	"""Values from <repo>/.env, then the process environment wins."""
-	values = {}
-	env_file = Path(repo) / ".env"
-	if env_file.is_file():
-		for line in env_file.read_text().splitlines():
-			match = re.match(r"^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$", line)
-			if match:
-				values[match.group(1)] = match.group(2).strip("\"'")
-	return {**values, **os.environ}
+read_env = env.load
 
 
 def current_branch(repo):

@@ -16,6 +16,8 @@ the rules of its layers (`docs/developer/layers.md`): every repo gets
 | global | `rm -r` outside a temp dir | deny |
 | global | PAN, Aadhaar or bank account number in a `gh` post, `gh api` call or commit message | deny |
 | global | start a branch (`checkout -b`, `switch -c`, `worktree add`, `branch <name>`) while `branch-check.py` finds an old branch | deny |
+| frappe-app | edit a file in the repo while `check-env.py` fails (`.env` and `.env.example` stay editable) | deny |
+| frappe-app | edit a file when no linter covers its type (`standards/linters.json`) | deny |
 
 The guard keeps only the rules that need more than a command pattern: the
 current branch, a check script, a path or a scan. Plain "never run X" rules are

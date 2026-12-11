@@ -24,6 +24,28 @@
 				}
 			},
 			{
+				"id": "git-commit-on-protected-branch",
+				"match": "^git(\\s+-C\\s+\\S+)?\\s+commit\\b",
+				"when_branch": "^(master|main|version-\\d+(-hotfix)?)$",
+				"action": "deny",
+				"message": "Do not commit on a protected branch. The flow is: gh issue, a <type>/<issue#>-<slug> branch, micro-commits, a pull request, then the user merges it on GitHub (rules/gh-workflow.md).",
+				"tests": {
+					"deny": ["git commit -m x", "git -C /repo commit --amend"],
+					"allow": ["git log --grep commit", "git status"]
+				}
+			},
+			{
+				"id": "git-merge-on-protected-branch",
+				"match": "^git(\\s+-C\\s+\\S+)?\\s+merge(\\s|$)",
+				"when_branch": "^(master|main|version-\\d+(-hotfix)?)$",
+				"action": "deny",
+				"message": "Do not merge locally into a protected branch. Open a pull request, and the user merges it on GitHub (rules/gh-workflow.md).",
+				"tests": {
+					"deny": ["git merge feat/1-x", "git merge --no-ff feat/1-x"],
+					"allow": ["git merge-base HEAD master", "git status"]
+				}
+			},
+			{
 				"id": "worktree-remove-unmerged",
 				"match": "^git\\b.*\\bworktree\\s+remove\\b",
 				"check": "worktree-merged",
@@ -69,6 +91,29 @@
 			}
 		],
 		"frappe-app": [
+			{
+				"id": "env-check",
+				"tool": "edit",
+				"path": "^(?!.*/\\.env[^/]*$).+",
+				"check": "env-check",
+				"action": "deny",
+				"message": "The env check failed (rules/env-check.md). Fix .env, then try again. Edits to .env and .env.example stay allowed.",
+				"tests": {
+					"deny": ["/home/u/app/pkg/a.py", "/home/u/app/README.md"],
+					"allow": ["/home/u/app/.env", "/home/u/app/.env.example"]
+				}
+			},
+			{
+				"id": "linter-defined",
+				"tool": "edit",
+				"path": ".+",
+				"check": "linter-defined",
+				"action": "deny",
+				"message": "A file is edited only when a linter covers it (standards/linters.json).",
+				"tests": {
+					"deny": ["/home/u/app/pkg/a.py", "/home/u/app/pkg/a.html"]
+				}
+			}
 		]
 	}
 }
