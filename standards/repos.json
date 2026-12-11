@@ -1,0 +1,8 @@
+{
+	"_doc": "Repos that scripts/sync-repos.py updates at the start of each session. 'path' may start with ~. 'base' is the branch to keep current. A repo with 'dependent': true takes its rules from ai-coding, so the script also reports drift in its settings and skills. A repo that is not on this machine is skipped. Set SYNC_REPOS_CONFIG to use another file. See docs/developer/env-check.md.",
+	"repos": [
+		{"name": "ai-coding", "path": "~/ai-coding", "base": "master"},
+		{"name": "rigpl-erpnext", "path": "~/v12/apps/rigpl_erpnext", "base": "version-13", "dependent": true},
+		{"name": "rohit-common", "path": "~/v12/apps/rohit_common", "base": "version-13", "dependent": true}
+	]
+}

@@ -59,4 +59,12 @@ Each repo (ai-coding, rigpl-erpnext, rohit-common) commits `ai-coding.json` at i
 | 10 | Version control on all three repos | SemVer and one version source (#25); not built yet | planned |
 | 11 | Skills load by layer | `sync-skills.py --check` | fix first |
 
+| 12 | GitHub SSH works | `scripts/gh-ssh-check.py` runs in the hook; when it fails, the docs link and the first-time steps are given once per session | fix first |
+| 13 | The user is told what each commit holds | `scripts/commit-summary.py` before each commit; the agent explains each file in one line and commits after the user agrees | rule |
+| 14 | Script before skill | `rules/scripts-over-skills.md` | rule |
+| 15 | Dependent repos are current at session start | `scripts/sync-repos.py` as a `SessionStart` hook: ai-coding, rigpl-erpnext and rohit-common (`standards/repos.json`) | fix first |
+| 16 | Reuse first: no new skill if a better or similar one exists; more stars wins | `scripts/find-existing.py`; the guard asks before a new `SKILL.md` | ask |
+
+| 17 | A PR is always a draft; the user marks it ready and merges only after the tests pass | guard rule `gh-pr-create-not-draft`; `gh pr ready` is denied for the agent; `rules/gh-workflow.md` | deny |
+
 When `ai-coding.json` or `.env` is missing, the hook prints the setup steps.

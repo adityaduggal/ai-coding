@@ -17,10 +17,10 @@ Model tiers map to models in `models.yml`. Step 1 is always the env check
 | `migrate` | - | - | user | Print the bench migrate command when a patch or a doctype changed. The user runs it. |
 | `review` | large | frappe-code-review | agent | Review the diff against the spec. |
 | `docs` | mid | technical-writing | agent | Update the docs the change affects (doc-impact checkbox). |
-| `commit` | small | - | agent | Ask the user, then make atomic commits. |
+| `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
 | `push` | - | - | user | Print the push command. The user runs it. |
-| `pr` | small | - | agent | Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command. |
-| `merge` | - | - | user | Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges. |
+| `pr` | small | - | agent | Check the draft PR that the open-pr workflow opened, or open one with gh pr create --draft. Title in commit format, linked issue, test evidence, doc-impact box. Keep it a draft. The agent never marks it ready. |
+| `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash). The agent never marks ready and never merges. |
 | `cleanup` | - | - | user | Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch. |
 
 ## bugfix
@@ -35,7 +35,7 @@ Model tiers map to models in `models.yml`. Step 1 is always the env check
 | `run-tests` | small | - | user | Print the run-tests command. The user runs it. A small model reads the output and returns only the failures. |
 | `migrate` | - | - | user | Print the bench migrate command when a patch or a doctype changed. The user runs it. |
 | `review` | large | frappe-code-review | agent | Review the diff. |
-| `commit` | small | - | agent | Ask the user, then make atomic commits. |
+| `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command. |
 | `merge` | - | - | user | Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges. |
@@ -50,7 +50,7 @@ Model tiers map to models in `models.yml`. Step 1 is always the env check
 | `gather` | small | - | agent | Find the code and the issues the doc describes. Return file and line references only. |
 | `write` | mid | technical-writing | agent | Write the doc for its reader (developer, manager or user). |
 | `review` | mid | superpowers:verification-before-completion | agent | Check each statement against the code. |
-| `commit` | small | - | agent | Ask the user, then make atomic commits. |
+| `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command. |
 | `merge` | - | - | user | Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges. |
@@ -67,7 +67,7 @@ Model tiers map to models in `models.yml`. Step 1 is always the env check
 | `run-tests` | small | - | user | Print the run-tests command. The user runs it. A small model reads the output and returns only the failures. |
 | `migrate` | - | - | user | Print the bench migrate command. The user runs it. |
 | `review` | large | frappe-code-review | agent | Review the diff against the plan. |
-| `commit` | small | - | agent | Ask the user, then make atomic commits. |
+| `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command. |
 | `merge` | - | - | user | Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges. |
@@ -84,7 +84,7 @@ Model tiers map to models in `models.yml`. Step 1 is always the env check
 | `run-tests` | small | - | user | Print the run-tests command. The user runs it. A small model reads the output and returns only the failures. |
 | `migrate` | - | - | user | Print the bench migrate command when a patch or a doctype changed. The user runs it. |
 | `review` | mid | frappe-code-review | agent | Check that the backport matches the original change. |
-| `commit` | small | - | agent | Ask the user, then finish the commits. |
+| `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, finish the commits. |
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command. |
 | `merge` | - | - | user | Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges. |

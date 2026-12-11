@@ -69,6 +69,14 @@ class CliTest(unittest.TestCase):
 		self.assertFalse((repo / ".claude" / "settings.json").exists())
 
 
+class GlobalLayerTest(unittest.TestCase):
+	def test_session_start_runs_the_repo_sync_once(self):
+		layer = json.loads((ROOT / "standards" / "claude-settings.json").read_text())["layers"]["global"]
+		commands = [h["command"] for entry in layer["hooks"]["SessionStart"] for h in entry["hooks"]]
+		self.assertEqual(commands, ['python3 "$HOME/ai-coding/scripts/sync-repos.py" --hook'])
+		self.assertGreaterEqual(layer["hooks"]["SessionStart"][0]["hooks"][0]["timeout"], 60)
+
+
 class FrappeAppLayerTest(unittest.TestCase):
 	def setUp(self):
 		self.tmp = tempfile.TemporaryDirectory()

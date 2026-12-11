@@ -29,3 +29,5 @@ loads text into context and the model may follow it in a different way each time
    into a script and shorten the skill.
 4. A task that mixes both is split: the script does the deterministic part and
    the skill does the rest.
+
+Before you write either one, search for an existing tool first (`rules/reuse-first.md`).

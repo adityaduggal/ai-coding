@@ -153,6 +153,10 @@ Order matters. Each task is one commit, written test first.
   against commit and local merge on a protected branch, and the steps
   `issue`, `pr`, `merge` and `cleanup` in every workflow. `.css`, `.ts` and
   `.html` linters added to `standards/linters.json`.
+- [x] T22 Session and commit rules (#83): GitHub SSH check and guide,
+  `scripts/commit-summary.py`, `scripts/sync-repos.py` as a `SessionStart`
+  hook, `scripts/find-existing.py` and `rules/reuse-first.md`, guard rule
+  `new-skill`.
 - [ ] T16 Models enforced (requirement 8): `scripts/sync-agents.py` writes
   `.claude/agents/ai-large.md`, `ai-mid.md` and `ai-small.md` (model from
   `models.yml`) into each repo, and the hook names the tier for the step.

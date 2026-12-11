@@ -24,6 +24,16 @@
 				}
 			},
 			{
+				"id": "gh-pr-create-not-draft",
+				"match": "^gh\\s+pr\\s+create\\b(?!.*(--draft|\\s-d(\\s|$)))",
+				"action": "deny",
+				"message": "A pull request is always created as a draft: add --draft. The user marks it ready after the tests pass, then merges it (rules/gh-workflow.md).",
+				"tests": {
+					"deny": ["gh pr create --title x", "gh pr create"],
+					"allow": ["gh pr create --draft --title x", "gh pr create -d", "gh pr view 5"]
+				}
+			},
+			{
 				"id": "git-commit-on-protected-branch",
 				"match": "^git(\\s+-C\\s+\\S+)?\\s+commit\\b",
 				"when_branch": "^(master|main|version-\\d+(-hotfix)?)$",
@@ -43,6 +53,18 @@
 				"tests": {
 					"deny": ["git merge feat/1-x", "git merge --no-ff feat/1-x"],
 					"allow": ["git merge-base HEAD master", "git status"]
+				}
+			},
+			{
+				"id": "new-skill",
+				"tool": "edit",
+				"path": "(^|/)skills/[^/]+/SKILL\\.md$",
+				"check": "new-file",
+				"action": "ask",
+				"message": "Before you build a new skill, search for an existing one: python3 scripts/find-existing.py <keywords>. Prefer the repo with more stars, and adopt or vendor it instead of writing a new skill. If a script can do the job, write a script (rules/reuse-first.md, rules/scripts-over-skills.md).",
+				"tests": {
+					"ask": ["/home/u/repo/skills/new-one/SKILL.md", "/home/u/repo/.claude/skills/x/SKILL.md"],
+					"allow": ["/home/u/repo/docs/skills.md", "/home/u/repo/skills/x/notes.md"]
 				}
 			},
 			{

@@ -8,6 +8,8 @@ Only a frappe-app repo is checked. Silent when all is well.
   ai-coding.json or .env is missing, the message has the setup steps.
 - Fix first: settings, skills and md size caps that ai-coding controls are
   out of date. Shown on every prompt until fixed.
+- GitHub SSH: when SSH to GitHub fails, the agent gets the docs link and the
+  first-time setup steps, once per session (scripts/lib/ghssh.py).
 - Optional: commands the user may want to run (nvm use, .env drift, a branch
   that GitHub does not protect). Shown once per session, so they cost no
   tokens on later prompts.
@@ -28,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import env  # noqa: E402
+import ghssh  # noqa: E402
 import layers  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("check_env", ROOT / "scripts" / "check-env.py")
@@ -138,6 +141,9 @@ def message(repo, session):
 	if fix_first:
 		parts.append("Fix before work (ai-coding controls these). Give the user the commands:\n" + "\n".join("- " + line for line in fix_first))
 	if first_time(session, repo):
+		ssh = ghssh.diagnose(repo)
+		if ssh:
+			parts.append("GitHub SSH problem: %s.\n%s" % (ssh[1], ghssh.guide(ssh[0], ghssh.key_of(ssh[1]))))
 		hints = optional_hints(repo)
 		if hints:
 			parts.append("Optional, for the user to run if wanted:\n" + "\n".join("- " + hint for hint in hints))
