@@ -3,7 +3,8 @@
 
 The rule is in rules/gh-workflow.md (step 5). The agent runs this, shows the
 user the result, and asks one follow-up question: include anything else in
-this PR, or go ahead? Only then does it run `gh pr create --draft`. The guard
+this PR, add the work to an open draft PR of the user (one PR can close several
+issues), or go ahead? Only then does it run `gh pr create --draft`. The guard
 asks the user again when the command runs.
 
 Usage:
@@ -64,6 +65,24 @@ def issue_lines(repo, branch):
 	return ["Issue #%s: %s (%s), open tasks: %d" % (number, issue["title"], issue["state"].lower(), len(OPEN_TASK.findall(issue.get("body") or "")))]
 
 
+def draft_lines(repo, branch):
+	"""Open draft PRs of the user, other than this branch. One PR can close several issues: offer to add to one."""
+	try:
+		result = subprocess.run([os.environ.get("PR_PREVIEW_GH", "gh"), "pr", "list", "--state", "open", "--draft", "--author", "@me", "--json", "number,title,headRefName"], cwd=repo, capture_output=True, text=True, timeout=30)
+		drafts = json.loads(result.stdout) if result.returncode == 0 else []
+	except (OSError, ValueError, subprocess.TimeoutExpired):
+		drafts = []
+	drafts = [d for d in drafts if isinstance(d, dict) and d.get("headRefName") != branch]
+	if not drafts:
+		return []
+	lines = ["Open draft PRs (one PR can close several issues, rules/gh-workflow.md step 5):"]
+	lines += ["  #%s %s (branch %s)" % (d["number"], d["title"], d["headRefName"]) for d in drafts]
+	lines.append("To add this work to one of them instead of a new PR (the user decides), with its number N and branch B:")
+	lines.append("  git switch B && git cherry-pick <base>..%s && git push" % (branch or "<this branch>"))
+	lines.append("  gh pr edit N --body \"<old body>, closes #<this issue>\"   # one closing keyword for each issue")
+	return lines
+
+
 def main(argv):
 	repo = argv[1] if len(argv) > 1 else "."
 	base = base_ref(repo)
@@ -102,7 +121,9 @@ def main(argv):
 	print("tests touched: %s, docs touched: %s" % ("yes" if any(TESTS.search(p) for p in paths) else "no", "yes" if any(DOCS.search(p) for p in paths) else "no"))
 	for line in issue_lines(repo, branch):
 		print(line)
-	print("Ask the user: include anything else in this PR (other files, tests, docs, linked issues), or go ahead? Create the PR with gh pr create --draft after the answer.")
+	drafts = draft_lines(repo, branch)
+	print("\n".join(drafts))
+	print("Ask the user: include anything else in this PR (other files, tests, docs, linked issues)%s, or go ahead? Create the PR with gh pr create --draft after the answer." % (", or add this work to an open draft PR above" if drafts else ""))
 	return 0
 
 

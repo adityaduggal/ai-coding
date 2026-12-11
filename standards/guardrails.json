@@ -37,7 +37,7 @@
 				"id": "gh-pr-create-ask",
 				"match": "^gh\\s+pr\\s+create\\b",
 				"action": "ask",
-				"message": "Before you create the PR, run python3 scripts/pr-preview.py, show the user what the PR holds, and ask: include anything else in this PR (other files, tests, docs, linked issues), or go ahead? Create it only after the answer (rules/gh-workflow.md).",
+				"message": "Before you create the PR, run python3 scripts/pr-preview.py, show the user what the PR holds, and ask: include anything else in this PR (other files, tests, docs, linked issues), add the work to an open draft PR (one PR can close several issues), or go ahead? Create it only after the answer (rules/gh-workflow.md).",
 				"tests": {
 					"ask": ["gh pr create --draft --title x", "gh pr create"],
 					"allow": ["gh pr view 5", "gh pr list"]

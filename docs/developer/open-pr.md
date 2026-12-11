@@ -13,6 +13,16 @@ On a push to any branch except `master`, `main` and `version-*`:
    when the branch is named `<type>/<issue#>-<slug>`, then the commit list.
 4. It opens a draft pull request against the default branch.
 
+## One PR for several issues
+
+Before a new PR, `scripts/pr-preview.py` lists your open draft PRs. A draft that
+holds a related issue can take the new work, so one PR closes several issues
+(`rules/gh-workflow.md` step 5). Steps, with N the draft PR and B its branch:
+
+1. `git switch B && git cherry-pick <base>..<work branch> && git push`
+2. `gh pr edit N --body "<old body>, closes #<new issue>"`
+3. Delete the work branch: `git branch -D <work branch>`
+
 ## Turn it on (once for each repo)
 
 The repo must allow Actions to create pull requests:
