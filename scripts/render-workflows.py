@@ -17,7 +17,8 @@ TARGET = STANDARDS / "WORKFLOWS.md"
 HEADER = """# Workflows
 
 Generated from `workflows.yml` by `scripts/render-workflows.py`. Do not edit.
-Model tiers map to models in `models.yml`. Step 1 is always the env check
+Model tiers map to models in `models.yml`. Run a step in the subagent of its
+tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). Step 1 is always the env check
 (`rules/env-check.md`). The agent asks before each commit. Steps marked
 `user` are run by the user.
 """

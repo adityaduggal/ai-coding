@@ -12,6 +12,9 @@
 						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/sync-skills.py\" \"$CLAUDE_PROJECT_DIR\" --hook || true", "timeout": 20}]
 					},
 					{
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/sync-agents.py\" --hook || true", "timeout": 10}]
+					},
+					{
 						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/session-check.py\" --hook", "timeout": 30}]
 					}
 				],
