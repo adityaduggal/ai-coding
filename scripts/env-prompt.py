@@ -11,7 +11,7 @@ Only a frappe-app repo is checked. Silent when all is well.
 - GitHub SSH: when SSH to GitHub fails, the agent gets the docs link and the
   first-time setup steps, once per session (scripts/lib/ghssh.py).
 - Optional: commands the user may want to run (nvm use, .env drift, a branch
-  that GitHub does not protect). Shown once per session, so they cost no
+  that GitHub does not protect, merged branches not deleted on GitHub, gh poi). Shown once per session, so they cost no
   tokens on later prompts.
 
 If the hook itself fails, it prints nothing and exits 0.
@@ -80,6 +80,24 @@ def optional_hints(repo):
 	if script_drifts("env-sync.py", repo):
 		hints.append(".env differs from .env.example: `%s`" % script_line("env-sync.py", repo))
 	hints += protection_hints(repo)
+	hints += cleanup_hints(repo)
+	return hints
+
+
+def cleanup_hints(repo):
+	"""Merged branches must be deleted: GitHub does the remote ones, gh poi the local ones."""
+	manifest, error = check_env.read_manifest(repo)
+	slug = env.load(repo).get("GH_REPO") if manifest and manifest["type"] == "frappe-app" else ""
+	gh = os.environ.get("ENV_PROMPT_GH", "gh")
+	if not slug or not shutil.which(gh):
+		return []
+	hints = []
+	setting = run([gh, "api", "repos/%s" % slug, "--jq", ".delete_branch_on_merge"])
+	if setting and setting.returncode == 0 and setting.stdout.strip() == "false":
+		hints.append("merged branches are not deleted on GitHub: `gh api -X PATCH repos/%s -F delete_branch_on_merge=true`" % slug)
+	extensions = run([gh, "extension", "list"])
+	if extensions and extensions.returncode == 0 and "gh-poi" not in extensions.stdout:
+		hints.append("gh poi (deletes local branches whose PR is merged, never the others) is not installed: `gh extension install seachicken/gh-poi`")
 	return hints
 
 

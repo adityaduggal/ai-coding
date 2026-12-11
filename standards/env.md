@@ -67,5 +67,7 @@ Each repo (ai-coding, rigpl-erpnext, rohit-common) commits `ai-coding.json` at i
 
 | 17 | A PR is always a draft; the user marks it ready and merges only after the tests pass | guard rule `gh-pr-create-not-draft`; `gh pr ready` is denied for the agent; `rules/gh-workflow.md` | deny |
 | 18 | After a merge the agent updates the issues and the epic, then asks the user to clear the context | `scripts/after-merge.py <pr>`; the `after-merge` step of every workflow | rule |
+| 19 | Before a PR is created the agent shows what it holds and asks whether to add anything else | `scripts/pr-preview.py`; the guard asks (`gh-pr-create-ask`) | ask |
+| 20 | After a merge the merged local and remote branches are deleted, never a branch with work in progress | GitHub `delete_branch_on_merge`, `gh poi`, `scripts/branch-check.py` | hint |
 
 When `ai-coding.json` or `.env` is missing, the hook prints the setup steps.

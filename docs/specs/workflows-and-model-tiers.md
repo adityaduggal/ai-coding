@@ -159,6 +159,9 @@ Order matters. Each task is one commit, written test first.
   `new-skill`.
 - [x] T23 After-merge rule (#85): `scripts/after-merge.py`, the `after-merge`
   workflow step, and the rule to update issues and epic, then ask for `/clear`.
+- [x] T24 Branch cleanup and the pre-PR question (#87): `scripts/pr-preview.py`,
+  guard rule `gh-pr-create-ask`, hints for `delete_branch_on_merge` and `gh poi`,
+  and the rule text in `rules/gh-workflow.md`.
 - [ ] T16 Models enforced (requirement 8): `scripts/sync-agents.py` writes
   `.claude/agents/ai-large.md`, `ai-mid.md` and `ai-small.md` (model from
   `models.yml`) into each repo, and the hook names the tier for the step.

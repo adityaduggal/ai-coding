@@ -1,0 +1,18 @@
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class WorktreeExitRuleTest(unittest.TestCase):
+	def test_rule_is_in_both_rule_files(self):
+		for name in ("gh-workflow.md", "git-branches.md"):
+			text = (ROOT / "rules" / name).read_text()
+			self.assertIn("ExitWorktree", text, name)
+			self.assertIn("git worktree remove", text, name)
+			self.assertIn("git worktree add", text, name)
+
+	def test_rule_does_not_promise_that_exit_removes_the_lock(self):
+		for name in ("gh-workflow.md", "git-branches.md"):
+			text = (ROOT / "rules" / name).read_text()
+			self.assertNotIn("`ExitWorktree` (action `remove`)", text, name)

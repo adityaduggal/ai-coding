@@ -73,6 +73,27 @@ class WorkflowsTest(unittest.TestCase):
 			self.assertIn("/clear", step["do"], name)
 			self.assertIn("epic", step["do"], name)
 
+	def test_merge_step_says_tests_first_then_ready_and_never_by_the_agent(self):
+		for name, workflow in self.workflows.items():
+			step = next(s for s in workflow["steps"] if s["id"] == "merge")
+			self.assertIn("After the tests pass", step["do"], name)
+			self.assertIn("marks the PR ready", step["do"], name)
+			self.assertIn("never marks ready", step["do"], name)
+
+	def test_pr_step_runs_the_preview_and_asks_before_creating(self):
+		for name, workflow in self.workflows.items():
+			step = next(s for s in workflow["steps"] if s["id"] == "pr")
+			self.assertIn("scripts/pr-preview.py", step["do"], name)
+			self.assertIn("anything else", step["do"], name)
+			self.assertIn("--draft", step["do"], name)
+
+	def test_cleanup_deletes_only_merged_branches_local_and_remote(self):
+		for name, workflow in self.workflows.items():
+			step = next(s for s in workflow["steps"] if s["id"] == "cleanup")
+			self.assertIn("merged", step["do"], name)
+			self.assertIn("local and remote", step["do"], name)
+			self.assertIn("never", step["do"], name)
+
 	def test_nothing_is_committed_before_the_issue_step(self):
 		for name, workflow in self.workflows.items():
 			ids = [s["id"] for s in workflow["steps"]]

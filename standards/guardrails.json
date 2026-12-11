@@ -34,6 +34,16 @@
 				}
 			},
 			{
+				"id": "gh-pr-create-ask",
+				"match": "^gh\\s+pr\\s+create\\b",
+				"action": "ask",
+				"message": "Before you create the PR, run python3 scripts/pr-preview.py, show the user what the PR holds, and ask: include anything else in this PR (other files, tests, docs, linked issues), or go ahead? Create it only after the answer (rules/gh-workflow.md).",
+				"tests": {
+					"ask": ["gh pr create --draft --title x", "gh pr create"],
+					"allow": ["gh pr view 5", "gh pr list"]
+				}
+			},
+			{
 				"id": "git-commit-on-protected-branch",
 				"match": "^git(\\s+-C\\s+\\S+)?\\s+commit\\b",
 				"when_branch": "^(master|main|version-\\d+(-hotfix)?)$",

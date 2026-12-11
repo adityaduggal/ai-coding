@@ -161,6 +161,11 @@ class CheckEnvTest(unittest.TestCase):
 		(self.repo / ".git" / "hooks" / "pre-commit").unlink()
 		self.assert_one_failure("pre-commit install")
 
+	def test_hooks_path_blocks_pre_commit_install(self):
+		(self.repo / ".git" / "hooks" / "pre-commit").unlink()
+		git(self.repo, "config", "core.hooksPath", ".githooks")
+		self.assert_one_failure("git config --local --unset-all core.hooksPath")
+
 	# requirements for prod and dev
 
 	def test_manifest_without_requirements(self):

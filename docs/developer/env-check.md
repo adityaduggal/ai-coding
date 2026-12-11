@@ -39,6 +39,14 @@ If a repo has an SSH GitHub remote and `ssh -T git@github.com` does not say "suc
 
 A dependent app also gets the sync commands when its settings or skills differ from ai-coding. ai-coding is pulled first, so the hooks and rules are current. Run it by hand with `python3 scripts/sync-repos.py [--check]`.
 
+## Before a PR
+
+`python3 scripts/pr-preview.py` prints what the PR will hold: the commits and files against the base branch, the files that are not in it (uncommitted or untracked), whether the branch is pushed, whether tests and docs are touched, and the linked issue with its open tasks. The agent shows it and asks one follow-up question: include anything else, or go ahead? The guard (`gh-pr-create-ask`) asks the user again when `gh pr create` runs.
+
+## Branch cleanup after a merge
+
+GitHub deletes the remote branch when the PR is merged (`delete_branch_on_merge`). The local branches go with `gh poi`, which deletes only branches whose PR is merged, or with the commands of `scripts/branch-check.py`. The session hook suggests `gh api -X PATCH repos/<owner>/<name> -F delete_branch_on_merge=true` when the setting is off, and `gh extension install seachicken/gh-poi` when the extension is missing.
+
 ## After a merge
 
 `python3 scripts/after-merge.py <pr>` lists the issues a merged PR closes or mentions, with their state and their unchecked tasks, and the epic of each. The agent comments on each, ticks the finished tasks, closes what is done, updates the epic, and asks the user to run `/clear` (`rules/gh-workflow.md`, step 7).

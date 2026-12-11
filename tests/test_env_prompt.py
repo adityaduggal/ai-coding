@@ -103,9 +103,30 @@ class EnvPromptTest(unittest.TestCase):
 	def test_github_ssh_that_works_says_nothing(self):
 		self.assertNotIn("GitHub SSH", self.hook())
 
-	def fake_gh(self, stderr, code):
-		Path(self.gh).write_text("#!/bin/sh\necho '%s' >&2\nexit %d\n" % (stderr, code))
+	def fake_gh(self, stderr, code, auto_delete="true", extensions="poi\tseachicken/gh-poi\tv1"):
+		Path(self.gh).write_text(
+			"#!/bin/sh\ncase \"$*\" in\n"
+			"*--jq*) echo '%s';;\n"
+			"*\"extension list\"*) printf '%s\\n';;\n"
+			"*) echo '%s' >&2; exit %d;;\nesac\n" % (auto_delete, extensions, stderr, code)
+		)
 		Path(self.gh).chmod(0o755)
+
+	def test_auto_delete_of_merged_branches_off_is_suggested(self):
+		self.fake_gh("", 0, auto_delete="false")
+		text = self.hook()
+		self.assertIn("delete_branch_on_merge=true", text)
+		self.assertIn("repos/owner/app", text)
+
+	def test_gh_poi_missing_is_suggested(self):
+		self.fake_gh("", 0, extensions="")
+		self.assertIn("gh extension install seachicken/gh-poi", self.hook())
+
+	def test_branch_cleanup_set_up_says_nothing(self):
+		self.fake_gh("", 0)
+		text = self.hook()
+		self.assertNotIn("delete_branch_on_merge", text)
+		self.assertNotIn("gh-poi", text)
 
 	def test_branch_that_github_does_not_protect_is_suggested(self):
 		self.fake_gh('{"message":"Branch not protected"}', 1)

@@ -30,6 +30,26 @@ After a push, the `open-pr` workflow opens a draft pull request for the branch
 (`docs/developer/open-pr.md`). Give the user the merge command:
 `gh pr ready N && gh pr merge N --squash`. The agent never merges.
 
+## Leave the worktree after the PR is created
+
+A branch that a worktree has checked out cannot be deleted. Once the PR exists, the
+branch is pushed and the working tree is clean, the agent leaves its worktree with
+`ExitWorktree` (action `keep`). It does not use action `remove`: that deletes the
+local branch, and it does nothing for a worktree that was entered by path. The
+agent then gives the user the command that removes the lock. The user runs it from
+the main checkout, in a second terminal. The branch and its commits stay.
+
+```sh
+git worktree remove <worktree path>
+```
+
+If the tree is not clean or the branch is not pushed, the agent tells the user why
+and does not give the command. To continue the work:
+
+```sh
+git worktree add <path> <branch>
+```
+
 ## Finish a branch in this order
 
 Do the steps in this order. Deleting a remote branch first closes its PR without a merge.
@@ -74,6 +94,35 @@ python3 scripts/branch-check.py
   branch (`git pull` first).
 - A branch whose pull request was closed without a merge, or that has commits
   after the merge, needs the user's decision. Do not delete it.
+- For a branch with commits that the base branch lacks, the check lists them and
+  prints `gh pr create --draft --head <branch>`. A squash merge leaves the merged
+  commits out of the base branch, so the check lists only the commits after the
+  merged PR head.
+- An empty branch (no PR and no commits of its own) is listed with delete
+  commands. The branch you work on is not listed while it is empty.
+
+## Clean up from a second terminal
+
+The agent cannot remove the worktree it runs in, and it cannot run `git branch -D`.
+End the session, then the user runs this in a terminal in the main checkout.
+Delete only a branch whose PR is merged (or an empty branch). GitHub deletes the
+remote branch on merge, so the second command is needed only if it is still there.
+
+```sh
+cd <main checkout>
+git worktree remove <worktree path>     # if the branch has a worktree
+git branch -D <branch>
+git push origin --delete <branch>       # only if the remote branch is still there
+git fetch --prune && git pull
+```
+
+To start the next issue, make its worktree here, then tell the agent. The guard
+denies `git worktree add` for the agent while the check fails:
+
+```sh
+git worktree add .claude/worktrees/<name> -b <type>/<issue#>-<slug> origin/<base branch>
+```
+
 
 ## Never remove a worktree without the check
 
