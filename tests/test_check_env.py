@@ -166,6 +166,22 @@ class CheckEnvTest(unittest.TestCase):
 		git(self.repo, "config", "core.hooksPath", ".githooks")
 		self.assert_one_failure("git config --local --unset-all core.hooksPath")
 
+	# commitlint must run
+
+	def test_commitlint_hook_that_crashes_is_a_failure(self):
+		config = self.repo / ".pre-commit-config.yaml"
+		config.write_text(config.read_text() + "      - id: commitlint\n")
+		fake = Path(self.tmp.name) / "fakebin"
+		fake.mkdir()
+		(fake / "pre-commit").write_text("#!/bin/sh\necho 'Error: Cannot find package x'\nexit 1\n")
+		(fake / "pre-commit").chmod(0o755)
+		env = {k: v for k, v in os.environ.items() if k not in VALUES and k != "BENCH_PATH"}
+		env["PATH"] = str(fake) + os.pathsep + env["PATH"]
+		result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env)
+		self.assertEqual(result.returncode, 1, result.stdout)
+		self.assertIn("commitlint: the hook fails", result.stdout)
+		self.assertIn("Cannot find package x", result.stdout)
+
 	# requirements for prod and dev
 
 	def test_manifest_without_requirements(self):

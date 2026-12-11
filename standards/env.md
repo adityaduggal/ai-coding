@@ -70,4 +70,6 @@ Each repo (ai-coding, rigpl-erpnext, rohit-common) commits `ai-coding.json` at i
 | 19 | Before a PR is created the agent shows what it holds and asks whether to add anything else | `scripts/pr-preview.py`; the guard asks (`gh-pr-create-ask`) | ask |
 | 20 | After a merge the merged local and remote branches are deleted, never a branch with work in progress | GitHub `delete_branch_on_merge`, `gh poi`, `scripts/branch-check.py` | hint |
 
+| 21 | commitlint runs: a crashing hook blocks every commit | `check-env.py` runs `pre-commit run commitlint` on a valid message when the config has the hook | stop |
+
 When `ai-coding.json` or `.env` is missing, the hook prints the setup steps.

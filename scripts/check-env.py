@@ -13,8 +13,10 @@ import fnmatch
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -173,6 +175,28 @@ def check_pre_commit(manifest, repo):
 	return []
 
 
+def check_commitlint(manifest, repo):
+	"""The commitlint hook must run: a hook that crashes blocks every commit."""
+	config = Path(repo) / ".pre-commit-config.yaml"
+	if not config.is_file() or "id: commitlint" not in config.read_text():
+		return []
+	message = Path(tempfile.mkdtemp()) / "msg"
+	message.write_text("feat: env check (#1)\n")
+	try:
+		result = subprocess.run(
+			["pre-commit", "run", "commitlint", "--hook-stage", "commit-msg", "--commit-msg-filename", str(message)],
+			cwd=repo, capture_output=True, text=True, timeout=120)
+	except (OSError, subprocess.TimeoutExpired) as error:
+		return ["commitlint: cannot run the hook (%s): fix node and pre-commit" % error]
+	finally:
+		shutil.rmtree(message.parent, ignore_errors=True)
+	if result.returncode == 0:
+		return []
+	lines = [l.strip() for l in (result.stdout + result.stderr).splitlines() if "error" in l.lower()]
+	detail = lines[0] if lines else "exit %d" % result.returncode
+	return ["commitlint: the hook fails on a valid message (%s). Fix it, then run pre-commit clean (docs/developer/env-check.md)" % detail]
+
+
 def check_requirements(manifest, repo):
 	lines = []
 	for kind in ("prod", "dev"):
@@ -210,7 +234,7 @@ def failures(repo):
 	manifest, error = read_manifest(repo)
 	if error:
 		return [error]
-	lines = check_branch(manifest, repo) + check_pre_commit(manifest, repo)
+	lines = check_branch(manifest, repo) + check_pre_commit(manifest, repo) + check_commitlint(manifest, repo)
 	if manifest["type"] == "frappe-app":
 		lines += check_requirements(manifest, repo) + env_failures(repo, manifest)
 	return lines
