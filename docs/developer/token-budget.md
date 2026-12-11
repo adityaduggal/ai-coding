@@ -78,3 +78,28 @@ To turn it on, add this to `<worktree>/.claude/settings.local.json`, then start 
 ```json
 { "enabledPlugins": { "seo-aeo-geo-ultimate@anthropic-plugin-directory": true } }
 ```
+
+## Bash reads and reply size (#105)
+
+`scripts/deny-bash-reads.py` (a PreToolUse hook, before `rtk hook claude`) denies
+Bash calls that only read, search or list files. Use Read, Grep and Glob instead.
+`rtk bypass <command>` is the escape hatch. Measure with:
+
+```sh
+python3 scripts/bash-read-audit.py
+```
+
+| Date | Sessions | Pure Bash read calls | Tokens | Other Bash calls | Tokens | Read tool | Reply text tokens |
+|---|---|---|---|---|---|---|---|
+| 2026-12-11 (before the hook) | 184 | 355 | 451,506 | 4,868 | 2,957,515 | 367 / 442,611 | 423,959 |
+
+The audit counts a call as a read only when every segment is a reader, so it is
+stricter than the first estimate in #105 (1.2M tokens). Pipes and mixed chains
+count as "other".
+
+Open (#105):
+
+- Rerun the audit two weeks after the hook is live and add a row.
+- Caveman: all recorded sessions ran with it on, so there is no baseline. Record
+  sessions with it off, compare reply tokens per session with its 1,230 always-on
+  tokens, and add the result here.
