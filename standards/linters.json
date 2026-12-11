@@ -1,0 +1,15 @@
+{
+	"_doc": "Which pre-commit hook lints each file type. The guard denies an edit to a file when the repo's .pre-commit-config.yaml has none of the hook ids for its extension. 'builtin' means ai-coding lints it (md size caps in env-prompt.py and CI). 'exempt' are file name patterns that need no linter. To allow a new file type, add a linter hook to the app and add its extension here. See docs/developer/guardrails.md.",
+	"extensions": {
+		".py": ["ruff"],
+		".js": ["eslint"],
+		".vue": ["prettier"],
+		".scss": ["prettier"],
+		".json": ["check-json"],
+		".toml": ["check-toml"],
+		".yml": ["check-yaml"],
+		".yaml": ["check-yaml"],
+		".md": ["builtin"]
+	},
+	"exempt": [".env", ".env.*", ".gitignore", ".gitattributes", ".nvmrc", "LICENSE*", "requirements*.txt", "*.lock"]
+}

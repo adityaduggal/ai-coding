@@ -80,6 +80,17 @@
 					"deny": ["/home/u/app/pkg/a.py", "/home/u/app/README.md"],
 					"allow": ["/home/u/app/.env", "/home/u/app/.env.example"]
 				}
+			},
+			{
+				"id": "linter-defined",
+				"tool": "edit",
+				"path": ".+",
+				"check": "linter-defined",
+				"action": "deny",
+				"message": "A file is edited only when a linter covers it (standards/linters.json).",
+				"tests": {
+					"deny": ["/home/u/app/pkg/a.py", "/home/u/app/pkg/a.html"]
+				}
 			}
 		]
 	}

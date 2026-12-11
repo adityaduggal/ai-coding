@@ -18,3 +18,45 @@ None are secret. `.env` is still git-ignored because the values differ for each 
 `FRAPPE_MAJOR` also selects the lint overlay and the skill overlay.
 
 Run `python3 scripts/check-env.py` before the first code change (`rules/env-check.md`).
+
+## Repo policy: `ai-coding.json`
+
+Each repo (ai-coding, rigpl-erpnext, rohit-common) commits `ai-coding.json` at its root. It holds the rules that are the same on every machine. `.env` holds the values that differ by machine.
+
+```json
+{
+  "type": "frappe-app",
+  "base_branch": "version-13",
+  "protected_branches": ["version-13", "version-13-hotfix"],
+  "requirements": {"prod": "requirements.txt", "dev": "requirements-dev.txt"}
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `type` | `frappe-app` (needs `.env` and a bench) or `tooling` (ai-coding itself: no bench) |
+| `base_branch` | Branch the work starts from. `BASE_BRANCH` in `.env` must equal it. |
+| `protected_branches` | Branches nobody works on or pushes to. Patterns such as `version-*` are allowed. ai-coding lists `master`. |
+| `requirements` | Frappe apps only: the file of production packages and the file of development packages |
+
+`python3 scripts/env-sync.py <repo> --init` writes the file (`--type tooling` for ai-coding).
+
+## What the env check enforces
+
+`scripts/check-env.py` and the prompt hook `scripts/env-prompt.py` (`docs/developer/env-check.md`) enforce these. "Stop" means the agent changes no code, and the guard denies edits, until it is fixed. "Fix first" means the agent tells the user the command before work.
+
+| # | Requirement | How | Result |
+|---|---|---|---|
+| 1 | pre-commit is enforced | `.pre-commit-config.yaml` exists and the hook is installed | stop |
+| 2 | Each repo defines its branch and requirements | `ai-coding.json`; `BASE_BRANCH` must match; both requirement files must exist | stop |
+| 3 | Protected branches are protected | The work branch is never protected; GitHub protection is checked and a command is suggested (`docs/developer/branch-protection.md`) | stop, hint |
+| 4 | Linting is mandatory | The guard denies an edit when no linter covers the file type (`standards/linters.json`) | edit denied |
+| 5 | Prod and dev requirements are defined | `requirements.prod` and `requirements.dev` in `ai-coding.json` | stop |
+| 6 | ai-coding sets the settings for all apps | `sync-settings.py --check` | fix first |
+| 7 | ai-coding md limits apply | `agent-docs-lint.py` | fix first |
+| 8 | ai-coding picks the model for each step | `standards/models.yml`; enforcement is not built yet | planned |
+| 9 | Issue first, then micro-commits | The branch must be `<type>/<issue#>-<slug>`; commitlint needs `(#issue)`; a size check is not built yet | stop |
+| 10 | Version control on all three repos | SemVer and one version source (#25); not built yet | planned |
+| 11 | Skills load by layer | `sync-skills.py --check` | fix first |
+
+When `ai-coding.json` or `.env` is missing, the hook prints the setup steps.

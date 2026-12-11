@@ -7,7 +7,7 @@ AI rules for working with code in this repo and the repos that use it.
 ## Rules
 
 - Before the first code change, run the env check: `rules/env-check.md`.
-- Env variables: `standards/env.md`. Copy `.env.example` to `.env`.
+- Env variables and repo policy (`ai-coding.json`): `standards/env.md`. No env: `docs/developer/env-check.md`.
 - Steps, model tiers and skills for each kind of work: `standards/WORKFLOWS.md`.
 - Baseline for every change: `rules/vendor/karpathy-guidelines.md`
   (think before coding, simplicity first, surgical changes, goal-driven execution).

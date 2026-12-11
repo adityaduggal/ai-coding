@@ -1,35 +1,41 @@
 # Env check
 
-Three scripts keep a Frappe app's `.env` correct. The rule is in `rules/env-check.md`. The variables are in `standards/env.md`.
+Three scripts keep a repo's environment and policy correct. `ai-coding.json` (committed) holds the policy, `.env` (git-ignored) holds the machine values. The rule is in `rules/env-check.md`. The variables are in `standards/env.md`.
 
 | Script | What it does |
 |---|---|
-| `scripts/env-sync.py <repo>` | Creates `.env` from `.env.example`, adds missing keys, reports extra keys, git-ignores `.env`. `--check` changes nothing. `--init` writes `.env.example` from the repo. |
-| `scripts/check-env.py <repo>` | Compares each value with the real bench, site, frappe major, Python, `.nvmrc`, remote and base branch. One line per failure, nothing on success. |
+| `scripts/env-sync.py <repo>` | Creates `.env` from `.env.example`, adds missing keys, reports extra keys, git-ignores `.env`. `--check` changes nothing. `--init` writes `.env.example` and `ai-coding.json` from the repo (`--type tooling`: the manifest only). |
+| `scripts/check-env.py <repo>` | Compares each value with the real bench, site, frappe major, Python, `.nvmrc`, remote and base branch. Checks the policy: protected branches, issue-numbered branch, pre-commit installed, requirements files. One line per failure, nothing on success. |
 | `scripts/env-prompt.py` | Claude Code `UserPromptSubmit` hook. Runs the check before each message. |
 
 ## What the hook does
 
-Only a `frappe-app` repo is checked. The hook is silent when all is well.
+Only a `frappe-app` repo is checked. The hook is silent when all is well. The full requirement list is in `standards/env.md`.
 
-- **Major.** `check-env.py` fails. The agent sees the failure lines on every prompt. It is told not to change code and to tell the user the fix. The guard (`docs/developer/guardrails.md`) also denies file edits until the check passes.
-- **Optional.** The hook suggests commands once per session: `pre-commit install`, `nvm install && nvm use`, `sync-settings.py`, `sync-skills.py`, `env-sync.py`. The agent does not run them. The user decides.
+- **Stop.** `check-env.py` fails. The agent sees the failure lines on every prompt. It is told not to change code and to tell the user the fix. The guard (`docs/developer/guardrails.md`) also denies file edits until the check passes.
+- **Setup.** When `ai-coding.json` or `.env` is missing, the message has the setup steps (`env-sync.py --init`, `env-sync.py`, `sync-settings.py`, `sync-skills.py`, `pre-commit install`, `check-env.py`).
+- **Fix first.** Claude settings, skill links or md size caps are out of date. Shown on every prompt until fixed.
+- **Optional.** Shown once per session: `nvm install && nvm use`, `.env` drift, a protected branch that GitHub does not protect. The agent does not run them. The user decides.
 
 If the hook fails, it prints nothing and the prompt goes on.
+
+## Linters are mandatory
+
+The guard denies an edit to a file when no linter covers its type. `standards/linters.json` maps each extension to the pre-commit hook ids that lint it. The app's `.pre-commit-config.yaml` must have one of them. `.md` is covered by the md size lint. `.env*`, `.gitignore`, `.nvmrc`, `requirements*.txt` and a few more are exempt. To edit a new file type, add a linter hook to the app and its extension to `linters.json`.
 
 ## Add it to an app
 
 The hook runs from `~/ai-coding` on `master`. Merge and pull ai-coding first. Then, for each app (`rigpl-erpnext`, `rohit-common`), on a branch from `version-13`:
 
 ```sh
-python3 ~/ai-coding/scripts/env-sync.py <app> --init    # first time: writes .env.example
-# edit BENCH_PATH, SITE and the other values, then commit .env.example
+python3 ~/ai-coding/scripts/env-sync.py <app> --init    # writes .env.example and ai-coding.json
+# edit BENCH_PATH, SITE and the other values, then commit both
 python3 ~/ai-coding/scripts/env-sync.py <app>           # creates .env, git-ignores it
 python3 ~/ai-coding/scripts/sync-settings.py <app>      # writes the hook into .claude/settings.json
 python3 ~/ai-coding/scripts/check-env.py <app>          # prints nothing when .env is right
 ```
 
-Commit `.env.example` and `.claude/settings.json` in the app. Also replace hard-coded site names in the app `AGENTS.md` with `$SITE` (#31).
+Then run `pre-commit install`. Commit `.env.example`, `ai-coding.json` and `.claude/settings.json` in the app. Also replace hard-coded site names in the app `AGENTS.md` with `$SITE` (#31).
 
 ## Existing tools
 

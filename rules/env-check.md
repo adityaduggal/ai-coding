@@ -12,6 +12,7 @@ python3 scripts/check-env.py
 
 ## What the check does
 
+0. Fail if `ai-coding.json` is missing. A repo of type `tooling` skips the `.env` and bench checks.
 1. Load `.env`. Fail if `.env` is missing, and name `.env.example` as the template.
 2. Fail if a variable from `.env.example` is missing or empty in `.env`.
 3. Compare each value with the real environment:
@@ -23,7 +24,12 @@ python3 scripts/check-env.py
    - `BASE_BRANCH` exists as `GIT_REMOTE/BASE_BRANCH` and the current branch contains it.
    - `GIT_REMOTE` is a remote of the repo, and `GH_REPO` matches its URL.
    - If `BENCH_PATH` is wrong, the check reports only that and skips the bench checks.
-4. Print one line per failure. Print nothing else on success.
+4. Check the repo policy in `ai-coding.json` (`standards/env.md`):
+   - The work branch is not protected, and is named `<type>/<issue#>-<slug>`. Make a gh issue first.
+   - `BASE_BRANCH` equals `base_branch`.
+   - `.pre-commit-config.yaml` exists and the pre-commit hook is installed.
+   - Frappe apps: the prod and dev requirements files exist.
+5. Print one line per failure. Print nothing else on success.
 
 ## Why
 

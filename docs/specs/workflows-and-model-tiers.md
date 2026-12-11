@@ -140,6 +140,29 @@ Order matters. Each task is one commit, written test first.
   merged and pulled, run the four commands in `docs/developer/env-check.md`
   in each app and open one PR per app. Outside this repo.
 
+- [x] T13 Repo policy: `ai-coding.json` (type, base branch, protected
+  branches, prod and dev requirements) for all three repos. `check-env.py`
+  enforces: protected branch, issue-numbered branch, pre-commit installed,
+  base branch match, requirements files. ai-coding is type `tooling`.
+- [x] T14 Linters mandatory: guard rule `linter-defined` and
+  `standards/linters.json`. No linter for a file type, no edit.
+- [x] T15 Fix-first checks in the prompt hook: settings, skills and md size
+  caps. Setup steps when `ai-coding.json` or `.env` is missing. GitHub
+  branch protection hint.
+- [ ] T16 Models enforced (requirement 8): `scripts/sync-agents.py` writes
+  `.claude/agents/ai-large.md`, `ai-mid.md` and `ai-small.md` (model from
+  `models.yml`) into each repo, and the hook names the tier for the step.
+- [ ] T17 Micro-commits (requirement 9): a guard rule that asks before a
+  commit that stages more than N files or lines. Pick N from the atomic
+  commits standard.
+- [ ] T18 Version control (requirement 10): one version source and SemVer
+  tags in all three repos (#25). Add a `version_file` field to
+  `ai-coding.json` and check it.
+- [ ] T19 Gate ai-coding itself: a `tooling` layer so the edit gate and the
+  prompt hook run in ai-coding too. Today only `frappe-app` has them.
+- [ ] T20 Requirements install check: verify the prod and dev packages are
+  installed in the bench env (#26, #28).
+
 Not in this plan: #38 (v14, v15, v16 overlays). It waits for an upgrade.
 Leave #38 open, and keep the `skills` and `layers` format ready for it.
 
