@@ -141,9 +141,9 @@ def message(repo, session):
 	if fix_first:
 		parts.append("Fix before work (ai-coding controls these). Give the user the commands:\n" + "\n".join("- " + line for line in fix_first))
 	if first_time(session, repo):
-		ssh_problem = ghssh.problem(repo)
-		if ssh_problem:
-			parts.append("GitHub SSH problem: %s.\n%s" % (ssh_problem, ghssh.guide()))
+		ssh = ghssh.diagnose(repo)
+		if ssh:
+			parts.append("GitHub SSH problem: %s.\n%s" % (ssh[1], ghssh.guide(ssh[0], ghssh.key_of(ssh[1]))))
 		hints = optional_hints(repo)
 		if hints:
 			parts.append("Optional, for the user to run if wanted:\n" + "\n".join("- " + hint for hint in hints))

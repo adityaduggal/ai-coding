@@ -12,6 +12,11 @@ import ghssh  # noqa: E402
 SCRIPT = ROOT / "scripts" / "gh-ssh-check.py"
 OK = "Hi someone! You've successfully authenticated, but GitHub does not provide shell access."
 DENIED = "git@github.com: Permission denied (publickey)."
+KEY = "/home/u/.ssh/id_work"
+OFFERED = "debug1: Offering public key: %s ED25519 SHA256:abc explicit" % KEY
+ACCEPTED = "debug1: Server accepts key: %s ED25519 SHA256:abc explicit" % KEY
+LOCKED = "\n".join([OFFERED, ACCEPTED, DENIED])
+NOT_ON_ACCOUNT = "\n".join([OFFERED, DENIED])
 
 
 def git(cwd, *args):
@@ -49,6 +54,60 @@ class GhSshTest(unittest.TestCase):
 	def test_no_key_is_a_problem_that_names_the_reason(self):
 		self.fake_ssh(DENIED, 255)
 		self.assertIn("no SSH key", ghssh.problem(self.repo))
+
+	def test_key_that_github_accepts_but_cannot_sign_is_locked(self):
+		self.fake_ssh(LOCKED, 255)
+		kind, message = ghssh.diagnose(self.repo)
+		self.assertEqual(kind, "locked")
+		self.assertIn("passphrase", message)
+		self.assertIn("ssh-agent", message)
+		self.assertIn(KEY, message)
+
+	def test_key_that_github_does_not_accept_is_not_on_the_account(self):
+		self.fake_ssh(NOT_ON_ACCOUNT, 255)
+		kind, message = ghssh.diagnose(self.repo)
+		self.assertEqual(kind, "not-on-account")
+		self.assertIn("not on your account", message)
+
+	def test_nothing_offered_is_no_key(self):
+		self.fake_ssh(DENIED, 255)
+		self.assertEqual(ghssh.diagnose(self.repo)[0], "no-key")
+
+	def test_diagnose_is_none_when_it_works(self):
+		self.fake_ssh(OK, 1)
+		self.assertIsNone(ghssh.diagnose(self.repo))
+
+	def test_the_cli_guide_names_the_exact_key_path_without_punctuation(self):
+		self.fake_ssh(LOCKED, 255)
+		result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo), "--guide"], capture_output=True, text=True)
+		self.assertIn("`! ssh-add %s`" % KEY, result.stdout)
+
+	def test_key_of_strips_trailing_punctuation(self):
+		self.assertEqual(ghssh.key_of("GitHub accepts the key /a/b, but x"), "/a/b")
+		self.assertEqual(ghssh.key_of("GitHub refused the key /a/b: it is"), "/a/b")
+		self.assertEqual(ghssh.key_of("no key here"), "")
+
+	def test_locked_guide_says_ssh_add_with_the_key_and_not_to_make_a_new_key(self):
+		text = ghssh.guide("locked", KEY)
+		self.assertIn("! ssh-add %s" % KEY, text)
+		self.assertIn("passphrase", text)
+		self.assertNotIn("Generate a new SSH key", text)
+		self.assertIn("one step at a time", text)
+
+	def test_not_on_account_guide_uploads_the_public_key(self):
+		text = ghssh.guide("not-on-account", KEY)
+		self.assertIn("gh auth refresh -h github.com -s admin:public_key", text)
+		self.assertIn("gh ssh-key add %s.pub" % KEY, text)
+
+	def test_no_key_guide_is_the_first_time_setup(self):
+		self.assertIn("gh auth login", ghssh.guide("no-key"))
+		self.assertIn("gh auth login", ghssh.guide())
+
+	def test_cli_guide_for_a_locked_key_says_ssh_add(self):
+		self.fake_ssh(LOCKED, 255)
+		result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo), "--guide"], capture_output=True, text=True)
+		self.assertIn("ssh-add", result.stdout)
+		self.assertNotIn("Generate a new SSH key", result.stdout)
 
 	def test_unreachable_port_22_is_a_problem(self):
 		self.fake_ssh("ssh: connect to host github.com port 22: Connection timed out", 255)

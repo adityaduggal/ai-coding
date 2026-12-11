@@ -21,7 +21,13 @@ If the hook fails, it prints nothing and the prompt goes on.
 
 ## GitHub SSH
 
-If a repo has an SSH GitHub remote and `ssh -T git@github.com` does not say "successfully authenticated", the hook gives the agent the reason, the [GitHub SSH docs](https://docs.github.com/en/authentication/connecting-to-github-with-ssh) and the first-time steps. The agent walks the user through them one at a time. The user types each command with a leading `!` so it runs in the Claude Code session, because `ssh-keygen` and `gh auth login` ask questions. The main path is `! gh auth login -h github.com -p ssh`, which makes the key and uploads it. Check it by hand with `python3 scripts/gh-ssh-check.py [repo] [--guide]`.
+If a repo has an SSH GitHub remote and `ssh -T git@github.com` does not say "successfully authenticated", the hook gives the agent the reason, the [GitHub SSH docs](https://docs.github.com/en/authentication/connecting-to-github-with-ssh) and the first-time steps. The agent walks the user through them one at a time. The user types each command with a leading `!` so it runs in the Claude Code session, because `ssh-keygen` and `gh auth login` ask questions. The check tells three failures apart, because each has a different fix:
+
+| Cause | How it shows in `ssh -v` | Fix |
+|---|---|---|
+| No key | nothing is offered to GitHub | `! gh auth login -h github.com -p ssh` makes the key and uploads it |
+| Key not on the account | the key is offered and refused | `! gh auth refresh -h github.com -s admin:public_key`, then `! gh ssh-key add <key>.pub` |
+| Key locked | `Server accepts key`, then `Permission denied` | `! ssh-add <key>`: the key has a passphrase and is not in ssh-agent | Check it by hand with `python3 scripts/gh-ssh-check.py [repo] [--guide]`.
 
 ## Session start sync
 

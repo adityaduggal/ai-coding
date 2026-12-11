@@ -9,6 +9,7 @@ import re
 import subprocess
 
 DOCS = "https://docs.github.com/en/authentication/connecting-to-github-with-ssh"
+KEY_OFFERED = re.compile(r"Offering public key: (\S+)")
 SSH_URL = re.compile(r"^(git@github\.com:|ssh://git@github\.com/)")
 
 
@@ -17,48 +18,98 @@ def uses_ssh(repo):
 	return any(SSH_URL.match(line.split()[1]) for line in out.stdout.splitlines() if len(line.split()) > 1)
 
 
-def problem(repo):
-	"""One line that says why SSH to GitHub fails, or None when it works or is not needed."""
+def diagnose(repo):
+	"""(kind, one-line message), or None when SSH works or is not needed.
+
+	kind is one of: no-ssh, unreachable, host-key, no-key (nothing offered to
+	GitHub), not-on-account (a key was offered and refused), locked (GitHub
+	accepts the key, but it has a passphrase and is not loaded in ssh-agent),
+	other.
+	"""
 	if not uses_ssh(repo):
 		return None
 	command = [
-		os.environ.get("GH_SSH_CMD", "ssh"), "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+		os.environ.get("GH_SSH_CMD", "ssh"), "-v", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
 		"-o", "StrictHostKeyChecking=accept-new", "-T", "git@github.com",
 	]
 	try:
 		result = subprocess.run(command, capture_output=True, text=True, timeout=20)
 	except OSError:
-		return "ssh is not installed or not on PATH"
+		return "no-ssh", "ssh is not installed or not on PATH"
 	except subprocess.TimeoutExpired:
-		return "cannot reach github.com on port 22 (timed out)"
+		return "unreachable", "cannot reach github.com on port 22 (timed out)"
 	text = result.stdout + result.stderr
 	if "successfully authenticated" in text:
 		return None
+	offered = KEY_OFFERED.search(text)
+	key = offered.group(1) if offered else ""
 	if "Permission denied" in text:
-		return "GitHub rejected SSH: no SSH key is set up for this machine (Permission denied (publickey))"
+		if "Server accepts key" in text:
+			return "locked", "GitHub accepts the key %s, but it has a passphrase and is not loaded in ssh-agent" % key
+		if offered:
+			return "not-on-account", "GitHub refused the key %s: it is not on your account" % key
+		return "no-key", "no SSH key is set up for this machine (nothing was offered to GitHub)"
 	if "Host key verification failed" in text:
-		return "SSH host key for github.com is not trusted (host key verification failed)"
+		return "host-key", "SSH host key for github.com is not trusted (host key verification failed)"
 	if "port 22" in text or "timed out" in text or "Could not resolve" in text:
-		return "cannot reach github.com on port 22: %s" % text.strip().splitlines()[-1]
-	return "ssh to github.com failed: %s" % (text.strip().splitlines() or ["no output"])[-1]
+		return "unreachable", "cannot reach github.com on port 22: %s" % text.strip().splitlines()[-1]
+	return "other", "ssh to github.com failed: %s" % (text.strip().splitlines() or ["no output"])[-1]
 
 
-def guide():
-	"""The first-time setup, for the agent to walk the user through."""
+def problem(repo):
+	"""The message of diagnose(), or None."""
+	found = diagnose(repo)
+	return found[1] if found else None
+
+
+def key_of(message):
+	"""The key path named in a diagnose() message, or an empty string."""
+	found = re.search(r"key ([/~]\S+)", message)
+	return found.group(1).rstrip(",:;.") if found else ""
+
+
+HAND_HOLD = (
+	"Hand-hold the user through this, one step at a time. "
+	"Say what the step does, ask the user to run it, wait for the result, then go on. "
+	"Do not run these yourself: they ask questions, so the user types each command "
+	"in the Claude Code prompt with a leading `!`, which runs it in this session.\n"
+)
+
+
+def guide(kind="no-key", key=""):
+	"""The steps for one kind of failure, for the agent to walk the user through."""
+	key = key or "~/.ssh/id_ed25519"
+	if kind == "locked":
+		return (
+			"GitHub SSH: the key is on the account but locked. %s"
+			"Do not make a new key.\n"
+			"1. `! ssh-add %s`  Asks for the key passphrase once and loads the key into ssh-agent.\n"
+			"2. `! ssh -T git@github.com`  Expect \"Hi <user>! You've successfully authenticated\".\n"
+			"3. `! python3 ~/ai-coding/scripts/gh-ssh-check.py`  Prints nothing when SSH works.\n"
+			"The agent forgets the key when WSL restarts. `AddKeysToAgent yes` in ~/.ssh/config makes "
+			"the first ssh or git command in the user's own terminal load it, or the user runs step 1 again." % (HAND_HOLD, key)
+		)
+	if kind == "not-on-account":
+		return (
+			"GitHub SSH: GitHub refused the key, so it is not on the account. %s"
+			"1. `! gh auth refresh -h github.com -s admin:public_key`  Gives gh the scope to add a key. "
+			"Opens a device-code page.\n"
+			"2. `! gh ssh-key add %s.pub --title \"<machine name>\"`  Uploads the public key.\n"
+			"3. `! ssh -T git@github.com`  Expect \"Hi <user>! You've successfully authenticated\".\n"
+			"4. `! python3 ~/ai-coding/scripts/gh-ssh-check.py`  Prints nothing when SSH works." % (HAND_HOLD, key)
+		)
 	return (
-		"GitHub SSH is not set up. Hand-hold the user through the first setup, one step at a time. "
-		"Say what the step does, ask the user to run it, wait for the result, then go on. "
-		"Do not run ssh-keygen or gh auth login yourself: they ask questions, so the user types "
-		"each command in the Claude Code prompt with a leading `!`, which runs it in this session.\n"
+		"GitHub SSH is not set up. %s"
 		"Docs: %s\n"
 		"1. `! gh auth login -h github.com -p ssh`  Choose \"Generate a new SSH key\" and \"Login with a web browser\". "
 		"gh makes the key and uploads it to the account. Use an empty passphrase on WSL, "
-		"because no ssh-askpass is available in this session.\n"
+		"because no ssh-askpass is available in this session. A key with a passphrase must be loaded "
+		"with `ssh-add <key>` first.\n"
 		"2. `! ssh -T git@github.com`  Expect \"Hi <user>! You've successfully authenticated\". "
 		"Answer yes if it asks to trust the host key.\n"
 		"3. If step 2 times out, port 22 is blocked. Add this to ~/.ssh/config, then run step 2 again:\n"
 		"   Host github.com\n     HostName ssh.github.com\n     Port 443\n     User git\n"
 		"4. `! python3 ~/ai-coding/scripts/gh-ssh-check.py`  Prints nothing when SSH works.\n"
 		"5. In each repo that still uses an https remote, change it: "
-		"`! git remote set-url <remote> git@github.com:<owner>/<name>.git`" % DOCS
+		"`! git remote set-url <remote> git@github.com:<owner>/<name>.git`" % (HAND_HOLD, DOCS)
 	)

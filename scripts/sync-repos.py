@@ -124,9 +124,9 @@ def sync_all(check):
 		if repo.get("dependent"):
 			lines += drift_lines(repo["name"], path)
 	if ssh_repo is not None:
-		reason = ghssh.problem(ssh_repo)
-		if reason:
-			lines.append("GitHub SSH problem: %s.\n%s" % (reason, ghssh.guide()))
+		ssh = ghssh.diagnose(ssh_repo)
+		if ssh:
+			lines.append("GitHub SSH problem: %s.\n%s" % (ssh[1], ghssh.guide(ssh[0], ghssh.key_of(ssh[1]))))
 	return lines, problems
 
 

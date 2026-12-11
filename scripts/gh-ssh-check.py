@@ -18,12 +18,13 @@ import ghssh  # noqa: E402
 
 def main(argv):
 	args = [a for a in argv[1:] if not a.startswith("--")]
-	found = ghssh.problem(args[0] if args else ".")
+	found = ghssh.diagnose(args[0] if args else ".")
 	if not found:
 		return 0
-	print(found)
+	kind, message = found
+	print(message)
 	if "--guide" in argv:
-		print(ghssh.guide())
+		print(ghssh.guide(kind, ghssh.key_of(message)))
 	return 1
 
 
