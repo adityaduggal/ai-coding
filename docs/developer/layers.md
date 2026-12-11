@@ -35,6 +35,24 @@ python3 scripts/sync-skills.py <repo or worktree> # type and version layers, as 
 python3 scripts/sync-skills.py <repo> --check     # exit 1 when a link is missing or extra
 ```
 
+### Prune by layer at session start
+
+Unused skills cost tokens on every message. The `SessionStart` hook runs
+`sync-skills.py "$CLAUDE_PROJECT_DIR"`. Besides the links, it writes the repo's
+git-ignored `.claude/settings.local.json`:
+
+- `skillOverrides`: `off` for each store skill that no layer of the repo lists.
+- `enabledPlugins`: `false` for each plugin that no layer of the repo lists.
+  `skillOverrides` does not cover plugin skills, so a plugin goes on or off as a
+  whole. `plugins` in `standards/skills.json` lists the plugins per layer;
+  `plugins_off_by_default` lists plugins that are off unless a layer names them.
+
+Other keys and entries in the file stay. The output says how many tokens the
+overrides save (`token-report.py` counting). `--check` exits 1 when an override
+is missing or extra. A change that the hook writes may show only in the next
+session. `engineering` and `anthropic-skills` are not installed plugins here,
+so settings cannot switch them.
+
 Run the repo sync in each new worktree too, because a worktree has its own
 `.claude/skills` folder.
 

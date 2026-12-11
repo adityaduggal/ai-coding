@@ -10,6 +10,11 @@ type:version). standards/skills.json says which skills each layer gets.
   (.claude/skills, .agents/skills). Add the links to .git/info/exclude, so the
   repo has no new tracked files. The global layer is not linked again.
 
+For a repo it also writes the repo's git-ignored .claude/settings.local.json:
+store skills outside the repo's layers get skillOverrides "off", and plugins
+outside the repo's layers get enabledPlugins false (skillOverrides does not
+cover plugin skills). Other keys and entries stay. It prints the tokens saved.
+
 Only symlinks into the store are created or removed. Real skill folders, such
 as a skill committed to the repo, are never touched.
 
@@ -17,8 +22,10 @@ Usage:
 	sync-skills.py --global [--check]
 	sync-skills.py <repo> [--check]
 
---check  change nothing, exit 1 when a link is missing or extra
+--check  change nothing, exit 1 when a link or an override is missing or extra
 """
+import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -26,6 +33,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import layers  # noqa: E402
+
+
+def load_token_report():
+	spec = importlib.util.spec_from_file_location("token_report", Path(__file__).resolve().parent / "token-report.py")
+	module = importlib.util.module_from_spec(spec)
+	spec.loader.exec_module(module)
+	return module
 
 
 def expand(path):
@@ -39,6 +53,58 @@ def wanted_skills(config, layer_names):
 			if skill not in names:
 				names.append(skill)
 	return names
+
+
+def desired_overrides(config, layer_names):
+	"""Return (skills_off, plugins_off, wanted_skill, wanted_plugin). Only names that some layer lists can be switched."""
+	wanted_skill = set(wanted_skills(config, layer_names))
+	wanted_plugin = {p for layer in layer_names for p in config.get("plugins", {}).get(layer, [])}
+	every_skill = {s for skills in config["layers"].values() for s in skills}
+	every_plugin = {p for plugins in config.get("plugins", {}).values() for p in plugins} | set(config.get("plugins_off_by_default", []))
+	return sorted(every_skill - wanted_skill), sorted(every_plugin - wanted_plugin), wanted_skill, wanted_plugin
+
+
+def plan_overrides(settings, skills_off, plugins_off, wanted_skill, wanted_plugin):
+	"""Return the new settings dict and the list of changes. Entries that no layer names are never touched."""
+	new = json.loads(json.dumps(settings))
+	changes = []
+	overrides, plugins = new.get("skillOverrides", {}), new.get("enabledPlugins", {})
+	for name in skills_off:
+		if overrides.get(name) != "off":
+			overrides[name] = "off"
+			changes.append(f"switch off skill {name}")
+	for name in plugins_off:
+		if plugins.get(name) is not False:
+			plugins[name] = False
+			changes.append(f"switch off plugin {name}")
+	for name in sorted(wanted_skill):
+		if overrides.get(name) == "off":
+			del overrides[name]
+			changes.append(f"switch on skill {name}")
+	for name in sorted(wanted_plugin):
+		if plugins.get(name) is False:
+			del plugins[name]
+			changes.append(f"switch on plugin {name}")
+	for key, value in (("skillOverrides", overrides), ("enabledPlugins", plugins)):
+		if value:
+			new[key] = value
+		else:
+			new.pop(key, None)
+	return new, changes
+
+
+def tokens_saved(report, repo, skills_off, plugins_off):
+	"""Tokens of the descriptions that the overrides switch off, as token-report counts them."""
+	total = 0
+	for target in (Path.home() / ".claude" / "skills", repo / ".claude" / "skills"):
+		total += sum(report.description_tokens(target / s / "SKILL.md") for s in skills_off if (target / s / "SKILL.md").is_file())
+	installed = report.load_json(Path.home() / ".claude" / "plugins" / "installed_plugins.json").get("plugins", {})
+	on = set(report.enabled_plugins(repo))
+	for name in plugins_off:
+		for install in installed.get(name, [])[:1]:
+			if name in on:
+				total += report.plugin_tokens(install["installPath"])
+	return total
 
 
 def store_links(target, store):
@@ -95,6 +161,26 @@ def sync(targets, store, skills, check, repo=None):
 	return changes, missing
 
 
+def sync_overrides(config, repo, layer_names, check):
+	"""Write skillOverrides and enabledPlugins into the repo's settings.local.json. Return the changes."""
+	skills_off, plugins_off, wanted_skill, wanted_plugin = desired_overrides(config, layer_names)
+	path = repo / ".claude" / "settings.local.json"
+	try:
+		settings = json.loads(path.read_text()) if path.is_file() else {}
+	except ValueError:
+		print(f"sync-skills: {path} is not valid JSON. Fix it by hand.")
+		return []
+	new, changes = plan_overrides(settings, skills_off, plugins_off, wanted_skill, wanted_plugin)
+	saved = tokens_saved(load_token_report(), repo, skills_off, plugins_off) if changes else 0  # before the write: the write switches them off
+	if changes and not check:
+		path.parent.mkdir(parents=True, exist_ok=True)
+		path.write_text(json.dumps(new, indent=2) + "\n")
+		exclude(repo, ["/.claude/settings.local.json"])
+	if changes:
+		print(f"sync-skills: {'would save' if check else 'saves'} about {saved} tokens per message (estimate, chars / 4)")
+	return [f"{change} in {path}" for change in changes]
+
+
 def main(argv):
 	check = "--check" in argv
 	args = [a for a in argv if a != "--check"]
@@ -112,6 +198,8 @@ def main(argv):
 		targets = [repo / t for t in config["targets"]]
 
 	changes, missing = sync(targets, store, wanted_skills(config, layer_names), check, repo)
+	if repo is not None:
+		changes += sync_overrides(config, repo, ["global"] + layer_names, check)
 	print(f"sync-skills: layers {', '.join(layer_names) or 'none'}")
 	for change in changes:
 		print(f"sync-skills: {'would ' if check else ''}{change}")

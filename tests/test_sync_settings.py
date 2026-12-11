@@ -70,10 +70,15 @@ class CliTest(unittest.TestCase):
 
 
 class GlobalLayerTest(unittest.TestCase):
+	def test_session_start_prunes_skills_by_layer(self):
+		layer = json.loads((ROOT / "standards" / "claude-settings.json").read_text())["layers"]["global"]
+		commands = [h["command"] for entry in layer["hooks"]["SessionStart"] for h in entry["hooks"]]
+		self.assertIn('python3 "$HOME/ai-coding/scripts/sync-skills.py" "$CLAUDE_PROJECT_DIR" || true', commands)
+
 	def test_session_start_runs_the_repo_sync_once(self):
 		layer = json.loads((ROOT / "standards" / "claude-settings.json").read_text())["layers"]["global"]
 		commands = [h["command"] for entry in layer["hooks"]["SessionStart"] for h in entry["hooks"]]
-		self.assertEqual(commands, ['python3 "$HOME/ai-coding/scripts/sync-repos.py" --hook'])
+		self.assertEqual(commands.count('python3 "$HOME/ai-coding/scripts/sync-repos.py" --hook'), 1)
 		self.assertGreaterEqual(layer["hooks"]["SessionStart"][0]["hooks"][0]["timeout"], 60)
 
 
