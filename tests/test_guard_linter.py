@@ -47,8 +47,21 @@ class LinterGateTest(unittest.TestCase):
 		self.assert_allowed("README.md")
 
 	def test_file_type_without_a_linter_is_denied_and_says_what_to_add(self):
-		self.assert_denied("pkg/templates/a.html")
-		self.assertIn("pre-commit", self.edit("pkg/templates/a.html").stdout)
+		self.assert_denied("pkg/run.sh")
+		self.assertIn("pre-commit", self.edit("pkg/run.sh").stdout)
+
+	def test_css_and_ts_are_covered_by_prettier(self):
+		for name in ("pkg/public/a.css", "pkg/public/a.ts"):
+			self.assert_allowed(name)
+
+	def test_html_needs_a_jinja_aware_linter_not_prettier(self):
+		self.assert_denied("pkg/templates/a.html", "djlint")
+		(self.repo / ".pre-commit-config.yaml").write_text("repos:\n  - hooks:\n      - id: djlint-jinja\n")
+		self.assert_allowed("pkg/templates/a.html")
+
+	def test_ts_is_denied_without_prettier_or_eslint(self):
+		(self.repo / ".pre-commit-config.yaml").write_text("repos:\n  - hooks:\n      - id: ruff\n")
+		self.assert_denied("pkg/public/a.ts")
 
 	def test_file_without_an_extension_is_denied(self):
 		self.assert_denied("pkg/Makefile")

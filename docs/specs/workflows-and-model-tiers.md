@@ -149,6 +149,10 @@ Order matters. Each task is one commit, written test first.
 - [x] T15 Fix-first checks in the prompt hook: settings, skills and md size
   caps. Setup steps when `ai-coding.json` or `.env` is missing. GitHub
   branch protection hint.
+- [x] T21 GitHub workflow mandatory: `rules/gh-workflow.md`, guard rules
+  against commit and local merge on a protected branch, and the steps
+  `issue`, `pr`, `merge` and `cleanup` in every workflow. `.css`, `.ts` and
+  `.html` linters added to `standards/linters.json`.
 - [ ] T16 Models enforced (requirement 8): `scripts/sync-agents.py` writes
   `.claude/agents/ai-large.md`, `ai-mid.md` and `ai-small.md` (model from
   `models.yml`) into each repo, and the hook names the tier for the step.

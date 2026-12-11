@@ -11,7 +11,7 @@ STANDARDS = ROOT / "standards"
 RENDER = ROOT / "scripts" / "render-workflows.py"
 TIERS = {"large", "mid", "small"}
 NAMES = {"feature", "bugfix", "docs", "upgrade", "backport"}
-USER_ONLY = {"push", "migrate", "run-tests"}
+USER_ONLY = {"push", "migrate", "run-tests", "merge", "cleanup"}
 CODE_WORKFLOWS = NAMES - {"docs"}
 
 
@@ -53,14 +53,22 @@ class WorkflowsTest(unittest.TestCase):
 				else:
 					self.assertTrue(step.get("user_only"), (name, step["id"], "tier missing"))
 
-	def test_user_only_steps_are_exactly_push_migrate_and_run_tests(self):
+	def test_user_only_steps_are_exactly_the_ones_the_user_runs(self):
 		for name, workflow in self.workflows.items():
 			for step in workflow["steps"]:
 				self.assertEqual(bool(step.get("user_only")), step["id"] in USER_ONLY, (name, step["id"]))
 
-	def test_every_workflow_ends_with_push(self):
+	def test_every_workflow_follows_issue_then_pr_then_merge_then_cleanup(self):
 		for name, workflow in self.workflows.items():
-			self.assertEqual(workflow["steps"][-1]["id"], "push", name)
+			ids = [s["id"] for s in workflow["steps"]]
+			self.assertEqual(ids[1], "issue", name)
+			self.assertEqual(ids[-4:], ["push", "pr", "merge", "cleanup"], name)
+			self.assertLess(ids.index("commit"), ids.index("push"), name)
+
+	def test_nothing_is_committed_before_the_issue_step(self):
+		for name, workflow in self.workflows.items():
+			ids = [s["id"] for s in workflow["steps"]]
+			self.assertLess(ids.index("issue"), ids.index("commit"), name)
 
 	def test_code_workflows_run_tests_and_review(self):
 		for name in CODE_WORKFLOWS:

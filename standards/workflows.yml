@@ -9,7 +9,8 @@
 #   user_only  the agent prints the command and the user runs it.
 #              A user_only step has a tier only when an agent reads its output.
 #
-# Rules: step 1 is always check-env. The agent asks before each commit.
+# Rules: step 1 is always check-env, step 2 is the gh issue. The agent asks
+# before each commit. Every workflow ends: push, pr, merge, cleanup.
 # Heavy skills (deep-app-audit, ship-it, draft-security-advisory) are
 # user-invoked only, so no step lists them.
 
@@ -29,6 +30,9 @@ workflows:
       - id: check-env
         do: Run python3 scripts/check-env.py. Stop and fix .env if it prints anything.
         tier: small
+      - id: issue
+        do: Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md).
+        tier: mid
       - id: plan
         do: Write the spec and its task list in docs/specs/.
         tier: large
@@ -58,12 +62,24 @@ workflows:
       - id: push
         do: Print the push command. The user runs it.
         user_only: true
+      - id: pr
+        do: Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command.
+        tier: small
+      - id: merge
+        do: Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges.
+        user_only: true
+      - id: cleanup
+        do: Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch.
+        user_only: true
 
   bugfix:
     steps:
       - id: check-env
         do: Run python3 scripts/check-env.py. Stop and fix .env if it prints anything.
         tier: small
+      - id: issue
+        do: Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md).
+        tier: mid
       - id: investigate
         do: Find the cause before any change. Reproduce the bug.
         tier: mid
@@ -93,12 +109,24 @@ workflows:
       - id: push
         do: Print the push command. The user runs it.
         user_only: true
+      - id: pr
+        do: Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command.
+        tier: small
+      - id: merge
+        do: Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges.
+        user_only: true
+      - id: cleanup
+        do: Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch.
+        user_only: true
 
   docs:
     steps:
       - id: check-env
         do: Run python3 scripts/check-env.py. Stop and fix .env if it prints anything.
         tier: small
+      - id: issue
+        do: Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md).
+        tier: mid
       - id: gather
         do: Find the code and the issues the doc describes. Return file and line references only.
         tier: small
@@ -116,12 +144,24 @@ workflows:
       - id: push
         do: Print the push command. The user runs it.
         user_only: true
+      - id: pr
+        do: Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command.
+        tier: small
+      - id: merge
+        do: Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges.
+        user_only: true
+      - id: cleanup
+        do: Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch.
+        user_only: true
 
   upgrade:
     steps:
       - id: check-env
         do: Run python3 scripts/check-env.py. Stop and fix .env if it prints anything.
         tier: small
+      - id: issue
+        do: Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md).
+        tier: mid
       - id: plan
         do: List the breaking changes between the two Frappe versions and the files they touch.
         tier: large
@@ -147,12 +187,24 @@ workflows:
       - id: push
         do: Print the push command. The user runs it.
         user_only: true
+      - id: pr
+        do: Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command.
+        tier: small
+      - id: merge
+        do: Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges.
+        user_only: true
+      - id: cleanup
+        do: Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch.
+        user_only: true
 
   backport:
     steps:
       - id: check-env
         do: Run python3 scripts/check-env.py. Stop and fix .env if it prints anything.
         tier: small
+      - id: issue
+        do: Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md).
+        tier: mid
       - id: select
         do: List the commits to backport and the target branch.
         tier: small
@@ -176,4 +228,13 @@ workflows:
         tier: small
       - id: push
         do: Print the push command. The user runs it.
+        user_only: true
+      - id: pr
+        do: Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command.
+        tier: small
+      - id: merge
+        do: Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges.
+        user_only: true
+      - id: cleanup
+        do: Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch.
         user_only: true

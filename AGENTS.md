@@ -10,6 +10,7 @@ AI rules for working with code in this repo and the repos that use it.
 - Baseline for every change: `rules/vendor/karpathy-guidelines.md`
   (think before coding, simplicity first, surgical changes, goal-driven execution).
 - Frappe apps: `rules/frappe-rules.md`. It says which vendored file to read for each task.
+- Every change: gh issue, branch, micro-commits, PR, user merges, cleanup (`rules/gh-workflow.md`).
 - Commits, branch names, labels: `standards/GIT-STANDARDS.md`.
 - Branches: `rules/git-branches.md`. Tokens: `rules/token-savings.md`.
 - Deterministic task: write a script, not a skill (`rules/scripts-over-skills.md`).

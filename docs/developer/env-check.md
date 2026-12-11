@@ -21,7 +21,7 @@ If the hook fails, it prints nothing and the prompt goes on.
 
 ## Linters are mandatory
 
-The guard denies an edit to a file when no linter covers its type. `standards/linters.json` maps each extension to the pre-commit hook ids that lint it. The app's `.pre-commit-config.yaml` must have one of them. `.md` is covered by the md size lint. `.env*`, `.gitignore`, `.nvmrc`, `requirements*.txt` and a few more are exempt. To edit a new file type, add a linter hook to the app and its extension to `linters.json`.
+The guard denies an edit to a file when no linter covers its type. `standards/linters.json` maps each extension to the pre-commit hook ids that lint it. The app's `.pre-commit-config.yaml` must have one of them. `.css` and `.ts` use `prettier` (`.ts` also `eslint`). `.html` needs `djlint` or `djlint-jinja`, because Frappe templates are Jinja and prettier breaks them. `.md` is covered by the md size lint. `.env*`, `.gitignore`, `.nvmrc`, `requirements*.txt` and a few more are exempt. To edit a new file type, add a linter hook to the app and its extension to `linters.json`.
 
 ## Add it to an app
 
