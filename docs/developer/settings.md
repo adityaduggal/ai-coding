@@ -14,7 +14,7 @@ Claude Code reads settings from three files. A later file wins:
 | Level | File | Keys |
 |---|---|---|
 | Personal | user settings, not managed | theme, model, effortLevel, editorMode, notifications, plugins, marketplaces, autoMemoryEnabled, defaultMode, skillOverrides |
-| Common, global layer | user settings, managed | guard and rtk hooks, status line, auto-compact threshold, deny rules for force-push and force worktree removal, ask rules for `reset --hard`, `branch -D` and `gh pr merge`, `worktree.baseRef` |
+| Common, global layer | user settings, managed | session-start repo sync, guard and rtk hooks, status line, auto-compact threshold, deny rules for force-push and force worktree removal, ask rules for `reset --hard`, `branch -D` and `gh pr merge`, `worktree.baseRef` |
 | Common, type layer | project settings, managed | permissions for the repo type, see below; the env check hook for a frappe-app (`docs/developer/env-check.md`) |
 | Machine | local settings | absolute paths such as `Read(//home/u/v12/**)`, and approvals for one task. Prune them often. |
 

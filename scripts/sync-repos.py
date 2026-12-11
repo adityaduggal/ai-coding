@@ -40,9 +40,13 @@ def commits(count):
 	return "%d commit%s" % (count, "" if count == 1 else "s")
 
 
-def last_line(result):
-	lines = (result.stderr + result.stdout).strip().splitlines()
-	return lines[-1] if lines else "no output"
+def first_line(result):
+	"""The line that gives the cause: a denial or error line if there is one, else the first line."""
+	lines = [line for line in (result.stderr + result.stdout).strip().splitlines() if line.strip()]
+	for line in lines:
+		if any(word in line for word in ("denied", "fatal:", "error:", "Could not resolve", "not found")):
+			return line
+	return lines[0] if lines else "no output"
 
 
 def remote_of(path):
@@ -59,7 +63,7 @@ def sync_branch(name, path, base, remote, check):
 	except subprocess.TimeoutExpired:
 		return ["%s: cannot fetch %s: timed out" % (name, remote)], True, True
 	if fetched.returncode != 0:
-		return ["%s: cannot fetch %s: %s" % (name, remote, last_line(fetched))], True, True
+		return ["%s: cannot fetch %s: %s" % (name, remote, first_line(fetched))], True, True
 	if git(path, "rev-parse", "--verify", "-q", "refs/heads/" + base).returncode != 0:
 		return [], False, False
 	behind = int(git(path, "rev-list", "--count", "%s..FETCH_HEAD" % base).stdout.strip() or 0)
@@ -76,13 +80,13 @@ def sync_branch(name, path, base, remote, check):
 			return ["%s: would pull %s into %s" % (name, commits(behind), base)], False, False
 		merged = git(path, "merge", "--ff-only", "-q", "FETCH_HEAD")
 		if merged.returncode != 0:
-			return ["%s: not pulled: %s" % (name, last_line(merged))], True, False
+			return ["%s: not pulled: %s" % (name, first_line(merged))], True, False
 		return ["%s: pulled %s into %s" % (name, commits(behind), base)], False, False
 	if check:
 		return ["%s: would update local %s (%s behind)" % (name, base, commits(behind))], False, False
 	moved = git(path, "fetch", "-q", remote, "%s:%s" % (base, base))
 	if moved.returncode != 0:
-		return ["%s: %s is %s behind %s; not updated: %s" % (name, base, commits(behind), remote, last_line(moved))], True, False
+		return ["%s: %s is %s behind %s; not updated: %s" % (name, base, commits(behind), remote, first_line(moved))], True, False
 	return ["%s: updated local %s (%s). Branch %s was not touched." % (name, base, commits(behind), current or "(detached)")], False, False
 
 

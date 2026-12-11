@@ -19,6 +19,25 @@ Only a `frappe-app` repo is checked. The hook is silent when all is well. The fu
 
 If the hook fails, it prints nothing and the prompt goes on.
 
+## GitHub SSH
+
+If a repo has an SSH GitHub remote and `ssh -T git@github.com` does not say "successfully authenticated", the hook gives the agent the reason, the [GitHub SSH docs](https://docs.github.com/en/authentication/connecting-to-github-with-ssh) and the first-time steps. The agent walks the user through them one at a time. The user types each command with a leading `!` so it runs in the Claude Code session, because `ssh-keygen` and `gh auth login` ask questions. The main path is `! gh auth login -h github.com -p ssh`, which makes the key and uploads it. Check it by hand with `python3 scripts/gh-ssh-check.py [repo] [--guide]`.
+
+## Session start sync
+
+`scripts/sync-repos.py` runs as a global `SessionStart` hook. The repos are in `standards/repos.json`: ai-coding, rigpl-erpnext and rohit-common. For each repo on this machine it fetches the base branch, then:
+
+- on the base branch with no uncommitted changes: fast-forwards it
+- on another branch: fast-forwards the local base branch without a checkout, so work in progress is not touched
+- dirty, diverged, or checked out elsewhere: changes nothing and says why
+
+A dependent app also gets the sync commands when its settings or skills differ from ai-coding. ai-coding is pulled first, so the hooks and rules are current. Run it by hand with `python3 scripts/sync-repos.py [--check]`.
+
+## Before a commit and before a new skill
+
+- `python3 scripts/commit-summary.py` lists the staged files as changed, added, deleted and renamed. The agent tells the user why each changed, then commits after the user agrees (`rules/gh-workflow.md`).
+- `python3 scripts/find-existing.py <keywords>` lists the repos that already do the job, most stars first. The guard asks before a new `SKILL.md` (`rules/reuse-first.md`).
+
 ## Linters are mandatory
 
 The guard denies an edit to a file when no linter covers its type. `standards/linters.json` maps each extension to the pre-commit hook ids that lint it. The app's `.pre-commit-config.yaml` must have one of them. `.css` and `.ts` use `prettier` (`.ts` also `eslint`). `.html` needs `djlint` or `djlint-jinja`, because Frappe templates are Jinja and prettier breaks them. `.md` is covered by the md size lint. `.env*`, `.gitignore`, `.nvmrc`, `requirements*.txt` and a few more are exempt. To edit a new file type, add a linter hook to the app and its extension to `linters.json`.

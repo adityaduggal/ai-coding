@@ -11,11 +11,13 @@ the rules of its layers (`docs/developer/layers.md`): every repo gets
 
 | Layer | Rule | Action |
 |---|---|---|
+| global | `git commit` or `git merge` on a protected branch | deny |
 | global | push to `master`, `main` or `version-N`, also a bare `git push` on one | deny |
 | global | `git worktree remove` when `worktree-check.py` fails | deny |
 | global | `rm -r` outside a temp dir | deny |
 | global | PAN, Aadhaar or bank account number in a `gh` post, `gh api` call or commit message | deny |
 | global | start a branch (`checkout -b`, `switch -c`, `worktree add`, `branch <name>`) while `branch-check.py` finds an old branch | deny |
+| global | create a new `SKILL.md` | ask |
 | frappe-app | edit a file in the repo while `check-env.py` fails (`.env` and `.env.example` stay editable) | deny |
 | frappe-app | edit a file when no linter covers its type (`standards/linters.json`) | deny |
 

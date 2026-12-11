@@ -6,7 +6,7 @@ These rules apply to every repo that uses ai-coding, for humans and for all agen
 
 1. **Issue.** Make a gh issue before any code change. Use the issue form (`.github/ISSUE_TEMPLATE`). The agent asks the user before it runs `gh issue create`.
 2. **Branch.** Branch from the base branch in `ai-coding.json`. Name it `<type>/<issue#>-<slug>` (`standards/GIT-STANDARDS.md`). The env check fails on any other name.
-3. **Micro-commits.** One logical change in each commit, tests green, subject ends with `(#<issue>)`. The agent asks before each commit.
+3. **Micro-commits.** One logical change in each commit, tests green, subject ends with `(#<issue>)`. Before each commit the agent runs `python3 scripts/commit-summary.py` and tells the user, in brief, which files changed, which were added or deleted, and why. The agent commits after the user agrees.
 4. **Push.** The user pushes the branch. Nobody pushes a protected branch.
 5. **Pull request.** The `open-pr` workflow opens a draft PR after the push (`docs/developer/open-pr.md`). The PR title follows the commit format. Fill the linked issue, the test evidence and the doc-impact box.
 6. **Merge.** The user merges on GitHub: `gh pr ready N && gh pr merge N --squash`. The agent never merges. Nobody merges locally into a protected branch.
@@ -19,6 +19,7 @@ These rules apply to every repo that uses ai-coding, for humans and for all agen
 | No code change without an issue-numbered branch | `scripts/check-env.py` (the edit gate in `scripts/guard.py`) |
 | No commit or local merge on a protected branch | guard rules `git-commit-on-protected-branch` and `git-merge-on-protected-branch`, and the `no-commit-to-branch` pre-commit hook |
 | No push to a protected branch | guard rule `git-push-protected`, then GitHub branch protection (`docs/developer/branch-protection.md`) |
+| The user knows what each commit holds | `scripts/commit-summary.py`, and the `ask` rule on `git commit` in `standards/claude-settings.json` |
 | Commit and PR title format | commitlint, in pre-commit and CI |
 | Draft PR after push | the `open-pr` workflow |
 | No merge by the agent | the `gh pr merge` ask rule in `standards/claude-settings.json` |

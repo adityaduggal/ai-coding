@@ -241,7 +241,13 @@ def edit_linter_failures(path, cwd):
 	return []
 
 
-EDIT_CHECKS = {"env-check": edit_env_failures, "linter-defined": edit_linter_failures}
+def edit_new_file(path, cwd):
+	"""One line when the file does not exist yet, else []."""
+	target = (Path(cwd) / Path(os.path.expanduser(str(path)))).resolve()
+	return [] if target.exists() else ["new file"]
+
+
+EDIT_CHECKS = {"env-check": edit_env_failures, "linter-defined": edit_linter_failures, "new-file": edit_new_file}
 
 
 def check_edit(path, cwd):

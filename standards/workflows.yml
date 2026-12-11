@@ -57,7 +57,7 @@ workflows:
         tier: mid
         skills: [technical-writing]
       - id: commit
-        do: Ask the user, then make atomic commits.
+        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
         tier: small
       - id: push
         do: Print the push command. The user runs it.
@@ -104,7 +104,7 @@ workflows:
         tier: large
         skills: [frappe-code-review]
       - id: commit
-        do: Ask the user, then make atomic commits.
+        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
         tier: small
       - id: push
         do: Print the push command. The user runs it.
@@ -139,7 +139,7 @@ workflows:
         tier: mid
         skills: [superpowers:verification-before-completion]
       - id: commit
-        do: Ask the user, then make atomic commits.
+        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
         tier: small
       - id: push
         do: Print the push command. The user runs it.
@@ -182,7 +182,7 @@ workflows:
         tier: large
         skills: [frappe-code-review]
       - id: commit
-        do: Ask the user, then make atomic commits.
+        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
         tier: small
       - id: push
         do: Print the push command. The user runs it.
@@ -224,7 +224,7 @@ workflows:
         tier: mid
         skills: [frappe-code-review]
       - id: commit
-        do: Ask the user, then finish the commits.
+        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, finish the commits.
         tier: small
       - id: push
         do: Print the push command. The user runs it.
