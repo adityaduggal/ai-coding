@@ -71,6 +71,16 @@ class OpenPrWorkflowTest(unittest.TestCase):
 		self.assertIn("Closes #12\n", body)
 		self.assertIn("- feat: first\n- feat: second", body)
 
+	def test_every_issue_in_the_commit_subjects_gets_its_own_closes_keyword(self):
+		(self.repo / "c").write_text("c")
+		git(self.repo, "add", "c")
+		git(self.repo, "commit", "-qm", "feat: third (#34)")
+		(self.repo / "d").write_text("d")
+		git(self.repo, "add", "d")
+		git(self.repo, "commit", "-qm", "fix: fourth (#34) (#7)")
+		self.run_job("")
+		self.assertIn("Closes #12, closes #34, closes #7\n", (Path(self.tmp.name) / "body.md").read_text())
+
 	def test_branch_without_issue_number_keeps_the_placeholder(self):
 		git(self.repo, "checkout", "-q", "-b", "chore/no-issue")
 		self.run_job("", branch="chore/no-issue")

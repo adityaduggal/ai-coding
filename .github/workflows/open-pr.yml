@@ -27,11 +27,13 @@ jobs:
           if [ -n "$(gh pr list --head "$BRANCH" --state all --json number --jq '.[].number')" ]; then
             exit 0
           fi
-          ISSUE=$(printf '%s' "$BRANCH" | sed -nE 's#^[a-z]+/([0-9]+)-.*#\1#p')
+          # GitHub closes only issues that have their own keyword: "Closes #1, closes #2".
+          ISSUES=$({ printf '%s\n' "$BRANCH" | sed -nE 's#^[a-z]+/([0-9]+)-.*#\1#p'; git log --format=%s "origin/$BASE..HEAD" | { grep -oE '\(#[0-9]+\)' || true; } | tr -d '(#)'; } | awk 'NF && !seen[$0]++')
+          CLOSES=$(printf '%s\n' "$ISSUES" | awk 'NF{printf "%s#%s", (n++ ? ", closes " : "Closes "), $0}')
           TITLE=$(git log --reverse --format=%s "origin/$BASE..HEAD" | head -1)
           {
             if [ -f .github/pull_request_template.md ]; then
-              sed "s/^Closes #\$/Closes #$ISSUE/" .github/pull_request_template.md
+              sed "s/^Closes #\$/${CLOSES:-Closes #}/" .github/pull_request_template.md
             fi
             printf '\n## Commits\n\n'
             git log --reverse --format='- %s' "origin/$BASE..HEAD"
