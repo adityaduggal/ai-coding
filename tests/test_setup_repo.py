@@ -1,0 +1,89 @@
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import envfixture  # noqa: E402
+from envfixture import VALUES, git  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+SETUP = ROOT / "scripts" / "setup-repo.py"
+SYNC = ROOT / "scripts" / "env-sync.py"
+GUARD = ROOT / "scripts" / "guard.py"
+
+
+class SetupRepoTest(unittest.TestCase):
+	"""One command takes an empty app repo to a clean check-env.py (issue #118)."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		base = Path(self.tmp.name)
+		self.bench, _ = envfixture.build(base / "fixture")
+		self.repo = base / "fresh"
+		(self.repo / "pkg").mkdir(parents=True)
+		(self.repo / "pkg" / "hooks.py").write_text("")
+		(self.repo / "requirements.txt").write_text("frappe\n")
+		git(self.repo, "init", "-q")
+		for args in (
+			("config", "user.email", "t@example.com"), ("config", "user.name", "t"),
+			("remote", "add", "upstream", "git@github.com:owner/app.git"),
+		):
+			git(self.repo, *args)
+		git(self.repo, "checkout", "-q", "-b", "version-13")
+		git(self.repo, "add", ".")
+		git(self.repo, "commit", "-q", "-m", "init")
+		git(self.repo, "update-ref", "refs/remotes/upstream/version-13", "HEAD")
+		git(self.repo, "checkout", "-q", "-b", "feat/1-x")
+
+	def tearDown(self):
+		self.tmp.cleanup()
+
+	def env(self):
+		env = {k: v for k, v in os.environ.items() if k not in VALUES}
+		env["BENCH_PATH"] = str(self.bench)
+		return env
+
+	def run_script(self, script, *args):
+		return subprocess.run([sys.executable, str(script), *map(str, args)], capture_output=True, text=True, env=self.env())
+
+	def test_init_takes_site_and_writes_nvmrc(self):
+		result = self.run_script(SYNC, self.repo, "--init", "--site", "dev-rb-v12")
+		self.assertEqual(result.returncode, 0, result.stdout)
+		self.assertIn("SITE=dev-rb-v12\n", (self.repo / ".env.example").read_text())
+		self.assertEqual((self.repo / ".nvmrc").read_text(), "14.21\n")
+
+	def test_init_without_site_says_so(self):
+		result = self.run_script(SYNC, self.repo, "--init")
+		self.assertIn("SITE not given", result.stdout)
+		self.assertIn("SITE=dev-rigpl-v12\n", (self.repo / ".env.example").read_text())
+
+	@unittest.skipUnless(shutil.which("pre-commit"), "pre-commit is not installed")
+	def test_from_empty_to_a_clean_check_env(self):
+		result = self.run_script(SETUP, self.repo, "--site", "dev.local")
+		self.assertEqual(result.returncode, 0, result.stdout)
+		self.assertIn("check-env.py is clean", result.stdout)
+		for name in ("ai-coding.json", ".env", ".nvmrc", "requirements-dev.txt", ".pre-commit-config.yaml"):
+			self.assertTrue((self.repo / name).exists(), name)
+		again = self.run_script(SETUP, self.repo, "--site", "dev.local")
+		self.assertEqual(again.returncode, 0, again.stdout)
+		self.assertNotIn("created", again.stdout)
+
+	def test_guard_allows_setup_files_and_names_the_command(self):
+		def guard(path):
+			return subprocess.run(
+				[sys.executable, str(GUARD), "--check-edit", str(self.repo / path), "--cwd", str(self.repo)],
+				capture_output=True, text=True, env=self.env(),
+			)
+		for name in (".nvmrc", ".pre-commit-config.yaml", "requirements-dev.txt", "ai-coding.json"):
+			self.assertEqual(guard(name).returncode, 0, name)
+		denied = guard("pkg/a.py")
+		self.assertEqual(denied.returncode, 2, denied.stdout)
+		self.assertIn("setup-repo.py", denied.stdout)
+
+
+if __name__ == "__main__":
+	unittest.main()
