@@ -167,6 +167,8 @@ def check_pre_commit(manifest, repo):
 		return [".pre-commit-config.yaml not found: add the lint config (standards/frappe/base)"]
 	path = run(["git", "rev-parse", "--git-path", "hooks/pre-commit"], repo)
 	if path is None or not (Path(repo) / path).exists():
+		if run(["git", "config", "--get", "core.hooksPath"], repo):
+			return ["pre-commit hook is not installed: core.hooksPath is set, so pre-commit install refuses to run. Run git config --local --unset-all core.hooksPath, then pre-commit install"]
 		return ["pre-commit hook is not installed: run pre-commit install"]
 	return []
 
