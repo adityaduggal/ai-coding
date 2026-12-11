@@ -34,9 +34,17 @@ After a push, the `open-pr` workflow opens a draft pull request for the branch
 
 A branch that a worktree has checked out cannot be deleted. Once the PR exists, the
 branch is pushed and the working tree is clean, the agent leaves its worktree with
-`ExitWorktree` (action `remove`). The branch and its commits stay, and nothing
-locks the branch. If the tree is not clean or the branch is not pushed, the agent
-uses action `keep` and tells the user. To continue the work:
+`ExitWorktree` (action `keep`). It does not use action `remove`: that deletes the
+local branch, and it does nothing for a worktree that was entered by path. The
+agent then gives the user the command that removes the lock. The user runs it from
+the main checkout, in a second terminal. The branch and its commits stay.
+
+```sh
+git worktree remove <worktree path>
+```
+
+If the tree is not clean or the branch is not pushed, the agent tells the user why
+and does not give the command. To continue the work:
 
 ```sh
 git worktree add <path> <branch>
