@@ -30,25 +30,29 @@ After a push, the `open-pr` workflow opens a draft pull request for the branch
 (`docs/developer/open-pr.md`). Give the user the merge command:
 `gh pr ready N && gh pr merge N --squash`. The agent never merges.
 
-## Leave the worktree after the PR is created
+## Leave the worktree when the branch is pushed
 
-A branch that a worktree has checked out cannot be deleted. Once the PR exists, the
-branch is pushed and the working tree is clean, the agent leaves its worktree with
-`ExitWorktree` (action `keep`). It does not use action `remove`: that deletes the
-local branch, and it does nothing for a worktree that was entered by path. The
-agent then gives the user the command that removes the lock. The user runs it from
-the main checkout, in a second terminal. The branch and its commits stay.
+A branch that a worktree has checked out cannot be deleted, and a linked worktree
+cannot check out `master` while the main checkout holds it. A running session
+locks its worktree (`.git/worktrees/<name>/locked`, with the session pid), and
+`git worktree remove` then fails with "cannot remove a locked working tree".
+`ExitWorktree` with action `keep` removes that lock (checked on 2026-12-11), so
+the lock is not a reason to end the session.
 
-```sh
-git worktree remove <worktree path>
-```
+Once the branch is pushed and the working tree is clean, the agent:
 
-If the tree is not clean or the branch is not pushed, the agent tells the user why
-and does not give the command. To continue the work:
+1. Calls `ExitWorktree` (action `keep`). It returns the session to the main
+   checkout. Never use action `remove`: it deletes the local branch, and it does
+   nothing for a worktree that was entered by path.
+2. Runs `python3 scripts/finish-commands.py <branch>` and shows its output. The
+   script only prints the commands for the user's second terminal, in order: merge,
+   `git worktree remove`, `git branch -D`, `git push origin --delete` (only if
+   the remote branch is still there) and `git fetch --prune && git pull`. When a
+   lock remains, it prints the pid and `git worktree unlock <path>`.
 
-```sh
-git worktree add <path> <branch>
-```
+The agent never merges, never marks the PR ready and never deletes a branch. If the
+tree is not clean or the branch is not pushed, the agent tells the user why and does
+not give the commands. To continue the work: `git worktree add <path> <branch>`.
 
 ## Finish a branch in this order
 
@@ -57,7 +61,7 @@ Do the steps in this order. Deleting a remote branch first closes its PR without
 1. Squash-merge the PR on GitHub. The user does the merge.
 2. Run the worktree check: `python3 scripts/worktree-check.py <worktree path>`.
    If it does not print "safe to remove", stop. Do not remove the worktree.
-3. End the agent session that owns the worktree. A running session locks its worktree, and `git worktree remove` fails with "cannot remove a locked working tree". `remove -f -f` is not the fix. If the process is dead, run `git worktree unlock <path>`.
+3. Make sure no session holds the worktree: the agent leaves it with `ExitWorktree` (action `keep`). If a session still holds the lock, end it. `remove -f -f` is not the fix. If the process is dead, run `git worktree unlock <path>`.
 4. Remove the worktree: `git worktree remove <path>`.
 5. Delete the local branch: `git branch -D <branch>`.
 6. Delete the remote branch, if GitHub did not delete it: `git push origin --delete <branch>`.

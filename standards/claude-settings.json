@@ -3,6 +3,7 @@
 	"layers": {
 		"global": {
 			"env": {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "60"},
+			"enabledPlugins": {"caveman@caveman": true},
 			"hooks": {
 				"SessionStart": [
 					{
@@ -19,6 +20,10 @@
 					{
 						"matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
 						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/guard.py\"", "timeout": 10}]
+					},
+					{
+						"matcher": "Bash",
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/deny-bash-reads.py\"", "timeout": 10}]
 					},
 					{
 						"matcher": "Bash",
