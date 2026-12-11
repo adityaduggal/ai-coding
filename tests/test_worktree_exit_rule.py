@@ -9,8 +9,9 @@ class WorktreeExitRuleTest(unittest.TestCase):
 		for name in ("gh-workflow.md", "git-branches.md"):
 			text = (ROOT / "rules" / name).read_text()
 			self.assertIn("ExitWorktree", text, name)
-			self.assertIn("git worktree remove", text, name)
-			self.assertIn("git worktree add", text, name)
+			self.assertIn("finish-commands.py", text, name)
+			self.assertIn("pushed", text, name)
+		self.assertIn("git worktree add", (ROOT / "rules" / "git-branches.md").read_text())
 
 	def test_rule_leaves_the_old_worktree_after_clear(self):
 		text = (ROOT / "rules" / "git-branches.md").read_text()
