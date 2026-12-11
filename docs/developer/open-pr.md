@@ -10,7 +10,8 @@ On a push to any branch except `master`, `main` and `version-*`:
 1. It skips the branch if a pull request exists in any state.
 2. The title is the subject of the first commit on the branch.
 3. The body is `.github/pull_request_template.md`, with `Closes #N` filled in
-   when the branch is named `<type>/<issue#>-<slug>`, then the commit list.
+   when the branch is named `<type>/<issue#>-<slug>` and for each `(#N)` in the commit
+   subjects (one `Closes` keyword for each issue, as GitHub needs), then the commit list.
 4. It opens a draft pull request against the default branch.
 
 ## Turn it on (once for each repo)
