@@ -78,8 +78,17 @@ class BranchCheckTest(unittest.TestCase):
 		self.assertIn("#8 is open", result.stdout)
 		self.assertNotIn("git branch -D", result.stdout)
 
+	def commit_on(self, name, filename):
+		"""Add one commit on a branch that is not checked out, with a worktree-free trick."""
+		git(self.repo, "checkout", "-q", name)
+		(self.repo / filename).write_text("x\n")
+		git(self.repo, "add", filename)
+		git(self.repo, "commit", "-q", "-m", "work on " + name)
+		git(self.repo, "checkout", "-q", "main")
+
 	def test_branch_without_pr_gets_push_command(self):
 		self.branch("feat/3-z")
+		self.commit_on("feat/3-z", "z.txt")
 		result = self.run_check()
 		self.assertEqual(result.returncode, 1)
 		self.assertIn("no pull request", result.stdout)
@@ -95,11 +104,28 @@ class BranchCheckTest(unittest.TestCase):
 
 	def test_commits_after_merge_are_not_deleted(self):
 		self.branch("feat/5-v")
+		self.commit_on("feat/5-v", "v.txt")
 		self.set_prs("feat/5-v", [{"number": 10, "state": "MERGED", "headRefOid": "0" * 40}])
 		result = self.run_check()
 		self.assertEqual(result.returncode, 1)
 		self.assertIn("after the merge", result.stdout)
 		self.assertNotIn("git branch -D", result.stdout)
+
+	def test_unmerged_commits_are_listed_with_the_pr_command(self):
+		self.branch("feat/12-q")
+		self.commit_on("feat/12-q", "q.txt")
+		result = self.run_check()
+		self.assertIn("work on feat/12-q", result.stdout)
+		self.assertIn("gh pr create --draft --head feat/12-q", result.stdout)
+		self.assertNotIn("git branch -D", result.stdout)
+
+	def test_empty_branch_without_pr_gets_a_delete_command(self):
+		self.branch("worktree-demo")
+		result = self.run_check()
+		self.assertEqual(result.returncode, 1)
+		self.assertIn("no commits of its own", result.stdout)
+		self.assertIn("git branch -D worktree-demo", result.stdout)
+		self.assertNotIn("gh pr create", result.stdout)
 
 	def test_merged_branch_in_a_worktree_gets_worktree_commands(self):
 		head = self.branch("feat/6-u")
@@ -144,3 +170,13 @@ class BranchCheckTest(unittest.TestCase):
 		head = self.branch("feat/9-m")
 		self.set_prs("feat/9-m", [{"number": 14, "state": "MERGED", "headRefOid": head}])
 		self.assertIn("gh poi", self.run_check().stdout)
+
+	def test_squash_merged_commits_before_the_merge_are_not_listed(self):
+		self.branch("feat/13-p")
+		self.commit_on("feat/13-p", "p1.txt")
+		merged_head = git(self.repo, "rev-parse", "feat/13-p")
+		self.commit_on("feat/13-p", "p2.txt")
+		self.set_prs("feat/13-p", [{"number": 17, "state": "MERGED", "headRefOid": merged_head}])
+		out = self.run_check().stdout
+		self.assertIn("work on feat/13-p", out)
+		self.assertEqual(out.count("# not in the base branch"), 1)

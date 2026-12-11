@@ -10,8 +10,11 @@ version-N-hotfix) it says one of:
 
 - merged, no later commits: the cleanup commands
 - open pull request: merge it on GitHub
-- closed without a merge, or commits after the merge: decide what to do
-- no pull request: push it and open one, or delete it
+- closed without a merge, or commits after the merge: the commits that the
+  base branch lacks, and the command to open a draft pull request
+- no pull request, with commits of its own: the same list and command
+- no pull request and no commits of its own (an empty branch, such as the one
+  Claude Code makes for a worktree): the delete commands
 
 It also lists remote branches that have no local branch and a merged pull
 request, with the command to delete them.
@@ -25,6 +28,7 @@ branches in one step the user runs `gh poi` (gh extension seachicken/gh-poi).
 Set WORKTREE_CHECK_GH to use another gh binary (for tests).
 """
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -46,6 +50,8 @@ def main(argv):
 		return 2
 	worktrees = worktree_paths(repo)
 	results = [(branch, *advice(repo, branch, repos, worktrees)) for branch in old_branches(repo)]
+	current = wc.git(repo, "branch", "--show-current")
+	results = [r for r in results if not (r[0] == current and r[1] == "empty")]  # new work, nothing to finish
 	results += remote_only_results(repo, repos)
 	for branch, _, problem, commands in results:
 		print(f"{branch}: {problem}")
@@ -66,15 +72,48 @@ def advice(repo, branch, repos, worktrees):
 	merged = [pr for pr in prs if pr["state"] == "MERGED"]
 	head = wc.git(repo, "rev-parse", branch)
 	if not prs:
-		return "stuck", "no pull request", [f"git push -u origin {branch}", "# then open a pull request, or delete the branch"]
+		own = own_commits(repo, branch)
+		if own == []:
+			return "empty", "no pull request and no commits of its own", cleanup(branch, worktrees, remotes_with(repo, branch))
+		return "stuck", "no pull request", pr_commands(branch, own)
 	open_prs = [pr for pr in prs if pr["state"] == "OPEN"]
 	if open_prs:
 		return "open", f"pull request #{open_prs[0]['number']} is open", ["# merge it on GitHub"]
 	if not merged:
 		return "stuck", f"pull request #{prs[0]['number']} was closed without a merge", ["# decide: reopen it or delete the branch"]
 	if head not in {pr["headRefOid"] for pr in merged}:
-		return "stuck", "it has commits after the merge", ["# open a new pull request for them, or delete the branch"]
+		return "stuck", "it has commits after the merge", pr_commands(branch, own_commits(repo, branch, {pr["headRefOid"] for pr in merged}))
 	return "merged", f"pull request #{merged[0]['number']} is merged", cleanup(branch, worktrees, remotes_with(repo, branch))
+
+
+def base_ref(repo):
+	"""The base branch from ai-coding.json (else master or main), as origin/<name> or local <name>."""
+	manifest = Path(repo) / "ai-coding.json"
+	names = ["master", "main"]
+	if manifest.is_file() and json.loads(manifest.read_text()).get("base_branch"):
+		names = [json.loads(manifest.read_text())["base_branch"]]
+	for ref in [ref for name in names for ref in (f"origin/{name}", name)]:
+		if subprocess.run(["git", "-C", str(repo), "rev-parse", "--verify", "-q", ref], capture_output=True).returncode == 0:
+			return ref
+	return None
+
+
+def own_commits(repo, branch, merged_heads=()):
+	"""Commits on the branch that the base branch lacks, as "<sha> <subject>" lines. None if there is no base.
+
+	A squash merge leaves the merged commits out of the base branch, so commits that
+	are ancestors of a merged pull request head are not counted."""
+	ref = base_ref(repo)
+	if ref is None:
+		return None
+	known = [h for h in merged_heads if subprocess.run(["git", "-C", str(repo), "cat-file", "-e", f"{h}^{{commit}}"], capture_output=True).returncode == 0]
+	exclude = [f"^{head}" for head in known]
+	return wc.git(repo, "log", "--oneline", f"{ref}..{branch}", *exclude).splitlines()
+
+
+def pr_commands(branch, own):
+	commands = [f"# not in the base branch: {line}" for line in own or []]
+	return commands + [f"git push -u origin {branch}", f"gh pr create --draft --head {branch}", "# or delete the branch if you do not need these commits"]
 
 
 def cleanup(branch, worktrees, remotes):
