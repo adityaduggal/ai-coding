@@ -26,6 +26,11 @@ class ModelsTest(unittest.TestCase):
 				for provider in providers:
 					self.assertTrue(workflows.resolve(name, step["id"], provider), (name, step["id"], provider))
 
+	def test_every_provider_has_three_tiers_and_how_to_read(self):
+		for name, provider in workflows.load_models().items():
+			self.assertEqual(set(provider["tiers"]), {"large", "mid", "small"}, name)
+			self.assertTrue(provider.get("how_to_read"), name)
+
 	def test_step_without_a_tier_has_no_model(self):
 		self.assertIsNone(workflows.resolve("feature", "push", "claude"))
 
