@@ -146,7 +146,7 @@
 			{
 				"id": "env-check",
 				"tool": "edit",
-				"path": "^(?!.*/\\.env[^/]*$).+",
+				"path": "^(?!.*/(\\.env[^/]*|ai-coding\\.json|\\.nvmrc|\\.pre-commit-config\\.yaml|requirements[^/]*\\.txt)$).+",
 				"check": "env-check",
 				"action": "deny",
 				"message": "The env check failed (rules/env-check.md). Fix ai-coding.json or the branch, then try again.",
@@ -160,13 +160,13 @@
 			{
 				"id": "env-check",
 				"tool": "edit",
-				"path": "^(?!.*/\\.env[^/]*$).+",
+				"path": "^(?!.*/(\\.env[^/]*|ai-coding\\.json|\\.nvmrc|\\.pre-commit-config\\.yaml|requirements[^/]*\\.txt)$).+",
 				"check": "env-check",
 				"action": "deny",
-				"message": "The env check failed (rules/env-check.md). Fix .env, then try again. Edits to .env and .env.example stay allowed.",
+				"message": "The env check failed (rules/env-check.md). Fix it, then try again. Edits to the setup files stay allowed: .env*, ai-coding.json, .nvmrc, .pre-commit-config.yaml and requirements*.txt.",
 				"tests": {
 					"deny": ["/home/u/app/pkg/a.py", "/home/u/app/README.md"],
-					"allow": ["/home/u/app/.env", "/home/u/app/.env.example"]
+					"allow": ["/home/u/app/.env", "/home/u/app/.env.example", "/home/u/app/ai-coding.json", "/home/u/app/.nvmrc", "/home/u/app/.pre-commit-config.yaml", "/home/u/app/requirements-dev.txt"]
 				}
 			},
 			{

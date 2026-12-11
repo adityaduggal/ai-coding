@@ -297,7 +297,10 @@ def edit_env_failures(path, cwd):
 	if root != target and root not in target.parents:
 		return []
 	result = subprocess.run([sys.executable, str(ROOT / "scripts" / "check-env.py"), str(root)], capture_output=True, text=True)
-	return result.stdout.strip().splitlines() if result.returncode == 1 else []
+	if result.returncode != 1:
+		return []
+	setup = "run python3 %s %s [--site SITE] to set the repo up" % (ROOT / "scripts" / "setup-repo.py", root)
+	return result.stdout.strip().splitlines() + [setup]
 
 
 def edit_linter_failures(path, cwd):
