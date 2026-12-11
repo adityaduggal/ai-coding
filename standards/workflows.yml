@@ -10,7 +10,7 @@
 #              A user_only step has a tier only when an agent reads its output.
 #
 # Rules: step 1 is always check-env, step 2 is the gh issue. The agent asks
-# before each commit. Every workflow ends: push, pr, merge, cleanup.
+# before each commit. Every workflow ends: push, pr, merge, after-merge, cleanup.
 # Heavy skills (deep-app-audit, ship-it, draft-security-advisory) are
 # user-invoked only, so no step lists them.
 
@@ -68,6 +68,9 @@ workflows:
       - id: merge
         do: After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash). The agent never marks ready and never merges.
         user_only: true
+      - id: after-merge
+        do: Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear.
+        tier: small
       - id: cleanup
         do: Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch.
         user_only: true
@@ -115,6 +118,9 @@ workflows:
       - id: merge
         do: Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges.
         user_only: true
+      - id: after-merge
+        do: Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear.
+        tier: small
       - id: cleanup
         do: Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch.
         user_only: true
@@ -150,6 +156,9 @@ workflows:
       - id: merge
         do: Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges.
         user_only: true
+      - id: after-merge
+        do: Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear.
+        tier: small
       - id: cleanup
         do: Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch.
         user_only: true
@@ -193,6 +202,9 @@ workflows:
       - id: merge
         do: Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges.
         user_only: true
+      - id: after-merge
+        do: Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear.
+        tier: small
       - id: cleanup
         do: Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch.
         user_only: true
@@ -235,6 +247,9 @@ workflows:
       - id: merge
         do: Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges.
         user_only: true
+      - id: after-merge
+        do: Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear.
+        tier: small
       - id: cleanup
         do: Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch.
         user_only: true

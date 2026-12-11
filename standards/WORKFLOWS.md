@@ -21,6 +21,7 @@ Model tiers map to models in `models.yml`. Step 1 is always the env check
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Check the draft PR that the open-pr workflow opened, or open one with gh pr create --draft. Title in commit format, linked issue, test evidence, doc-impact box. Keep it a draft. The agent never marks it ready. |
 | `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash). The agent never marks ready and never merges. |
+| `after-merge` | small | - | agent | Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear. |
 | `cleanup` | - | - | user | Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch. |
 
 ## bugfix
@@ -39,6 +40,7 @@ Model tiers map to models in `models.yml`. Step 1 is always the env check
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command. |
 | `merge` | - | - | user | Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges. |
+| `after-merge` | small | - | agent | Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear. |
 | `cleanup` | - | - | user | Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch. |
 
 ## docs
@@ -54,6 +56,7 @@ Model tiers map to models in `models.yml`. Step 1 is always the env check
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command. |
 | `merge` | - | - | user | Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges. |
+| `after-merge` | small | - | agent | Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear. |
 | `cleanup` | - | - | user | Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch. |
 
 ## upgrade
@@ -71,6 +74,7 @@ Model tiers map to models in `models.yml`. Step 1 is always the env check
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command. |
 | `merge` | - | - | user | Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges. |
+| `after-merge` | small | - | agent | Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear. |
 | `cleanup` | - | - | user | Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch. |
 
 ## backport
@@ -88,4 +92,5 @@ Model tiers map to models in `models.yml`. Step 1 is always the env check
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Check the draft PR that the open-pr workflow opened. Title in commit format, linked issue, test evidence, doc-impact box. Give the user the merge command. |
 | `merge` | - | - | user | Print the merge command (gh pr ready N && gh pr merge N --squash). The user runs it. The agent never merges. |
+| `after-merge` | small | - | agent | Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear. |
 | `cleanup` | - | - | user | Print the commands from branch-check.py and worktree-check.py. The user ends the session, then removes the worktree and deletes the branch. |

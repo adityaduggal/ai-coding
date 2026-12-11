@@ -1,6 +1,6 @@
 # GitHub workflow
 
-These rules apply to every repo that uses ai-coding, for humans and for all agents. There is one path for every change: issue, branch, micro-commits, push, pull request, merge, cleanup. Do not skip a step.
+These rules apply to every repo that uses ai-coding, for humans and for all agents. There is one path for every change: issue, branch, micro-commits, push, pull request, merge, after-merge update, cleanup. Do not skip a step.
 
 ## Steps
 
@@ -10,7 +10,8 @@ These rules apply to every repo that uses ai-coding, for humans and for all agen
 4. **Push.** The user pushes the branch. Nobody pushes a protected branch.
 5. **Pull request.** A PR is always a draft. The `open-pr` workflow opens it after the push (`docs/developer/open-pr.md`). If the agent opens one, it uses `gh pr create --draft`. The PR title follows the commit format. Fill the linked issue, the test evidence and the doc-impact box. The agent never marks a PR ready.
 6. **Tests, ready, merge.** The tests come first: CI is green, and for a code change the user has run the bench tests. Only then the user marks the PR ready and merges it on GitHub: `gh pr ready N && gh pr merge N --squash`. The agent never marks ready and never merges. Nobody merges locally into a protected branch.
-7. **Cleanup.** After the merge, finish the branch in the order in `rules/git-branches.md`: end the session that owns the worktree, run `scripts/worktree-check.py`, remove the worktree, delete the local and remote branch. Run `scripts/branch-check.py` before the next issue.
+7. **After the merge.** Once the user has merged, the agent runs `python3 scripts/after-merge.py <pr>`. It lists the linked issues and the epic. On each issue the agent comments with the PR link and what is done, ticks the finished tasks, and closes the issue when all its tasks are done. On the epic it ticks the sub-issue and comments the progress. The epic stays open until all its sub-issues are done. Then the agent asks the user to run `/clear`: a new issue rarely needs this context, and a long context costs tokens on every message. The agent cannot clear the context itself.
+8. **Cleanup.** After the merge, finish the branch in the order in `rules/git-branches.md`: end the session that owns the worktree, run `scripts/worktree-check.py`, remove the worktree, delete the local and remote branch. Run `scripts/branch-check.py` before the next issue.
 
 ## What enforces it
 
@@ -26,6 +27,7 @@ These rules apply to every repo that uses ai-coding, for humans and for all agen
 | The agent never marks a PR ready | the `gh pr ready` deny rule in `standards/claude-settings.json` |
 | No merge by the agent | the `gh pr merge` ask rule in `standards/claude-settings.json` |
 | No merge before the tests pass | GitHub refuses to merge a draft, and branch protection requires the `lint` check (`docs/developer/branch-protection.md`) |
+| Issues and epic are updated after a merge | `scripts/after-merge.py` lists what to update; the `after-merge` step in every workflow |
 | No new branch while an old one is unfinished | guard rule `old-branches-unfinished` |
 
-The workflow steps and the model tier for each are in `standards/WORKFLOWS.md`. Every workflow has the steps `issue`, `push`, `pr`, `merge` and `cleanup`.
+The workflow steps and the model tier for each are in `standards/WORKFLOWS.md`. Every workflow has the steps `issue`, `push`, `pr`, `merge`, `after-merge` and `cleanup`.

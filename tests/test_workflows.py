@@ -58,12 +58,20 @@ class WorkflowsTest(unittest.TestCase):
 			for step in workflow["steps"]:
 				self.assertEqual(bool(step.get("user_only")), step["id"] in USER_ONLY, (name, step["id"]))
 
-	def test_every_workflow_follows_issue_then_pr_then_merge_then_cleanup(self):
+	def test_every_workflow_follows_issue_then_pr_then_merge_then_after_merge_then_cleanup(self):
 		for name, workflow in self.workflows.items():
 			ids = [s["id"] for s in workflow["steps"]]
 			self.assertEqual(ids[1], "issue", name)
-			self.assertEqual(ids[-4:], ["push", "pr", "merge", "cleanup"], name)
+			self.assertEqual(ids[-5:], ["push", "pr", "merge", "after-merge", "cleanup"], name)
 			self.assertLess(ids.index("commit"), ids.index("push"), name)
+
+	def test_after_merge_updates_the_issues_and_asks_for_clear(self):
+		for name, workflow in self.workflows.items():
+			step = next(s for s in workflow["steps"] if s["id"] == "after-merge")
+			self.assertFalse(step.get("user_only"), name)
+			self.assertIn("scripts/after-merge.py", step["do"], name)
+			self.assertIn("/clear", step["do"], name)
+			self.assertIn("epic", step["do"], name)
 
 	def test_nothing_is_committed_before_the_issue_step(self):
 		for name, workflow in self.workflows.items():
