@@ -100,8 +100,9 @@ class EnvSyncTest(unittest.TestCase):
 		self.assertEqual((self.repo / ".env.example").read_text(), EXAMPLE)
 		self.assertTrue((self.repo / "ai-coding.json").is_file())
 
-	def test_init_with_both_files_present_is_an_error(self):
+	def test_init_with_all_files_present_is_an_error(self):
 		(self.repo / ".env.example").write_text(EXAMPLE)
+		(self.repo / ".nvmrc").write_text("14.21\n")
 		(self.repo / "ai-coding.json").write_text("{}")
 		result = self.run_sync("--init")
 		self.assertEqual(result.returncode, 1)
