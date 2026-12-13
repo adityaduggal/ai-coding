@@ -15,6 +15,9 @@ version-N-hotfix) it says one of:
 - no pull request, with commits of its own: the same list and command
 - no pull request and no commits of its own (an empty branch, such as the one
   Claude Code makes for a worktree): the delete commands
+- parked: the branch is in "parked_branches" of ai-coding.json, so it stays
+  unmerged on purpose. It is listed with its reason and does not block the
+  next issue. A parked branch that is gone gets a warning.
 
 It also lists remote branches that have no local branch and a merged pull
 request, with the command to delete them.
@@ -23,7 +26,7 @@ Usage:
 	branch-check.py [repo path]
 
 Exits 0 when no old branch is left, or only branches with an open pull request
-remain. Exits 1 and lists the others. To delete all merged
+or parked branches remain. Exits 1 and lists the others. To delete all merged
 branches in one step the user runs `gh poi` (gh extension seachicken/gh-poi).
 
 Set WORKTREE_CHECK_GH to use another gh binary (for tests).
@@ -50,18 +53,22 @@ def main(argv):
 		print("branch-check: no GitHub remote found")
 		return 2
 	worktrees = worktree_paths(repo)
-	results = [(branch, *advice(repo, branch, repos, worktrees)) for branch in old_branches(repo)]
+	parked = manifest(repo).get("parked_branches") or {}
+	results = [(branch, "parked", f"parked ({parked[branch]})", []) if branch in parked else (branch, *advice(repo, branch, repos, worktrees)) for branch in old_branches(repo)]
 	current = wc.git(repo, "branch", "--show-current")
 	results = [r for r in results if not (r[0] == current and r[1] == "empty")]  # new work, nothing to finish
-	results += remote_only_results(repo, repos)
+	results += remote_only_results(repo, repos, parked)
+	for name in gone(repo, parked):
+		print(f"branch-check: warning: parked branch {name} is gone. Remove it from parked_branches in ai-coding.json.")
 	for branch, _, problem, commands in results:
 		print(f"{branch}: {problem}")
-		print("\n".join(f"  {command}" for command in commands))
+		for command in commands:
+			print(f"  {command}")
 	if not results:
 		print("branch-check: no old branches. Start the next issue.")
 		return 0
-	if all(kind == "open" for _, kind, _, _ in results):
-		print("\nbranch-check: only open pull requests. They do not block the next issue.")
+	if all(kind in ("open", "parked") for _, kind, _, _ in results):
+		print("\nbranch-check: only open pull requests or parked branches. They do not block the next issue.")
 		return 0
 	if any(kind == "merged" for _, kind, _, _ in results):
 		print("\nTo delete every merged branch in one step, the user runs: gh poi")
@@ -90,12 +97,22 @@ def advice(repo, branch, repos, worktrees):
 	return "merged", f"pull request #{merged[0]['number']} is merged", cleanup(branch, worktrees, remotes_with(repo, branch))
 
 
+def manifest(repo):
+	"""The repo policy ai-coding.json as a dict, or {} if the repo has none."""
+	path = Path(repo) / "ai-coding.json"
+	return json.loads(path.read_text()) if path.is_file() else {}
+
+
+def gone(repo, parked):
+	"""Parked branch names with no local branch and no origin/<name> ref."""
+	refs = set(wc.git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin").split())
+	return [name for name in parked if name not in refs and f"origin/{name}" not in refs]
+
+
 def base_ref(repo):
 	"""The base branch from ai-coding.json (else master or main), as origin/<name> or local <name>."""
-	manifest = Path(repo) / "ai-coding.json"
-	names = ["master", "main"]
-	if manifest.is_file() and json.loads(manifest.read_text()).get("base_branch"):
-		names = [json.loads(manifest.read_text())["base_branch"]]
+	base = manifest(repo).get("base_branch")
+	names = [base] if base else ["master", "main"]
 	for ref in [ref for name in names for ref in (f"origin/{name}", name)]:
 		if subprocess.run(["git", "-C", str(repo), "rev-parse", "--verify", "-q", ref], capture_output=True).returncode == 0:
 			return ref
@@ -133,14 +150,14 @@ def cleanup(branch, worktrees, remotes):
 	return commands
 
 
-def remote_only_results(repo, repos):
-	"""Remote branches with no local branch whose pull request is merged: delete them."""
+def remote_only_results(repo, repos, parked):
+	"""Remote branches with no local branch whose pull request is merged: delete them. Parked branches are skipped."""
 	local = set(wc.git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads").split())
 	results = []
 	for ref in wc.git(repo, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/remotes").splitlines():
 		short, head = ref.split()
 		remote, _, branch = short.partition("/")
-		if not branch or branch == "HEAD" or branch in local or LONG_LIVED.match(branch):
+		if not branch or branch == "HEAD" or branch in local or branch in parked or LONG_LIVED.match(branch):
 			continue
 		merged = [pr for name in repos for pr in wc.pull_requests(name, branch) if pr["state"] == "MERGED"]
 		if not merged or head not in {pr["headRefOid"] for pr in merged}:
