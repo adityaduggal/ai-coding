@@ -67,7 +67,7 @@ def init(repo, kind):
 	branch = git(repo, "symbolic-ref", "--short", "HEAD")
 	found = re.match(r"^version-(\d+)", branch)
 	base = found.group(0) if found else ("version-13" if kind == "frappe-app" else "master")
-	manifest = {"type": kind, "base_branch": base, "protected_branches": [base]}
+	manifest = {"type": kind, "base_branch": base, "protected_branches": [base], "parked_branches": {}}
 	files = {}
 	if kind == "frappe-app":
 		manifest["protected_branches"] = [base, base + "-hotfix"]
