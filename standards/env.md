@@ -28,7 +28,10 @@ Each repo (ai-coding, rigpl-erpnext, rohit-common) commits `ai-coding.json` at i
   "type": "frappe-app",
   "base_branch": "version-13",
   "protected_branches": ["version-13", "version-13-hotfix"],
-  "requirements": {"prod": "requirements.txt", "dev": "requirements-dev.txt"}
+  "requirements": {"prod": "requirements.txt", "dev": "requirements-dev.txt"},
+  "parked_branches": {
+    "docs/shopfloor-roadmap": "Shop-floor epic #304: keep out of version-13 until the user says go"
+  }
 }
 ```
 
@@ -38,6 +41,7 @@ Each repo (ai-coding, rigpl-erpnext, rohit-common) commits `ai-coding.json` at i
 | `base_branch` | Branch the work starts from. `BASE_BRANCH` in `.env` must equal it. |
 | `protected_branches` | Branches nobody works on or pushes to. Patterns such as `version-*` are allowed. ai-coding lists `master`. |
 | `requirements` | Frappe apps only: the file of production packages and the file of development packages |
+| `parked_branches` | Branches that stay unmerged on purpose, each with its reason. `scripts/branch-check.py` lists them and they do not block the next issue. Only the user adds a branch. The default is `{}`. |
 
 `python3 scripts/env-sync.py <repo> --init` writes the file (`--type tooling` for ai-coding).
 
