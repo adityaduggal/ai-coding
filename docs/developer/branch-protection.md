@@ -32,6 +32,21 @@ EOF
 For a Frappe app, protect `version-N-hotfix` and `version-N` the same way. Change
 the branch name in the URL.
 
+## Set it with a ruleset (one command)
+
+`scripts/gh-ruleset.py` applies the ruleset in `standards/ruleset.json`: a pull
+request, a passing `lint` check, no force-push, no deletion. The repo admin can
+bypass it only through a pull request, so a direct push is rejected. Run it
+again to update: it changes the ruleset with the same name.
+
+```sh
+python3 scripts/gh-ruleset.py --dry-run adityaduggal/ai-coding master   # show the JSON
+python3 scripts/gh-ruleset.py adityaduggal/ai-coding master
+python3 scripts/gh-ruleset.py <owner>/<app> version-13 version-13-hotfix
+```
+
+Use the ruleset or the branch protection above, not both.
+
 ## Check it
 
 ```sh
