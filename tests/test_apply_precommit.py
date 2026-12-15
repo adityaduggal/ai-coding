@@ -1,0 +1,85 @@
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("apply_precommit", ROOT / "scripts" / "apply-precommit.py")
+apply = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(apply)
+
+PYPROJECT = '[build-system]\nrequires = ["flit"]\n\n[tool.black]\nline-length = 99\n\n[tool.ruff]\nline-length = 1\n'
+
+
+def make_app(tmp, major="13"):
+	app = Path(tmp)
+	(app / ".env").write_text(f"FRAPPE_MAJOR={major}\nBASE_BRANCH=version-13\n")
+	(app / "pyproject.toml").write_text(PYPROJECT)
+	return app
+
+
+class ApplyPrecommitTest(unittest.TestCase):
+	def run_main(self, app, *extra):
+		return apply.main([str(app), *extra])
+
+	def test_second_run_changes_nothing(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			app = make_app(tmp)
+			self.assertEqual(self.run_main(app), 0)
+			first = {n: (app / n).read_text() for n in apply.build(app)}
+			self.run_main(app)
+			self.assertEqual(first, {n: (app / n).read_text() for n in first})
+			self.assertEqual(self.run_main(app, "--check"), 0)
+
+	def test_check_finds_a_hand_edit_and_writes_nothing(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			app = make_app(tmp)
+			self.run_main(app)
+			(app / ".editorconfig").write_text("edited\n")
+			self.assertEqual(self.run_main(app, "--check"), 1)
+			self.assertEqual((app / ".editorconfig").read_text(), "edited\n")
+
+	def test_frappe_only_values_are_gone(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			text = apply.build(make_app(tmp))[".pre-commit-config.yaml"]
+			for bad in ("frappe.*", "island-tests", "ci:", "additional_dependencies", "studio/", "'develop'"):
+				self.assertNotIn(bad, text)
+			self.assertIn("'version-13'", text)
+			self.assertIn("python: python3.12", text)
+			self.assertIn("id: gitleaks", text)
+			self.assertIn("commitlint", text)
+
+	def test_exclude_regex_has_no_empty_alternative(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			text = apply.build(make_app(tmp))[".pre-commit-config.yaml"]
+			self.assertNotIn("|\n            )$", text)
+
+	def test_overlay_does_not_repeat_a_base_ignore(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			text = apply.build(make_app(tmp))["pyproject.toml"]
+			self.assertEqual(text.count('"UP030"'), 1)
+
+	def test_ruff_gets_the_overlay_and_other_sections_stay(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			text = apply.build(make_app(tmp))["pyproject.toml"]
+			self.assertIn('target-version = "py38"', text)
+			self.assertIn('"UP007"', text)
+			self.assertIn("[build-system]", text)
+			self.assertIn("[tool.black]", text)
+			self.assertNotIn("line-length = 1\n", text)
+
+	def test_no_overlay_keeps_the_base_values(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			files = apply.build(make_app(tmp, major="16"))
+			self.assertIn('target-version = "py314"', files["pyproject.toml"])
+			self.assertNotIn("default_language_version", files[".pre-commit-config.yaml"])
+
+	def test_missing_env_value_exits(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			(Path(tmp) / ".env").write_text("FRAPPE_MAJOR=13\n")
+			with self.assertRaises(SystemExit):
+				apply.main([tmp])
+
+
+if __name__ == "__main__":
+	unittest.main()

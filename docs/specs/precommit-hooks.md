@@ -81,12 +81,11 @@ The test does not call the network.
 - [x] Write `tests/test_frappe_base.py`
 - [x] Add `docs/developer/precommit-base.md`: what the base is and how to bump it
 - [x] Check the base adds no hook of ours
+- [x] #17: `scripts/apply-precommit.py` with `--check`, and `standards/frappe/v13/overlay.json` (the #16 values)
 - [ ] Set status to `done` when #15 merges
 
 ## Open Questions
 
-- Where does the gitleaks hook merge into the config: as the last repos
-  of the file, or in a separate file that pre-commit includes? Decide in the
-  spec for #17. Nothing in #15 depends on it.
+- Decided in #17: the gitleaks hook is the last repo of the same file, and the script copies `.gitleaks.toml`.
 - Is `.eslintrc` needed? Frappe v16 may move to a flat config. It exists at
   the pinned commit, so we copy it. Check again at the next bump.

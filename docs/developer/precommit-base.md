@@ -36,3 +36,21 @@ git diff standards/frappe/base
 
 The script uses `gh api`. Commit the new files and `SOURCE.md` together. Read
 the diff for new upstream values that an overlay must change.
+
+## Apply to an app
+
+```sh
+python3 scripts/apply-precommit.py <app path>           # write the files
+python3 scripts/apply-precommit.py <app path> --check   # CI: exit 1 if a file differs
+```
+
+The script reads `FRAPPE_MAJOR` and `BASE_BRANCH` from the app `.env`. It merges
+the base with `standards/frappe/v<FRAPPE_MAJOR>/overlay.json` and writes
+`.pre-commit-config.yaml`, `.editorconfig`, `.eslintrc`, `.gitleaks.toml` and the
+`[tool.ruff*]` sections of `pyproject.toml`. Other `pyproject.toml` sections stay.
+It drops the frappe-only values (`files: "frappe.*"`, `island-tests`, `ci:`,
+the commitlint `additional_dependencies`), sets the branch, and adds the gitleaks
+hook. A second run writes no change. With no overlay for the major, only the base applies.
+
+`overlay.json` keys: `ruff.target-version`, `ruff.extend-ignore` (codes added to
+`ignore`), `precommit.default_language_version`.

@@ -48,7 +48,7 @@ class EnvPromptTest(unittest.TestCase):
 		text = self.hook()
 		self.assertIn("SITE", text)
 		self.assertIn("Do not change code", text)
-		self.assertIn("env-sync.py", text)
+		self.assertIn("sync-settings.py", text)
 
 	def test_failing_env_is_stated_on_every_prompt(self):
 		self.write_env(SITE="other.local")
@@ -56,7 +56,8 @@ class EnvPromptTest(unittest.TestCase):
 		self.assertIn("SITE", self.hook())
 
 	def test_missing_env_file_is_stated(self):
-		self.assertIn(".env", self.hook())
+		(self.repo / ".env").unlink()
+		self.assertIn(".env not found", self.hook())
 
 	def make_tooling_repo(self, branch):
 		repo = Path(self.tmp.name) / "tool"
@@ -65,6 +66,7 @@ class EnvPromptTest(unittest.TestCase):
 		(repo / ".pre-commit-config.yaml").write_text(envfixture.PRE_COMMIT)
 		(repo / "ai-coding.json").write_text(json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]}))
 		envfixture.git(repo, "init", "-q")
+		envfixture.write_gitignore(repo)
 		hook = repo / ".git" / "hooks" / "pre-commit"
 		hook.write_text("#!/bin/sh\n# pre-commit\n")
 		hook.chmod(0o755)

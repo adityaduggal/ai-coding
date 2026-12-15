@@ -131,6 +131,7 @@ class CrossRepoTest(unittest.TestCase):
 		(repo / ".pre-commit-config.yaml").write_text(envfixture.PRE_COMMIT)
 		(repo / "ai-coding.json").write_text(json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]}))
 		git(repo, "init", "-q")
+		envfixture.write_gitignore(repo)
 		hook = repo / ".git" / "hooks" / "pre-commit"
 		hook.write_text("#!/bin/sh\n# pre-commit\n")
 		hook.chmod(0o755)

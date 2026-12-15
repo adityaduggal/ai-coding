@@ -1,7 +1,11 @@
 """A fake frappe app repo and bench, shared by the env check tests."""
 import json
 import subprocess
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib"))
+import gitignore  # noqa: E402
 
 VALUES = {
 	"SITE": "dev.local", "FRAPPE_MAJOR": "13", "PYTHON_VERSION": "3.8", "NODE_VERSION": "14.21",
@@ -13,6 +17,10 @@ MANIFEST = {
 	"protected_branches": ["version-13", "version-13-hotfix"],
 	"requirements": {"prod": "requirements.txt", "dev": "requirements-dev.txt"},
 }
+def write_gitignore(repo):
+	(Path(repo) / ".gitignore").write_text(gitignore.block())
+
+
 def pre_commit_config(*ids):
 	"""A .pre-commit-config.yaml that the real pre-commit accepts and installs offline."""
 	return "repos:\n  - repo: local\n    hooks:\n" + "".join(
@@ -49,6 +57,7 @@ def build(base):
 	(repo / ".nvmrc").write_text("v14.21.3\n")
 	(repo / ".env.example").write_text("".join("%s=x\n" % k for k in ["BENCH_PATH", *VALUES]))
 	(repo / "ai-coding.json").write_text(json.dumps(MANIFEST))
+	write_gitignore(repo)
 	(repo / ".pre-commit-config.yaml").write_text(PRE_COMMIT)
 	(repo / "requirements.txt").write_text("frappe\n")
 	(repo / "requirements-dev.txt").write_text("ruff\n")

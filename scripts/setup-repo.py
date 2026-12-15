@@ -11,11 +11,12 @@ Steps, in order (issue #118):
 	4. lint config and commitlint.config.js         copied from standards/frappe/base and ai-coding
 	5. pre-commit install
 	6. Claude settings and skills                   sync-settings.py, sync-skills.py
-	7. check-env.py                                 its lines are what is left to do
+	7. .gitignore block (standards/gitignore.txt)   sync-gitignore.py
+	8. check-env.py                                 its lines are what is left to do
 
 An app needs --site (the site of its bench, for example dev-rigpl-v12). The
 branch is not set up here: make a gh issue, then branch <type>/<issue#>-<slug>
-(rules/gh-workflow.md). Type tooling (ai-coding) needs steps 1, 5 and 7 only.
+(rules/gh-workflow.md). Type tooling (ai-coding) needs steps 1, 5, 7 and 8 only.
 
 Prints one line for each step that changed something, then the check-env lines.
 Exits 0 when check-env.py is clean, 1 when it is not. Python 3.8, no
@@ -51,6 +52,10 @@ def init_files(repo, kind, site):
 	if all((repo / name).exists() for name in needed):
 		return []
 	return script("env-sync.py", *args)[1]
+
+
+def write_gitignore(repo):
+	return [l for l in script("sync-gitignore.py", repo)[1] if l.startswith(".gitignore:")]
 
 
 def make_env(repo):
@@ -114,7 +119,7 @@ def main(argv):
 	steps = [(init_files, (repo, kind, site))]
 	if kind == "frappe-app":
 		steps += [(make_env, (repo,)), (make_requirements_dev, (repo,)), (copy_lint_config, (repo,))]
-	steps += [(install_hooks, (repo,))]
+	steps += [(write_gitignore, (repo,)), (install_hooks, (repo,))]
 	if kind == "frappe-app":
 		steps += [(sync_claude, (repo,))]
 	for step, step_args in steps:

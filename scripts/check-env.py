@@ -20,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import env  # noqa: E402
+import gitignore  # noqa: E402
 
 REQUIRED = [
 	"BENCH_PATH", "SITE", "FRAPPE_MAJOR", "PYTHON_VERSION",
@@ -263,7 +264,7 @@ def failures(repo, allow_detached=False):
 	manifest, error = read_manifest(repo)
 	if error:
 		return [error]
-	lines = check_branch(manifest, repo, allow_detached) + check_pre_commit(manifest, repo) + check_commitlint(manifest, repo) + check_linters(manifest, repo)
+	lines = check_branch(manifest, repo, allow_detached) + check_pre_commit(manifest, repo) + check_commitlint(manifest, repo) + check_linters(manifest, repo) + gitignore.failures(repo)
 	if manifest["type"] == "frappe-app":
 		lines += check_requirements(manifest, repo) + env_failures(repo, manifest)
 	return lines

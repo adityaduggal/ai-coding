@@ -5,6 +5,7 @@ Four scripts keep a repo's environment and policy correct. `ai-coding.json` (com
 | Script | What it does |
 |---|---|
 | `scripts/env-sync.py <repo>` | Creates `.env` from `.env.example`, adds missing keys, reports extra keys, git-ignores `.env`. `--check` changes nothing. `--init [--site SITE]` writes `.env.example`, `.nvmrc` and `ai-coding.json` from the repo (`--type tooling`: the manifest only). SITE comes from `--site`, else a prompt, else the default `dev-rigpl-v12`. |
+| `scripts/sync-gitignore.py <repo> [--check]` | Writes the managed `.gitignore` block from `standards/gitignore.txt` (`.env`, `.env.*` but not `.env.example`, `*.pem`, `*.key`, `*.bak`). Lines outside the block stay. Reports a listed file that git tracks, with its `git rm --cached` command. `--check` writes nothing and exits 1 on a missing or stale block. `check-env.py` and CI run the same check, and the `forbid-secret-files` pre-commit hook (from `apply-precommit.py`) blocks a commit of such a file. |
 | `scripts/setup-repo.py <repo> [--site SITE]` | One command to set a repo up: the steps below, each skipped when done, then `check-env.py`. It creates `requirements-dev.txt`, copies the lint config and `commitlint.config.js`, runs `pre-commit install`, `sync-settings.py` and `sync-skills.py`. It does not make the issue or the branch. Exit 0 when `check-env.py` is clean. |
 | `scripts/check-env.py <repo>` | Compares each value with the real bench, site, frappe major, Python, `.nvmrc`, remote and base branch. Checks the policy: protected branches, issue-numbered branch, pre-commit installed, requirements files. One line per failure, nothing on success. |
 | `scripts/env-prompt.py` | Claude Code `UserPromptSubmit` hook. Runs the check before each message. |
@@ -69,6 +70,7 @@ The hook runs from `~/ai-coding` on `master`. Merge and pull ai-coding first. Th
 python3 ~/ai-coding/scripts/env-sync.py <app> --init    # writes .env.example and ai-coding.json
 # edit BENCH_PATH, SITE and the other values, then commit both
 python3 ~/ai-coding/scripts/env-sync.py <app>           # creates .env, git-ignores it
+python3 ~/ai-coding/scripts/sync-gitignore.py <app>     # never-commit files (.env, keys) in .gitignore
 python3 ~/ai-coding/scripts/sync-settings.py <app>      # writes the hook into .claude/settings.json
 python3 ~/ai-coding/scripts/check-env.py <app>          # prints nothing when .env is right
 ```
