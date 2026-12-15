@@ -14,6 +14,9 @@ A call is denied (exit 2) when every segment is one of: cat, head, tail,
 - a chain with any other command: `cd x && cat a && gh issue view 1`
 - `rtk bypass <command>`: the escape hatch
 
+The hook cannot see which tools the session has. When the Grep tool is missing,
+the deny message names the bounded pipe `grep ... | head -20`, which is allowed.
+
 If the hook itself fails, it allows the call and prints the error on stderr.
 
 Usage:
@@ -33,7 +36,9 @@ WRITING_FLAGS = {"find": {"-exec", "-execdir", "-delete", "-ok", "-fprint"}, "ta
 MESSAGE = (
 	"Do not read files with Bash (`%s`). Use Read (offset, limit), Grep (head_limit, "
 	"output_mode files_with_matches) or Glob: their calls are visible and limited. "
-	"If Bash is really needed, run it as `rtk bypass <command>`."
+	"If the Grep tool does not exist in this session, pipe a bounded search: "
+	"`grep -n <pattern> <file> | head -20`. "
+	"For any other Bash need, run it as `rtk bypass <command>`."
 )
 
 

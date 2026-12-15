@@ -27,6 +27,10 @@ class DenyBashReadsTest(unittest.TestCase):
 		for command in ["cat a.txt", "head -20 a.txt", "tail -n 5 a.txt", "sed -n '1,20p' a.txt", "grep -rn foo src", "rg foo", "ls -la", "find . -name '*.py'"]:
 			self.assertDenied(command)
 
+	def test_deny_message_names_bounded_grep_for_sessions_without_grep_tool(self):
+		self.assertIn("| head -20", run("grep -n foo a.txt").stderr)
+		self.assertAllowed("grep -n foo a.txt | head -20")
+
 	def test_chains_of_reads_are_denied(self):
 		self.assertDenied("cat a.txt && grep x b.txt")
 		self.assertDenied("cd /tmp; ls; cat a")
