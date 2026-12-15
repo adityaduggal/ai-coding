@@ -80,7 +80,7 @@ class LinterGateTest(unittest.TestCase):
 		self.assert_denied("pkg/a.py")
 
 	def test_exempt_files_are_editable(self):
-		for name in (".env", ".env.example", ".gitignore", ".nvmrc", "requirements.txt", "requirements-dev.txt", "LICENSE"):
+		for name in (".env", ".env.example", ".gitignore", ".nvmrc", "requirements.txt", "requirements-dev.txt", "LICENSE", ".eslintrc", ".eslintrc.json", ".prettierrc", "eslint.config.js"):
 			self.assert_allowed(name)
 
 	def test_paths_outside_the_repo_are_not_gated(self):
