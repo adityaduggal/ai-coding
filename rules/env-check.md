@@ -25,7 +25,7 @@ python3 scripts/check-env.py
    - `GIT_REMOTE` is a remote of the repo, and `GH_REPO` matches its URL.
    - If `BENCH_PATH` is wrong, the check reports only that and skips the bench checks.
 4. Check the repo policy in `ai-coding.json` (`standards/env.md`):
-   - The work branch is not protected, and is named `<type>/<issue#>-<slug>`. Make a gh issue first.
+   - The work branch is not protected, and is named `<type>/<issue#>-<slug>`. Make a gh issue first. A detached HEAD passes the prompt hook, so read-only work in a new job is not blocked. The edit gate still denies edits until the branch exists.
    - `BASE_BRANCH` equals `base_branch`.
    - `.pre-commit-config.yaml` exists and the pre-commit hook is installed.
    - The commitlint hook runs on a valid message. A hook that crashes blocks every commit.

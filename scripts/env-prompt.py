@@ -147,7 +147,7 @@ def setup_steps(repo):
 
 def message(repo, session):
 	parts = []
-	failed = check_env.failures(repo)
+	failed = check_env.failures(repo, allow_detached=True)
 	if failed:
 		parts.append(
 			"ENV CHECK FAILED (rules/env-check.md). Do not change code. Tell the user these lines and the fix:\n"
