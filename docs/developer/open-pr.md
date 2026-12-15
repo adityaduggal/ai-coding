@@ -11,7 +11,8 @@ On a push to any branch except `master`, `main` and `version-*`:
 1a. It skips the branch if the pusher has another open draft PR, and prints a notice. The user then adds the work to that draft, or opens a PR by hand. The agent never decides between the two (`rules/gh-workflow.md` step 5).
 2. The title is the subject of the first commit on the branch.
 3. The body is `.github/pull_request_template.md`, with `Closes #N` filled in
-   when the branch is named `<type>/<issue#>-<slug>`, then the commit list.
+   when the branch is named `<type>/<issue#>-<slug>` and for each `(#N)` in the commit
+   subjects (one `Closes` keyword for each issue, as GitHub needs), then the commit list.
 4. It opens a draft pull request against the default branch.
 
 ## One PR for several issues

@@ -162,9 +162,13 @@ Order matters. Each task is one commit, written test first.
 - [x] T24 Branch cleanup and the pre-PR question (#87): `scripts/pr-preview.py`,
   guard rule `gh-pr-create-ask`, hints for `delete_branch_on_merge` and `gh poi`,
   and the rule text in `rules/gh-workflow.md`.
-- [ ] T16 Models enforced (requirement 8): `scripts/sync-agents.py` writes
-  `.claude/agents/ai-large.md`, `ai-mid.md` and `ai-small.md` (model from
-  `models.yml`) into each repo, and the hook names the tier for the step.
+- [x] T16 Models enforced (requirement 8, #93): `scripts/sync-agents.py` writes
+  `~/.claude/agents/ai-large.md`, `ai-mid.md` and `ai-small.md` (model from
+  `models.yml`, provider `claude`). A `SessionStart` hook runs it and names the
+  tier subagents. Checked first with `find-existing.py`: gearbox (17 stars),
+  claude-router (8) and others route by guessing the task; none reads our
+  `models.yml`, where the tier of each step is already set. So a 60-line script.
+  One global directory, not one per repo: the agents are the same everywhere.
 - [ ] T17 Micro-commits (requirement 9): a guard rule that asks before a
   commit that stages more than N files or lines. Pick N from the atomic
   commits standard.
