@@ -100,6 +100,19 @@ class CrossRepoTest(unittest.TestCase):
 		self.assertEqual(self.guard("--check", "sed s/a/b/ %s" % target, self.other)[0], ALLOW)
 		self.assertEqual(self.guard("--check", "echo x > %s" % (self.app / ".env"), self.other)[0], ALLOW)
 
+	def test_bash_writes_get_the_linter_check(self):
+		html, notes = self.app / "pkg" / "a.html", self.app / "pkg" / "notes.txt"
+		for command in ("echo x > %s" % html, "sed -i s/a/b/ %s" % html, "echo x | tee %s" % notes):
+			code, out = self.guard("--check", command, self.other)
+			self.assertEqual(code, DENY, command)
+			self.assertIn("linter", out)
+
+	def test_bash_writes_with_a_linter_or_exempt_pass(self):
+		for name in ("a.py", "patches.txt", "modules.txt", "x.csv"):
+			target = self.app / "pkg" / name
+			self.assertEqual(self.guard("--check", "echo x > %s" % target, self.other)[0], ALLOW, name)
+		self.assertEqual(self.guard("--check", "echo x > /tmp/out.html", self.app)[0], ALLOW)
+
 	def test_bench_rules_work_in_a_folder_without_settings(self):
 		for command in (
 			"bench --site dev.local migrate",

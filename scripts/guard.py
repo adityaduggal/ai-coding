@@ -285,7 +285,7 @@ def check_command(command, cwd):
 		if seg:
 			hits += [rule for rule in rules if rule_fires(rule, seg, target)]
 		for path in bash_write_targets(seg, written):
-			hits += edit_hits(path, here, only={"env-check"})
+			hits += edit_hits(path, here, only={"env-check", "linter-defined"})
 	return decide(hits)
 
 
