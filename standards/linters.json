@@ -1,5 +1,5 @@
 {
-	"_doc": "Which pre-commit hook lints each file type. The guard denies an edit to a file when the repo's .pre-commit-config.yaml has none of the hook ids for its extension. 'builtin' means ai-coding lints it (md size caps in env-prompt.py and CI). 'exempt' are file name patterns that need no linter. To allow a new file type, add a linter hook to the app and add its extension here. See docs/developer/guardrails.md.",
+	"_doc": "Which pre-commit hook lints each file type. The guard denies an edit to a file when the repo's .pre-commit-config.yaml has none of the hook ids for its extension. 'builtin' means ai-coding lints it (md size caps in env-prompt.py and CI). 'exempt' are file name patterns that need no linter: the setup files, patches.txt and modules.txt (a patch cannot be registered otherwise), translation .csv, .svg images and setup.cfg. Other types with no entry (.txt, .cfg, .xml) stay denied until a linter is added. To allow a new file type, add a linter hook to the app and add its extension here. See docs/developer/guardrails.md.",
 	"extensions": {
 		".py": ["ruff"],
 		".js": ["eslint"],
@@ -14,5 +14,5 @@
 		".yaml": ["check-yaml"],
 		".md": ["builtin"]
 	},
-	"exempt": [".env", ".env.*", ".gitignore", ".gitattributes", ".nvmrc", "LICENSE*", "requirements*.txt", "*.lock"]
+	"exempt": [".env", ".env.*", ".gitignore", ".gitattributes", ".nvmrc", "LICENSE*", "requirements*.txt", "*.lock", ".pre-commit-config.yaml", "ai-coding.json", "patches.txt", "modules.txt", "*.csv", "*.svg", "setup.cfg"]
 }

@@ -29,5 +29,7 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
           tar xzf gitleaks.tar.gz gitleaks
           sudo mv gitleaks /usr/local/bin/
+      - name: Install pre-commit (the env check runs install-hooks)
+        run: python3 -m pip install pre-commit
       - name: Unit tests
         run: python3 -m unittest discover -s tests

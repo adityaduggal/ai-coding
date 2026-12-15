@@ -13,6 +13,7 @@ AI rules for working with code in this repo and the repos that use it.
 - Every change: gh issue, branch, micro-commits, PR, user merges, cleanup (`rules/gh-workflow.md`).
 - Commits, branch names, labels: `standards/GIT-STANDARDS.md`.
 - Branches: `rules/git-branches.md`. Tokens: `rules/token-savings.md`.
+- Session names start with `aic-`, `rig-` or `rc-` by repo (`rules/session-names.md`).
 - Deterministic task: write a script, not a skill (`rules/scripts-over-skills.md`).
 - Before you build a skill, script or action, search for an existing one: `rules/reuse-first.md`.
 - Session start: `scripts/sync-repos.py` runs as a hook. GitHub SSH and commit summary: `docs/developer/env-check.md`.

@@ -58,6 +58,28 @@ class EnvPromptTest(unittest.TestCase):
 	def test_missing_env_file_is_stated(self):
 		self.assertIn(".env", self.hook())
 
+	def make_tooling_repo(self, branch):
+		repo = Path(self.tmp.name) / "tool"
+		(repo / "scripts").mkdir(parents=True)
+		(repo / "scripts" / "guard.py").write_text("")
+		(repo / ".pre-commit-config.yaml").write_text(envfixture.PRE_COMMIT)
+		(repo / "ai-coding.json").write_text(json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]}))
+		envfixture.git(repo, "init", "-q")
+		hook = repo / ".git" / "hooks" / "pre-commit"
+		hook.write_text("#!/bin/sh\n# pre-commit\n")
+		hook.chmod(0o755)
+		envfixture.git(repo, "symbolic-ref", "HEAD", "refs/heads/" + branch)
+		return repo
+
+	def test_tooling_repo_on_a_protected_branch_is_a_failure(self):
+		text = self.hook(cwd=self.make_tooling_repo("master"))
+		self.assertIn("Do not change code", text)
+		self.assertIn("branch master is protected", text)
+
+	def test_tooling_repo_with_good_branch_has_no_failure(self):
+		text = self.hook(cwd=self.make_tooling_repo("docs/1-x"))
+		self.assertNotIn("Do not change code", text)
+
 	def test_good_env_says_no_failure(self):
 		self.assertNotIn("Do not change code", self.hook())
 

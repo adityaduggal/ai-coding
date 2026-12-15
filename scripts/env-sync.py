@@ -3,9 +3,11 @@
 
 Usage:
 	env-sync.py [repo] [--check]    add missing keys to .env, report extra keys
-	env-sync.py [repo] --init [--type tooling]
-	                                write .env.example and ai-coding.json from the repo
+	env-sync.py [repo] --init [--type tooling] [--site SITE]
+	                                write .env.example, .nvmrc and ai-coding.json from the repo
 	                                (GH_REPO, remote, branch). Type tooling: manifest only.
+	                                SITE comes from --site, else a prompt on a terminal,
+	                                else the default dev-rigpl-v12.
 
 Sync: creates .env from the example when it is missing, appends each key that
 is missing (with the example value, which you then review), keeps your own
@@ -14,8 +16,8 @@ change, and nothing when .env is in step. --check changes nothing and exits 1
 when it would change something.
 
 Init: for an app that has no .env.example or ai-coding.json yet. It never overwrites one.
-Values that depend on the machine (BENCH_PATH, SITE) are the v13 defaults:
-edit them, then commit the file.
+Values that depend on the machine (BENCH_PATH, SITE) are the v13 defaults,
+and SITE is the one you give: edit them, then commit the file.
 
 Python 3.8, no third-party dependencies.
 """
@@ -61,7 +63,18 @@ def detect_remote(repo):
 	return "origin", "OWNER/NAME"
 
 
-def init(repo, kind):
+def ask_site(site):
+	"""SITE from --site, else a prompt on a terminal, else the default."""
+	if site:
+		return site
+	default = dict(DEFAULTS)["SITE"]
+	if sys.stdin.isatty():
+		return input("SITE for this app's bench [%s]: " % default).strip() or default
+	print("SITE not given: using %s. Pass --site <site> to set it" % default)
+	return default
+
+
+def init(repo, kind, site=None):
 	"""Write .env.example (frappe-app only) and ai-coding.json. Existing files stay."""
 	remote, gh_repo = detect_remote(repo)
 	branch = git(repo, "symbolic-ref", "--short", "HEAD")
@@ -72,9 +85,13 @@ def init(repo, kind):
 	if kind == "frappe-app":
 		manifest["protected_branches"] = [base, base + "-hotfix"]
 		manifest["requirements"] = {"prod": "requirements.txt", "dev": "requirements-dev.txt"}
+		site = ask_site(site) if not (repo / ".env.example").exists() else site
 		values = dict(DEFAULTS, FRAPPE_MAJOR=found.group(1) if found else "13", GH_REPO=gh_repo, GIT_REMOTE=remote, BASE_BRANCH=base)
+		if site:
+			values["SITE"] = site
 		order = [k for k, _ in DEFAULTS] + ["GH_REPO", "GIT_REMOTE", "BASE_BRANCH"]
 		files[".env.example"] = "".join("%s=%s\n" % (k, values[k]) for k in order)
+		files[".nvmrc"] = values["NODE_VERSION"] + "\n"
 	files["ai-coding.json"] = json.dumps(manifest, indent=2) + "\n"
 	missing = {name: text for name, text in files.items() if not (repo / name).exists()}
 	if not missing:
@@ -121,10 +138,11 @@ def sync(repo, check):
 
 
 def main(argv):
-	args = [a for i, a in enumerate(argv[1:], 1) if not a.startswith("--") and argv[i - 1] != "--type"]
+	args = [a for i, a in enumerate(argv[1:], 1) if not a.startswith("--") and argv[i - 1] not in ("--type", "--site")]
 	repo = Path(args[0] if args else ".").resolve()
 	if "--init" in argv:
-		return init(repo, argv[argv.index("--type") + 1] if "--type" in argv else "frappe-app")
+		kind = argv[argv.index("--type") + 1] if "--type" in argv else "frappe-app"
+		return init(repo, kind, argv[argv.index("--site") + 1] if "--site" in argv else None)
 	return sync(repo, "--check" in argv)
 
 

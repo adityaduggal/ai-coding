@@ -28,6 +28,16 @@ class CheckEnvTest(unittest.TestCase):
 	def write_manifest(self, **overrides):
 		(self.repo / "ai-coding.json").write_text(json.dumps({**MANIFEST, **overrides}))
 
+	def fake_pre_commit(self, body):
+		"""Put a fake `pre-commit` first on PATH. Returns the env for a run."""
+		fake = Path(self.tmp.name) / "fakebin"
+		fake.mkdir(exist_ok=True)
+		(fake / "pre-commit").write_text("#!/bin/sh\n" + body)
+		(fake / "pre-commit").chmod(0o755)
+		env = {k: v for k, v in os.environ.items() if k not in VALUES and k != "BENCH_PATH"}
+		env["PATH"] = str(fake) + os.pathsep + env["PATH"]
+		return env
+
 	def run_check(self):
 		env = {k: v for k, v in os.environ.items() if k not in VALUES and k != "BENCH_PATH"}
 		return subprocess.run([sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env)
@@ -181,6 +191,21 @@ class CheckEnvTest(unittest.TestCase):
 		self.assertEqual(result.returncode, 1, result.stdout)
 		self.assertIn("commitlint: the hook fails", result.stdout)
 		self.assertIn("Cannot find package x", result.stdout)
+
+	# linters must be installed and work
+
+	def test_linter_hooks_that_cannot_be_installed_are_a_failure(self):
+		env = self.fake_pre_commit("echo 'An error has occurred: InvalidConfigError'\nexit 1\n")
+		result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env)
+		self.assertEqual(result.returncode, 1, result.stdout)
+		self.assertIn("linters: pre-commit install-hooks fails", result.stdout)
+		self.assertIn("InvalidConfigError", result.stdout)
+
+	def test_no_linter_hooks_in_the_config_is_not_checked(self):
+		(self.repo / ".pre-commit-config.yaml").write_text("repos: []\n")
+		env = self.fake_pre_commit("exit 1\n")
+		result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env)
+		self.assertEqual(result.stdout, "")
 
 	# requirements for prod and dev
 

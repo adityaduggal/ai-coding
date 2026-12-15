@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Claude Code UserPromptSubmit hook: check the environment before each message.
 
-Only a frappe-app repo is checked. Silent when all is well.
+Only a frappe-app or tooling (ai-coding) repo is checked. Silent when all is well.
 
 - Major: `check-env.py` fails. The agent sees the failures on every prompt,
   and is told to stop and tell the user. The guard also denies edits. When
@@ -174,7 +174,7 @@ def main():
 	if not out or out.returncode != 0:
 		return 0
 	repo = Path(out.stdout.strip())
-	if "frappe-app" not in layers.resolve(repo):
+	if not {"frappe-app", "tooling"} & set(layers.resolve(repo)):
 		return 0
 	text = message(repo, data.get("session_id", ""))
 	if text:

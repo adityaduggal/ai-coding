@@ -1,6 +1,9 @@
 {
-	"_doc": "How scripts decide which layers apply to a repo. Used by sync-skills.py and the guardrails. See docs/developer/layers.md.",
+	"_doc": "How scripts decide which layers apply to a repo. Used by sync-skills.py and the guardrails. 'tooling' is ai-coding itself. See docs/developer/layers.md.",
 	"types": {
+		"tooling": {
+			"detect_any": ["scripts/guard.py"]
+		},
 		"frappe-app": {
 			"detect_any": ["hooks.py", "*/hooks.py"],
 			"version": {

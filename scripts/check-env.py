@@ -201,6 +201,27 @@ def check_commitlint(manifest, repo):
 	return ["commitlint: the hook fails on a valid message (%s). Fix it, then run pre-commit clean (docs/developer/env-check.md)" % detail]
 
 
+def check_linters(manifest, repo):
+	"""The linter hooks that standards/linters.json names must install: a hook that cannot run lets bad files through."""
+	config = Path(repo) / ".pre-commit-config.yaml"
+	if not config.is_file():
+		return []
+	text = config.read_text()
+	known = json.loads((ROOT / "standards" / "linters.json").read_text())["extensions"]
+	ids = {hook for hooks in known.values() for hook in hooks if hook != "builtin"}
+	if not any(re.search(r"\bid:\s*%s\s*$" % re.escape(hook), text, re.M) for hook in ids):
+		return []
+	try:
+		result = subprocess.run(["pre-commit", "install-hooks"], cwd=repo, capture_output=True, text=True, timeout=120)
+	except (OSError, subprocess.TimeoutExpired) as error:
+		return ["linters: cannot run pre-commit install-hooks (%s): fix pre-commit, then run it" % error]
+	if result.returncode == 0:
+		return []
+	lines = [l.strip() for l in (result.stdout + result.stderr).splitlines() if l.strip()]
+	detail = next((l for l in lines if "error" in l.lower()), lines[0] if lines else "exit %d" % result.returncode)
+	return ["linters: pre-commit install-hooks fails (%s). Fix .pre-commit-config.yaml or the network, then run pre-commit install-hooks" % detail]
+
+
 def check_requirements(manifest, repo):
 	lines = []
 	for kind in ("prod", "dev"):
@@ -238,7 +259,7 @@ def failures(repo):
 	manifest, error = read_manifest(repo)
 	if error:
 		return [error]
-	lines = check_branch(manifest, repo) + check_pre_commit(manifest, repo) + check_commitlint(manifest, repo)
+	lines = check_branch(manifest, repo) + check_pre_commit(manifest, repo) + check_commitlint(manifest, repo) + check_linters(manifest, repo)
 	if manifest["type"] == "frappe-app":
 		lines += check_requirements(manifest, repo) + env_failures(repo, manifest)
 	return lines
