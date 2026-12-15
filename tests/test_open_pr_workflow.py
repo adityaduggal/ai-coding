@@ -9,7 +9,9 @@ WORKFLOW = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "o
 TEMPLATE = "## Linked issue\n\nCloses #\n\n## Doc impact\n"
 FAKE_GH = """#!/bin/sh
 echo "$@" >> "$GHLOG"
-if [ "$1 $2" = "pr list" ]; then printf "%s" "$PRS"; fi
+if [ "$1 $2" = "pr list" ]; then
+  case "$*" in *--draft*) printf "%s" "$DRAFTS" ;; *) printf "%s" "$PRS" ;; esac
+fi
 if [ "$1 $2" = "pr create" ]; then echo https://example.test/pull/5; fi
 """
 
@@ -53,12 +55,12 @@ class OpenPrWorkflowTest(unittest.TestCase):
 	def tearDown(self):
 		self.tmp.cleanup()
 
-	def run_job(self, prs, branch="feat/12-x"):
+	def run_job(self, prs, branch="feat/12-x", drafts=""):
 		self.log.write_text("")
 		env = dict(
 			os.environ,
 			PATH=f"{Path(self.tmp.name) / 'bin'}:{os.environ['PATH']}",
-			GHLOG=str(self.log), RUNNER_TEMP=self.tmp.name, BRANCH=branch, BASE="main", PRS=prs,
+			GHLOG=str(self.log), RUNNER_TEMP=self.tmp.name, BRANCH=branch, BASE="main", PRS=prs, DRAFTS=drafts, GITHUB_ACTOR="me",
 		)  # fmt: skip
 		result = subprocess.run(["bash", "-e", str(self.script)], cwd=self.repo, env=env, capture_output=True, text=True)
 		self.assertEqual(result.returncode, 0, result.stderr)
@@ -85,6 +87,9 @@ class OpenPrWorkflowTest(unittest.TestCase):
 		git(self.repo, "checkout", "-q", "-b", "chore/no-issue")
 		self.run_job("", branch="chore/no-issue")
 		self.assertIn("Closes #\n", (Path(self.tmp.name) / "body.md").read_text())
+
+	def test_another_open_draft_of_the_pusher_means_no_new_pr(self):
+		self.assertNotIn("pr create", self.run_job("", drafts="9"))
 
 	def test_existing_pr_in_any_state_is_left_alone(self):
 		self.assertNotIn("pr create", self.run_job("7"))

@@ -23,7 +23,7 @@ the rules of its layers (`docs/developer/layers.md`): every repo gets
 | global | `bench run-tests` without `--skip-before-tests` (it deletes data), and `bench migrate`, `backup`, `reinstall`, `restore`, `drop-site`, `update` | deny |
 | tooling | edit a file in ai-coding while `check-env.py` fails (wrong branch or manifest) | deny |
 | frappe-app | edit a file in the repo while `check-env.py` fails (`.env` and `.env.example` stay editable) | deny |
-| frappe-app | edit a file when no linter covers its type (`standards/linters.json`) | deny |
+| frappe-app | edit a file when no linter covers its type (`standards/linters.json`). Linter config files (`.eslintrc`, `.eslintrc.json`, `.prettierrc`, `eslint.config.*`) are exempt | deny |
 
 The guard keeps only the rules that need more than a command pattern: the
 current branch, a check script, a path or a scan. Plain "never run X" rules are

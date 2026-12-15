@@ -80,6 +80,14 @@ class EnvPromptTest(unittest.TestCase):
 		text = self.hook(cwd=self.make_tooling_repo("docs/1-x"))
 		self.assertNotIn("Do not change code", text)
 
+	def test_detached_head_is_no_failure_for_a_prompt(self):
+		repo = self.make_tooling_repo("docs/1-x")
+		envfixture.git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
+		envfixture.git(repo, "checkout", "-q", "--detach")
+		self.assertNotIn("Do not change code", self.hook(cwd=repo))
+		result = subprocess.run([sys.executable, str(ROOT / "scripts" / "check-env.py"), str(repo)], capture_output=True, text=True)
+		self.assertIn("(detached HEAD) has no issue number", result.stdout)
+
 	def test_good_env_says_no_failure(self):
 		self.assertNotIn("Do not change code", self.hook())
 

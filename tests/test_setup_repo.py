@@ -1,3 +1,4 @@
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -71,6 +72,17 @@ class SetupRepoTest(unittest.TestCase):
 		again = self.run_script(SETUP, self.repo, "--site", "dev.local")
 		self.assertEqual(again.returncode, 0, again.stdout)
 		self.assertNotIn("created", again.stdout)
+
+	def test_eslintrc_gets_the_app_namespace_global(self):
+		repo = self.repo.parent / "rigpl-erpnext"
+		repo.mkdir()
+		spec = importlib.util.spec_from_file_location("setup_repo", SETUP)
+		module = importlib.util.module_from_spec(spec)
+		spec.loader.exec_module(module)
+		module.copy_lint_config(repo)
+		eslintrc = (repo / ".eslintrc").read_text()
+		self.assertIn('"globals": {\n\t\t"rigpl_erpnext": true,\n\t\t"frappe": true', eslintrc)
+		self.assertEqual(eslintrc.count("rigpl_erpnext"), 1)
 
 	def test_guard_allows_setup_files_and_names_the_command(self):
 		def guard(path):

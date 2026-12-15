@@ -23,6 +23,7 @@ If the guard itself fails, it allows the action and prints the error on
 stderr, so a bug cannot lock the agent out.
 """
 import fnmatch
+import importlib.util
 import json
 import os
 import re
@@ -212,7 +213,16 @@ def check_old_branches(seg, cwd):
 	return result.returncode == 1
 
 
+def check_open_drafts(seg, cwd):
+	"""Fire when the user has an open draft PR other than this branch's. If gh cannot run, do not fire."""
+	spec = importlib.util.spec_from_file_location("pr_preview", ROOT / "scripts" / "pr-preview.py")
+	module = importlib.util.module_from_spec(spec)
+	spec.loader.exec_module(module)
+	return bool(module.draft_lines(str(cwd), current_branch(cwd)))
+
+
 CHECKS = {
+	"open-drafts": check_open_drafts,
 	"old-branches": check_old_branches,
 	"worktree-merged": check_worktree_merged,
 	"paths-outside-temp": check_paths_outside_temp,
