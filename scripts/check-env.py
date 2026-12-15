@@ -152,9 +152,13 @@ def branch_of(repo):
 	return run(["git", "symbolic-ref", "--short", "-q", "HEAD"], repo) or ""
 
 
-def check_branch(manifest, repo):
-	"""Work happens on a short-lived branch named <type>/<issue#>-<slug>, never on a protected branch."""
+def check_branch(manifest, repo, allow_detached=False):
+	"""Work happens on a short-lived branch named <type>/<issue#>-<slug>, never on a protected branch.
+
+	allow_detached: the prompt hook passes it, so a read-only prompt in a new job passes. The edit gate does not."""
 	branch = branch_of(repo)
+	if allow_detached and not branch:
+		return []
 	if any(fnmatch.fnmatch(branch, pattern) for pattern in manifest["protected_branches"]):
 		return ["branch %s is protected: make a gh issue, then branch <type>/<issue#>-<slug> from %s" % (branch, manifest["base_branch"])]
 	if not ISSUE_BRANCH.match(branch):
@@ -254,12 +258,12 @@ def env_failures(repo, manifest):
 	return lines
 
 
-def failures(repo):
+def failures(repo, allow_detached=False):
 	repo = Path(repo)
 	manifest, error = read_manifest(repo)
 	if error:
 		return [error]
-	lines = check_branch(manifest, repo) + check_pre_commit(manifest, repo) + check_commitlint(manifest, repo) + check_linters(manifest, repo)
+	lines = check_branch(manifest, repo, allow_detached) + check_pre_commit(manifest, repo) + check_commitlint(manifest, repo) + check_linters(manifest, repo)
 	if manifest["type"] == "frappe-app":
 		lines += check_requirements(manifest, repo) + env_failures(repo, manifest)
 	return lines

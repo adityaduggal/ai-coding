@@ -69,11 +69,19 @@ def make_requirements_dev(repo):
 	return ["created %s" % name]
 
 
+def add_namespace_global(eslintrc, namespace):
+	"""The app namespace (frappe.provide) is a global: without it eslint reports no-undef (issue #128)."""
+	text = eslintrc.read_text()
+	eslintrc.write_text(text.replace('"globals": {\n', '"globals": {\n\t\t"%s": true,\n' % namespace, 1))
+
+
 def copy_lint_config(repo):
 	lines = []
 	for source in LINT_FILES:
 		if not (repo / source.name).exists() and source.is_file():
 			shutil.copy(source, repo / source.name)
+			if source.name == ".eslintrc":
+				add_namespace_global(repo / source.name, repo.name.replace("-", "_"))
 			lines.append("created %s from %s" % (source.name, source.parent.relative_to(ROOT) if source.parent != ROOT else "ai-coding"))
 	return lines
 

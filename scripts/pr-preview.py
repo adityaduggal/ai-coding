@@ -123,7 +123,10 @@ def main(argv):
 		print(line)
 	drafts = draft_lines(repo, branch)
 	print("\n".join(drafts))
-	print("Ask the user: include anything else in this PR (other files, tests, docs, linked issues)%s, or go ahead? Create the PR with gh pr create --draft after the answer." % (", or add this work to an open draft PR above" if drafts else ""))
+	if drafts:
+		print("Open draft PR(s) exist: do not create a new PR. Ask the user: add this work to one of them, or create a new PR? Create a new PR only after the user says so.")
+	else:
+		print("Ask the user: include anything else in this PR (other files, tests, docs, linked issues), or go ahead? Create the PR with gh pr create --draft after the answer.")
 	return 0
 
 
