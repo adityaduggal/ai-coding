@@ -203,6 +203,7 @@ class CheckEnvTest(unittest.TestCase):
 
 	def test_no_linter_hooks_in_the_config_is_not_checked(self):
 		(self.repo / ".pre-commit-config.yaml").write_text("repos: []\n")
+		envfixture.write_gitignore(self.repo)
 		env = self.fake_pre_commit("exit 1\n")
 		result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env)
 		self.assertEqual(result.stdout, "")
@@ -232,6 +233,7 @@ class ToolingRepoTest(unittest.TestCase):
 		self.repo = Path(self.tmp.name)
 		for args in (("init", "-q"), ("config", "user.email", "t@example.com"), ("config", "user.name", "t")):
 			git(self.repo, *args)
+		envfixture.write_gitignore(self.repo)
 		(self.repo / "ai-coding.json").write_text(json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]}))
 		(self.repo / ".pre-commit-config.yaml").write_text("repos: []\n")
 		hook = self.repo / ".git" / "hooks" / "pre-commit"

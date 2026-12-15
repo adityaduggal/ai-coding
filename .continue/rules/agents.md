@@ -14,6 +14,7 @@ AI rules for working with code in this repo and the repos that use it.
 - Frappe apps: `rules/frappe-rules.md`. It says which vendored file to read for each task.
 - Every change: gh issue, branch, micro-commits, PR, user merges, cleanup (`rules/gh-workflow.md`).
 - Commits, branch names, labels: `standards/GIT-STANDARDS.md`.
+- Never commit `.env`, keys or backups: `standards/gitignore.txt`, applied by `scripts/sync-gitignore.py`.
 - Branches: `rules/git-branches.md`. Tokens: `rules/token-savings.md`.
 - Session names start with `aic-`, `rig-` or `rc-` by repo (`rules/session-names.md`).
 - Deterministic task: write a script, not a skill (`rules/scripts-over-skills.md`).

@@ -30,6 +30,18 @@ GITLEAKS_HOOK = """
 """
 
 
+FORBID_HOOK = """
+  - repo: local
+    hooks:
+      - id: forbid-secret-files
+        name: Never commit .env, keys or backups (standards/gitignore.txt)
+        language: fail
+        entry: Remove the file from the index with git rm --cached
+        files: '(^|/)\\.env(\\..*)?$|\\.(pem|key|bak)$'
+        exclude: '(^|/)\\.env\\.example$'
+"""
+
+
 def build(app, root=ROOT):
 	"""Return {relative path: text} for every file the app should have."""
 	values = env.require(app, ["FRAPPE_MAJOR", "BASE_BRANCH"])
@@ -64,7 +76,7 @@ def precommit(text, branch, overlay):
 	version = overlay.get("default_language_version")
 	if version:
 		text = text.replace("\n\nrepos:", f"\ndefault_language_version:\n  python: {version}\n\nrepos:", 1)
-	return text.rstrip("\n") + "\n" + GITLEAKS_HOOK
+	return text.rstrip("\n") + "\n" + GITLEAKS_HOOK + FORBID_HOOK
 
 
 def drop_block(text, start, end):
