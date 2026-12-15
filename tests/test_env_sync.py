@@ -92,6 +92,7 @@ class EnvSyncTest(unittest.TestCase):
 		self.assertEqual(manifest["base_branch"], "version-14")
 		self.assertEqual(manifest["protected_branches"], ["version-14", "version-14-hotfix"])
 		self.assertEqual(manifest["requirements"], {"prod": "requirements.txt", "dev": "requirements-dev.txt"})
+		self.assertEqual(manifest["parked_branches"], {})
 
 	def test_init_keeps_existing_files_and_writes_the_missing_one(self):
 		(self.repo / ".env.example").write_text(EXAMPLE)

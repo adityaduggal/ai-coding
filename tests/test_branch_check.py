@@ -174,6 +174,35 @@ class BranchCheckTest(unittest.TestCase):
 		self.set_prs("feat/9-m", [{"number": 14, "state": "MERGED", "headRefOid": head}])
 		self.assertIn("gh poi", self.run_check().stdout)
 
+	def park(self, parked):
+		(self.repo / "ai-coding.json").write_text(json.dumps({"base_branch": "main", "parked_branches": parked}))
+
+	def test_parked_branch_with_commits_does_not_block(self):
+		self.branch("docs/roadmap")
+		self.commit_on("docs/roadmap", "r.txt")
+		self.park({"docs/roadmap": "epic #304: keep out of main"})
+		result = self.run_check()
+		self.assertEqual(result.returncode, 0, result.stdout)
+		self.assertIn("docs/roadmap: parked (epic #304: keep out of main)", result.stdout)
+		self.assertNotIn("gh pr create", result.stdout)
+
+	def test_parked_branch_does_not_hide_a_stuck_branch(self):
+		self.branch("docs/roadmap")
+		self.commit_on("docs/roadmap", "r.txt")
+		self.branch("feat/14-n")
+		self.commit_on("feat/14-n", "n.txt")
+		self.park({"docs/roadmap": "later"})
+		result = self.run_check()
+		self.assertEqual(result.returncode, 1)
+		self.assertIn("parked (later)", result.stdout)
+		self.assertIn("gh pr create --draft --head feat/14-n", result.stdout)
+
+	def test_gone_parked_branch_gets_a_warning(self):
+		self.park({"docs/old": "done"})
+		result = self.run_check()
+		self.assertEqual(result.returncode, 0, result.stdout)
+		self.assertIn("parked branch docs/old is gone", result.stdout)
+
 	def test_squash_merged_commits_before_the_merge_are_not_listed(self):
 		self.branch("feat/13-p")
 		self.commit_on("feat/13-p", "p1.txt")

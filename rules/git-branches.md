@@ -89,9 +89,9 @@ python3 scripts/branch-check.py
   (`gh extension install seachicken/gh-poi`; try `gh poi --dry-run` first). It
   finds squash-merged branches through their pull requests and skips the active
   branch. The agent does not run it: deleting branches is the user's action.
-- Exit 0 means no old branch is left, or only branches with an open PR remain:
-  start the next issue. Exit 1 means stop and hand the commands to the user.
-  An open PR never blocks.
+- Exit 0 means no old branch is left, or only branches with an open PR or
+  parked branches remain: start the next issue. Exit 1 means stop and hand the
+  commands to the user. An open PR never blocks.
 - **Hard stop.** While the check exits 1, the guard denies
   `git checkout -b`, `git switch -c`, `git worktree add` and `git branch <name>`.
   Do not look for another way to start a branch. Give the user the commands.
@@ -105,6 +105,12 @@ python3 scripts/branch-check.py
   merged PR head.
 - An empty branch (no PR and no commits of its own) is listed with delete
   commands. The branch you work on is not listed while it is empty.
+- A branch that must stay unmerged on purpose goes in `parked_branches` in
+  `ai-coding.json`, with a reason (`standards/env.md`). The check prints it as
+  `<branch>: parked (<reason>)`, with no commands, and it does not block.
+  Only the user adds a branch to the list. Do not merge a parked branch or
+  mark its PR ready. When a parked branch is gone, the check prints a
+  warning: remove it from the list.
 
 ## Clean up from a second terminal
 
