@@ -56,18 +56,18 @@ class LinterGateTest(unittest.TestCase):
 
 	def test_html_needs_a_jinja_aware_linter_not_prettier(self):
 		self.assert_denied("pkg/templates/a.html", "djlint")
-		(self.repo / ".pre-commit-config.yaml").write_text("repos:\n  - hooks:\n      - id: djlint-jinja\n")
+		(self.repo / ".pre-commit-config.yaml").write_text(envfixture.pre_commit_config("djlint-jinja"))
 		self.assert_allowed("pkg/templates/a.html")
 
 	def test_ts_is_denied_without_prettier_or_eslint(self):
-		(self.repo / ".pre-commit-config.yaml").write_text("repos:\n  - hooks:\n      - id: ruff\n")
+		(self.repo / ".pre-commit-config.yaml").write_text(envfixture.pre_commit_config("ruff"))
 		self.assert_denied("pkg/public/a.ts")
 
 	def test_file_without_an_extension_is_denied(self):
 		self.assert_denied("pkg/Makefile")
 
 	def test_python_is_denied_when_ruff_is_not_in_the_pre_commit_config(self):
-		(self.repo / ".pre-commit-config.yaml").write_text("repos:\n  - hooks:\n      - id: eslint\n")
+		(self.repo / ".pre-commit-config.yaml").write_text(envfixture.pre_commit_config("eslint"))
 		self.assert_denied("pkg/a.py")
 		self.assertIn("ruff", self.edit("pkg/a.py").stdout)
 
@@ -76,7 +76,7 @@ class LinterGateTest(unittest.TestCase):
 		self.assert_denied("pkg/a.py")
 
 	def test_hook_id_must_match_whole_word(self):
-		(self.repo / ".pre-commit-config.yaml").write_text("repos:\n  - hooks:\n      - id: ruff-format\n")
+		(self.repo / ".pre-commit-config.yaml").write_text(envfixture.pre_commit_config("ruff-format"))
 		self.assert_denied("pkg/a.py")
 
 	def test_exempt_files_are_editable(self):

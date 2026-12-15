@@ -13,7 +13,14 @@ MANIFEST = {
 	"protected_branches": ["version-13", "version-13-hotfix"],
 	"requirements": {"prod": "requirements.txt", "dev": "requirements-dev.txt"},
 }
-PRE_COMMIT = "repos:\n  - hooks:\n      - id: ruff\n      - id: eslint\n      - id: prettier\n      - id: check-json\n"
+def pre_commit_config(*ids):
+	"""A .pre-commit-config.yaml that the real pre-commit accepts and installs offline."""
+	return "repos:\n  - repo: local\n    hooks:\n" + "".join(
+		"      - id: %s\n        name: %s\n        entry: 'true'\n        language: system\n" % (i, i) for i in ids
+	)
+
+
+PRE_COMMIT = pre_commit_config("ruff", "eslint", "prettier", "check-json")
 
 
 def git(cwd, *args):
