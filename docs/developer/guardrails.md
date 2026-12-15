@@ -49,8 +49,8 @@ the folder of a leading `cd` and of `git -C <dir>`. A file outside every repo
 gets only the `global` layer.
 
 A Bash command that writes a file inside a repo (`>`, `>>`, `sed -i`, `tee`)
-gets the env check of that repo, like an edit does. It does not get the linter
-check, and it cannot catch every write (`cp`, `mv`, a script). The commit hook
+gets the env check and the linter check of that repo, like an edit does. It
+cannot catch every write (`cp`, `mv`, a script). The commit hook
 is the backstop (#123).
 
 A guardrail is not a sandbox. A script that runs `bench migrate` inside

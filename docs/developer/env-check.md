@@ -11,7 +11,7 @@ Four scripts keep a repo's environment and policy correct. `ai-coding.json` (com
 
 ## What the hook does
 
-Only a `frappe-app` repo is checked. The hook is silent when all is well. The full requirement list is in `standards/env.md`.
+Only a `frappe-app` or `tooling` (ai-coding) repo is checked. The hook is silent when all is well. The full requirement list is in `standards/env.md`.
 
 - **Stop.** `check-env.py` fails. The agent sees the failure lines on every prompt. It is told not to change code and to tell the user the fix. The guard (`docs/developer/guardrails.md`) also denies file edits until the check passes.
 - **Setup.** When `ai-coding.json` or `.env` is missing, the message has the setup steps. The one command is `setup-repo.py <repo> --site <site>`. The guard keeps these setup files editable while the check fails: `.env*`, `ai-coding.json`, `.nvmrc`, `.pre-commit-config.yaml` and `requirements*.txt`, and its deny message names the command.
@@ -59,7 +59,7 @@ GitHub deletes the remote branch when the PR is merged (`delete_branch_on_merge`
 
 ## Linters are mandatory
 
-The guard denies an edit to a file when no linter covers its type. `standards/linters.json` maps each extension to the pre-commit hook ids that lint it. The app's `.pre-commit-config.yaml` must have one of them. `.css` and `.ts` use `prettier` (`.ts` also `eslint`). `.html` needs `djlint` or `djlint-jinja`, because Frappe templates are Jinja and prettier breaks them. `.md` is covered by the md size lint. `.env*`, `.gitignore`, `.nvmrc`, `requirements*.txt` and a few more are exempt. To edit a new file type, add a linter hook to the app and its extension to `linters.json`.
+The guard denies an edit to a file when no linter covers its type. `standards/linters.json` maps each extension to the pre-commit hook ids that lint it. The app's `.pre-commit-config.yaml` must have one of them. `.css` and `.ts` use `prettier` (`.ts` also `eslint`). `.html` needs `djlint` or `djlint-jinja`, because Frappe templates are Jinja and prettier breaks them. `.md` is covered by the md size lint. `.env*`, `.gitignore`, `.nvmrc`, `requirements*.txt` and a few more are exempt. To edit a new file type, add a linter hook to the app and its extension to `linters.json`. `check-env.py` also runs `pre-commit install-hooks` when the config has one of these hooks, so a hook that cannot install is a failure. A Bash write (`sed -i`, `tee`, `>`) gets the same linter check.
 
 ## Add it to an app
 
