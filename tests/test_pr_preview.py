@@ -111,7 +111,10 @@ class PrPreviewTest(unittest.TestCase):
 		self.assertNotIn("#10 own", out)
 		self.assertIn("cherry-pick", out)
 		self.assertIn("closes #", out)
-		self.assertIn("add this work to an open draft PR", out.strip().splitlines()[-1])
+		last = out.strip().splitlines()[-1]
+		self.assertIn("do not create a new PR", last)
+		self.assertIn("add this work to one of them, or create a new PR", last)
+		self.assertNotIn("go ahead", last)
 
 	def test_no_draft_pr_keeps_the_plain_question(self):
 		self.commit("new.py", "x\n", "feat: add new (#5)")

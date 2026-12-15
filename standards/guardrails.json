@@ -34,6 +34,17 @@
 				}
 			},
 			{
+				"id": "gh-pr-create-draft-exists",
+				"match": "^gh\\s+pr\\s+create\\b",
+				"check": "open-drafts",
+				"action": "ask",
+				"message": "The user has an open draft PR. The agent never decides: the user chooses to add the work to it or to create a new PR. Approve this call only if the user said create a new PR (rules/gh-workflow.md step 5).",
+				"tests": {
+					"match": ["gh pr create --draft --title x"],
+					"allow": ["gh pr view 5", "gh pr list"]
+				}
+			},
+			{
 				"id": "gh-pr-create-ask",
 				"match": "^gh\\s+pr\\s+create\\b",
 				"action": "ask",

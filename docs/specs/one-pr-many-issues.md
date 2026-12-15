@@ -2,7 +2,7 @@
 title: One PR for several issues
 status: done
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-15
 ---
 
 ## Why
@@ -20,6 +20,7 @@ A small PR for each issue costs a review, a merge and a cleanup each time. Issue
 
 - [x] `pr-preview.py` lists draft PRs, with tests
 - [x] Rule, guard message, `docs/developer/open-pr.md`
+- [x] #143: with an open draft, the agent never decides; guard rule `gh-pr-create-draft-exists`, and `open-pr.yml` opens no PR
 
 ## Open Questions
 
