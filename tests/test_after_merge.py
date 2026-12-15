@@ -48,9 +48,23 @@ class AfterMergeTest(unittest.TestCase):
 	def put(self, kind, number, data):
 		(self.dir / ("%s-%d.json" % (kind, number))).write_text(json.dumps(data))
 
-	def run_script(self, *args):
+	def run_script(self, *args, cwd=None):
 		env = dict(os.environ, FIND_GH=str(self.dir / "gh"), AFTER_MERGE_GH=str(self.dir / "gh"), FAKE_GH_DIR=str(self.dir))
-		return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=env)
+		return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=env, cwd=cwd)
+
+	def make_repo(self, branch, worktree=True):
+		"""A git repo with a branch, and a worktree that has it checked out."""
+		repo = self.dir / "repo"
+		git = lambda *a, cwd=repo: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True)
+		repo.mkdir()
+		git("init", "-q")
+		git("symbolic-ref", "HEAD", "refs/heads/master")
+		git("-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "--allow-empty", "-m", "init")
+		if worktree:
+			git("worktree", "add", "-q", "-b", branch, str(self.dir / "wt"))
+		else:
+			git("branch", branch)
+		return repo
 
 	def test_lists_each_linked_issue_with_state_and_open_tasks(self):
 		result = self.run_script("84")
@@ -88,6 +102,46 @@ class AfterMergeTest(unittest.TestCase):
 		self.assertIn("tick", text)
 		self.assertIn("epic", text.lower())
 		self.assertIn("/clear", lines[-1])
+
+	def merged_pr_on(self, branch):
+		data = json.loads((self.dir / "pr-84.json").read_text())
+		data["headRefName"] = branch
+		self.put("pr", 84, data)
+
+	def test_prints_worktree_and_branch_cleanup_commands(self):
+		repo = self.make_repo("feat/83-x")
+		self.merged_pr_on("feat/83-x")
+		out = self.run_script("84", cwd=repo).stdout
+		wt = str((self.dir / "wt").resolve())
+		self.assertIn("worktree-check.py %s" % wt, out)
+		self.assertIn("git worktree remove %s" % wt, out)
+		self.assertIn("git branch -D feat/83-x", out)
+		self.assertIn("cd %s" % repo.resolve(), out)
+
+	def test_prints_gh_poi_alternative(self):
+		repo = self.make_repo("feat/83-x")
+		self.merged_pr_on("feat/83-x")
+		self.assertIn("gh poi", self.run_script("84", cwd=repo).stdout)
+
+	def test_branch_without_worktree_prints_no_worktree_commands(self):
+		repo = self.make_repo("feat/83-x", worktree=False)
+		self.merged_pr_on("feat/83-x")
+		out = self.run_script("84", cwd=repo).stdout
+		self.assertNotIn("git worktree remove", out)
+		self.assertIn("git branch -D feat/83-x", out)
+
+	def test_branch_already_gone_prints_only_gh_poi_and_pull(self):
+		repo = self.make_repo("other", worktree=False)
+		self.merged_pr_on("feat/83-x")
+		out = self.run_script("84", cwd=repo).stdout
+		self.assertNotIn("git branch -D", out)
+		self.assertIn("gh poi", out)
+
+	def test_cleanup_only_prints_never_removes(self):
+		repo = self.make_repo("feat/83-x")
+		self.merged_pr_on("feat/83-x")
+		self.run_script("84", cwd=repo)
+		self.assertTrue((self.dir / "wt").exists())
 
 	def test_not_merged_exits_1(self):
 		self.put("pr", 85, {"number": 85, "title": "t", "state": "OPEN", "mergedAt": None, "mergeCommit": None, "url": "u", "body": "", "closingIssuesReferences": []})

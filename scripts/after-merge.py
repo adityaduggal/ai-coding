@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """After a pull request is merged: list the issues and the epic to update.
 
-The rule is in rules/gh-workflow.md (step 8). The agent runs this once the
+The rule is in rules/gh-workflow.md (steps 7 and 8). The agent runs this once the
 user has merged the PR, then:
 
 - comments on each linked issue with the PR link and what is done
 - ticks the finished tasks, and closes an issue when all its tasks are done
 - updates the epic: ticks the sub-issue and adds a progress comment
+- prints the commands that remove the merged branch and its worktree (it only
+  prints, the user runs them), and `gh poi` as the one-step way for the branches
 - asks the user to run /clear, because a new issue rarely needs this context
 
 Usage:
@@ -19,11 +21,13 @@ body). Exits 0, 1 when the PR is not merged, 2 when gh fails or no PR is given.
 Set AFTER_MERGE_GH to use another gh binary (for tests).
 Python 3.8, no third-party dependencies.
 """
+import importlib.util
 import json
 import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 EPIC = "type:epic"
 OPEN_TASK = re.compile(r"^\s*- \[ \]", re.M)
@@ -37,6 +41,35 @@ def gh_json(*args):
 		return json.loads(result.stdout) if result.returncode == 0 else None
 	except (OSError, ValueError, subprocess.TimeoutExpired):
 		return None
+
+
+def load_finish_commands():
+	"""finish-commands.py has a hyphen in its name, so load it by path."""
+	path = Path(__file__).resolve().parent / "finish-commands.py"
+	spec = importlib.util.spec_from_file_location("finish_commands", path)
+	module = importlib.util.module_from_spec(spec)
+	spec.loader.exec_module(module)
+	return module
+
+
+def print_cleanup(branch):
+	"""Commands to remove the merged branch and its worktree. Prints only."""
+	finish = load_finish_commands()
+	has_branch = bool(branch) and finish.git("rev-parse", "--verify", "--quiet", "refs/heads/" + branch).returncode == 0
+	path = finish.worktree_of(branch) if has_branch else None
+	main_path = finish.main_checkout()
+	if path and Path(path).resolve() == Path(main_path).resolve():
+		path = None
+	print("Cleanup: the user runs these from the main checkout, in a second terminal:")
+	print("cd %s" % main_path)
+	if path:
+		print("python3 scripts/worktree-check.py %s" % path)
+		print("# end the Claude session that owns the worktree: it locks the worktree")
+		print("git worktree remove %s" % path)
+	if has_branch:
+		print("git branch -D %s" % branch)
+	print("# or delete every merged local branch in one step (worktrees stay): gh poi")
+	print("git fetch --prune && git pull")
 
 
 def get_issue(number):
@@ -58,7 +91,7 @@ def main(argv):
 		print("usage: after-merge.py <pr number>")
 		return 2
 	number = int(argv[1])
-	pr = gh_json("pr", "view", str(number), "--json", "number,title,body,state,mergedAt,mergeCommit,url,closingIssuesReferences")
+	pr = gh_json("pr", "view", str(number), "--json", "number,title,body,state,mergedAt,mergeCommit,url,closingIssuesReferences,headRefName")
 	if pr is None:
 		print("gh could not read PR #%d: is gh logged in, and is the number right?" % number)
 		return 2
@@ -90,6 +123,7 @@ def main(argv):
 	print("Update now:")
 	print("- On each issue: gh issue comment N --body \"Merged in PR #%d: <what is done, what is left>\". Tick the finished tasks in the body. Close the issue when all its tasks are done." % number)
 	print("- On each epic: tick the sub-issue this PR finished, and comment the progress. Keep the epic open until all its sub-issues are done.")
+	print_cleanup(pr.get("headRefName"))
 	print("Then ask the user to run /clear: a new issue rarely needs this context, and a long context costs tokens on every message.")
 	return 0
 
