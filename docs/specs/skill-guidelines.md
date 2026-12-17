@@ -59,7 +59,24 @@ A script runs them in pre-commit and CI. Each one blocks the commit.
 5. No version in the name.
 6. Each link to `references/` points to an existing file.
 
-Vendored upstream skills only warn.
+Vendored upstream skills (a `SOURCE.md` next to `SKILL.md`) only warn.
+
+### Script
+
+Extend `scripts/agent-docs-lint.py` with the hard rules. Standard library only.
+
+| Approach | Trade-off | Result |
+|---|---|---|
+| Extend our script | About 60 lines to maintain, only our rules | Chosen |
+| `agnix` plus the missing rules | Many more rules, but a new dependency and rules to switch off | Rejected |
+
+`scripts/token-report.py` flags a `description` over 1024 characters.
+
+### Deltas from #137
+
+No `docs/developer/skill-guidelines.md`. The authoring guide replaces it. Rules 6
+to 9 of #137 (failure handling and confirmation, paths and scope, gotchas, test
+on a real task) go in `rules/reuse-first.md` as short lines.
 
 ### Guard rule
 
@@ -69,13 +86,14 @@ authoring guide and the hard rules.
 ## Tasks
 
 - [x] Compare `skill-creator` and `writing-skills` on one small skill.
-- [ ] Add the hard rules as a script check, with tests.
-- [ ] Add the guard rule, with `tests` entries.
-- [ ] Link the guide from `rules/reuse-first.md` and `docs/developer/token-budget.md`.
-- [ ] Run the check on our own skills and fix them.
+- [ ] Add the hard rules to `scripts/agent-docs-lint.py`, with tests.
+- [ ] Flag long descriptions in `scripts/token-report.py`, with a test.
+- [ ] Add the guard rule with `tests` entries, and once-per-session ask in `scripts/guard.py`.
+- [ ] Add the deltas and the authoring guide links to `rules/reuse-first.md`.
+- [ ] Link the guide from `docs/developer/token-budget.md`.
+- [ ] Run the check on `rigpl-v13` and `frappe-dev` and fix them.
 - [ ] Later: after more test results, remove one of `skill-creator` or `writing-skills`.
 
 ## Open Questions
 
-- Script: extend `scripts/agent-docs-lint.py`, or adopt `agnix` and add only the gaps?
 - Rule 5 fails `rigpl-v13` in rigpl_erpnext. Rename it or exempt it?
