@@ -43,10 +43,10 @@ approve pull requests". Nothing else is harmed.
 When the checks pass and you have read the diff:
 
 ```sh
-gh pr ready <number> && gh pr merge <number> --squash
+gh pr ready <number> && gh pr merge <number> --squash --auto
 ```
 
-The repo then deletes the branch. Run `gh poi` to delete the local branch.
+The repo then deletes the branch. After GitHub shows the PR merged, end the session that owns the worktree, then run `gh poi` to delete the local branch and its worktree.
 
 ## Limits
 

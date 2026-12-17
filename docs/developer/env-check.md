@@ -47,7 +47,7 @@ After the pulls, the hook writes the settings with `sync-settings.py`: global, e
 
 ## Branch cleanup after a merge
 
-GitHub deletes the remote branch when the PR is merged (`delete_branch_on_merge`). The local branches go with `gh poi`, which deletes only branches whose PR is merged, or with the commands of `scripts/branch-check.py`. The session hook suggests `gh api -X PATCH repos/<owner>/<name> -F delete_branch_on_merge=true` when the setting is off, and `gh extension install seachicken/gh-poi` when the extension is missing, in every repo type, and `scripts/branch-check.py` prints the same command when merged branches exist.
+GitHub deletes the remote branch when the PR is merged (`delete_branch_on_merge`). The local branches and their clean, unlocked worktrees go with `gh poi`, which deletes only branches whose PR is merged. Without it, use the commands of `scripts/branch-check.py`. The session hook suggests `gh api -X PATCH repos/<owner>/<name> -F delete_branch_on_merge=true` when the setting is off, and `gh extension install seachicken/gh-poi` when the extension is missing, in every repo type, and `scripts/branch-check.py` prints the same command when merged branches exist.
 
 ## After a merge
 

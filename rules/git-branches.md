@@ -36,7 +36,7 @@ Frappe and ERPNext use this model. The apps use it too.
 
 After a push, the `open-pr` workflow opens a draft pull request for the branch
 (`docs/developer/open-pr.md`). Give the user the merge command:
-`gh pr ready N && gh pr merge N --squash`. The agent never merges.
+`gh pr ready N && gh pr merge N --squash --auto`. The agent never merges.
 
 ## Leave the worktree when the branch is pushed
 
@@ -53,10 +53,15 @@ Once the branch is pushed and the working tree is clean, the agent:
    checkout. Never use action `remove`: it deletes the local branch, and it does
    nothing for a worktree that was entered by path.
 2. Runs `python3 scripts/finish-commands.py <branch>` and shows its output. The
-   script only prints the commands for the user's second terminal, in order: merge,
-   `git worktree remove`, `git branch -D`, `git push <remote> --delete` (only if
-   the remote branch is still there) and `git fetch --prune && git pull`. When a
-   lock remains, it prints the pid and `git worktree unlock <path>`.
+   script only prints the commands for the user's second terminal, in order: merge
+   (`--squash --auto`), `gh poi`, and `git fetch --prune && git pull`. The commands
+   after the merge wait until GitHub shows the PR merged (`--auto` may wait for
+   checks) and the session that owns the worktree has ended. Without the `gh poi`
+   extension, or when `gh` fails, it prints `git worktree remove` and
+   `git branch -D` instead of `gh poi`. It prints `git push <remote> --delete`
+   only if the remote branch is still there and GitHub does not delete it at the
+   merge, or the setting cannot be read. When a lock remains, it prints the pid
+   and `git worktree unlock <path>`.
 
 The agent never merges, never marks the PR ready and never deletes a branch. If the
 tree is not clean or the branch is not pushed, the agent tells the user why and does
@@ -66,7 +71,12 @@ not give the commands. To continue the work: `git worktree add <path> <branch>`.
 
 Do the steps in this order. Deleting a remote branch first closes its PR without a merge.
 
-1. Squash-merge the PR on GitHub. The user does the merge.
+1. Squash-merge the PR on GitHub. The user does the merge. Wait until GitHub shows it merged.
+
+With `gh poi` installed, the user then ends the session that owns the worktree,
+runs `gh poi` and `git pull`. `gh poi` removes the local branch and its clean,
+unlocked worktree. Without it, do these steps:
+
 2. Run the worktree check: `python3 scripts/worktree-check.py <worktree path>`.
    If it does not print "safe to remove", stop. Do not remove the worktree.
 3. Make sure no session holds the worktree: the agent leaves it with `ExitWorktree` (action `keep`). If a session still holds the lock, end it. `remove -f -f` is not the fix. If the process is dead, run `git worktree unlock <path>`.
@@ -93,11 +103,14 @@ python3 scripts/branch-check.py
   `git push <remote> --delete <branch>`.
 - The agent gives these commands to the user. The user merges and deletes
   (`gh pr merge` and `git branch -D` are the user's actions).
-- To delete all merged branches in one step the user runs `gh poi`
+- To delete all merged branches and their clean, unlocked worktrees in one step
+  the user runs `gh poi`
   (`gh extension install seachicken/gh-poi`; try `gh poi --dry-run` first). It
   finds squash-merged branches through their pull requests and skips the active
   branch. The agent does not run it: deleting branches is the user's action.
-  `branch-check.py` prints the install command when the extension is missing.
+  With the extension, `branch-check.py` prints no `git worktree remove` or
+  `git branch -D` for a merged branch. Without it, it prints those commands and
+  the install command.
 - Exit 0 means no old branch is left, or only branches with an open PR or
   parked branches remain: start the next issue. Exit 1 means stop and hand the
   commands to the user. An open PR never blocks.
@@ -126,7 +139,16 @@ python3 scripts/branch-check.py
 The agent cannot remove the worktree it runs in, and it cannot run `git branch -D`.
 End the session, then the user runs this in a terminal in the main checkout.
 Delete only a branch whose PR is merged (or an empty branch). GitHub deletes the
-remote branch on merge, so the second command is needed only if it is still there.
+remote branch on merge, so the delete of the remote branch is needed only if it
+is still there. With `gh poi`, one command replaces the worktree and branch lines:
+
+```sh
+cd <main checkout>
+gh poi                                    # merged branches and their clean, unlocked worktrees
+git fetch --prune && git pull
+```
+
+Without `gh poi`:
 
 ```sh
 cd <main checkout>
@@ -176,3 +198,7 @@ A squash merge makes new commits, so `git branch --merged` cannot tell if a bran
 ## Repo setting
 
 "Automatically delete head branches" is on in ai-coding, rigpl-erpnext and rohit-common. GitHub deletes the remote branch at merge time, so step 6 is only for a repo without this setting. Turn it on in each new repo.
+
+`gh pr merge --auto` needs "Allow auto-merge" in the repo settings. When the
+setting is off and the PR cannot merge at once, the command fails: merge without
+`--auto` after the checks pass.
