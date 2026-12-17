@@ -89,8 +89,8 @@ authoring guide and the hard rules.
 - [x] Add the hard rules to `scripts/agent-docs-lint.py`, with tests.
 - [x] Flag long descriptions in `scripts/token-report.py`, with a test.
 - [x] Add the guard rule with `tests` entries, and once-per-session ask in `scripts/guard.py`.
-- [ ] Add the deltas and the authoring guide links to `rules/reuse-first.md`.
-- [ ] Link the guide from `docs/developer/token-budget.md`.
+- [x] Add the deltas and the authoring guide links to `rules/reuse-first.md`.
+- [x] Link the guide from `docs/developer/token-budget.md`.
 - [ ] Run the check on `rigpl-erpnext` (after rigpl-erpnext#349) and `frappe-dev`, and fix them.
 - [ ] Later: after more test results, remove one of `skill-creator` or `writing-skills`.
 
