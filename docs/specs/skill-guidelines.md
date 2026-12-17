@@ -29,13 +29,32 @@ after the tests (see Tasks).
 | `skills-ref` | Rejected as a gate: its README says it is for demonstration only |
 | `somasays/skill-creator` (9 stars) | Rejected: little use, weak upkeep |
 
+### Comparison 1 (2026-12-18)
+
+One skill (the DocType layout rule of #135), one run each. One shared task: add
+six fields to a test form.
+
+| Measure | `skill-creator` | `writing-skills` | No skill |
+|---|---|---|---|
+| Authoring agent, tokens | 58.0k | 66.7k | - |
+| Authoring time | 47 s | 163 s | - |
+| `SKILL.md` lines / bytes | 28 / 2226 | 49 / 2399 | - |
+| Sections collapsible after the task | 6 of 6 | 4 of 6 | 0 of 3 |
+| Old unbalanced sections fixed | 2 of 2 | 0 of 2 | 0 of 3 |
+
+The `writing-skills` text limits the rules to sections the agent touches. #135
+says the rules apply when a DocType is touched. Token counts include about the
+same fixed agent overhead (the no-skill task run used 37.7k). Test agents that
+an author started are not in the authoring count. One run each is weak evidence.
+
 ### Hard rules
 
 A script runs them in pre-commit and CI. Each one blocks the commit.
 
 1. `SKILL.md` has at most 500 lines.
 2. `name` is 1-64 characters (lowercase letters, digits, hyphens) and matches the folder.
-3. `description` is present, has at most 1024 characters and contains "Use when".
+3. `description` is present, has at most 1024 characters and contains "Use when" or "Use this skill when"
+   (`skill-creator` writes "Use this skill whenever").
 4. No `/home/` or `C:\` path.
 5. No version in the name.
 6. Each link to `references/` points to an existing file.
@@ -49,7 +68,7 @@ authoring guide and the hard rules.
 
 ## Tasks
 
-- [ ] Compare `skill-creator` and `writing-skills` on one small skill.
+- [x] Compare `skill-creator` and `writing-skills` on one small skill.
 - [ ] Add the hard rules as a script check, with tests.
 - [ ] Add the guard rule, with `tests` entries.
 - [ ] Link the guide from `rules/reuse-first.md` and `docs/developer/token-budget.md`.
