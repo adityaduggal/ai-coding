@@ -44,10 +44,10 @@ def tokens(chars):
 	return math.ceil(chars / 4)
 
 
-def description_tokens(path, flagged):
+def description_tokens(path, flagged=None):
 	fields = frontmatter(path)
 	length = len(fields.get("description", ""))
-	if length > MAX_DESCRIPTION:
+	if length > MAX_DESCRIPTION and flagged is not None:
 		flagged.append(f"{path}: description is {length} characters, cap is {MAX_DESCRIPTION}")
 	if fields.get("disable-model-invocation", "").lower() == "true":
 		return 0
@@ -76,7 +76,7 @@ def agent_files(repo, repo_only):
 	return total
 
 
-def skills(dirs, flagged):
+def skills(dirs, flagged=None):
 	return sum(description_tokens(p, flagged) for d in dirs for p in sorted(d.glob("*/SKILL.md")))
 
 
@@ -98,7 +98,7 @@ def enabled_plugins(repo):
 	return [name for name, on in enabled.items() if on]
 
 
-def plugin_tokens(install_path, flagged):
+def plugin_tokens(install_path, flagged=None):
 	root = Path(install_path)
 	total = skills([root / "skills"], flagged)
 	for sub in ("agents", "commands"):
