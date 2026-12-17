@@ -36,8 +36,12 @@ the active branch, removes clean inactive worktrees, and has `--dry-run` and
 
 `branch-check.py` keeps what `gh poi` does not do: it lists the branches that
 are not finished (open pull request, no pull request, closed, commits after the
-merge). An open pull request is listed but does not make it exit 1 and feeds the hard stop. For merged branches it prints the commands and
-a pointer to `gh poi`, and the install command when the extension is missing. The user runs `gh poi`, not the agent.
+merge). An open pull request is listed but does not make it exit 1 and feeds the hard stop. For merged branches it prints `gh poi` when the extension is installed, else the commands
+and the install command (#156). The user runs `gh poi`, not the agent.
+
+`finish-commands.py` and `after-merge.py` follow the same rule. `finish-commands.py`
+merges with `--squash` (plus `--auto` when the base repo allows it), and prints the remote branch delete only when GitHub
+does not delete the branch at the merge, or the setting cannot be read.
 
 ### Hard stop
 

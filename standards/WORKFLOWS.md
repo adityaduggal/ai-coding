@@ -13,7 +13,7 @@ tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). St
 | `check-env` | small | - | agent | Run python3 scripts/check-env.py. Stop and fix .env if it prints anything. |
 | `issue` | mid | - | agent | Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md). |
 | `plan` | large | superpowers:brainstorming, superpowers:writing-plans, frappe-app-dev, frappe-app-rules | agent | Write the spec and its task list in docs/specs/. |
-| `implement` | mid | superpowers:test-driven-development, frappe-app-dev, frappe-app-rules, code-style | agent | Write the failing test, then the code, one task at a time. |
+| `implement` | mid | superpowers:subagent-driven-development, superpowers:test-driven-development, frappe-app-dev, frappe-app-rules, code-style | agent | Use one fresh subagent for each task. Write the failing test, then the code. Ask before each commit (rules/token-savings.md). |
 | `run-tests` | small | - | user | Print the run-tests command. The user runs it. A small model reads the output and returns only the failures. |
 | `migrate` | - | - | user | Print the bench migrate command when a patch or a doctype changed. The user runs it. |
 | `review` | large | frappe-code-review | agent | Review the diff against the spec. |
@@ -21,9 +21,9 @@ tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). St
 | `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready. |
-| `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash). The agent never marks ready and never merges. |
+| `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges. |
 | `after-merge` | small | - | agent | Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear. |
-| `cleanup` | - | - | user | Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs worktree-check.py, removes the worktree and runs gh poi (or the commands of branch-check.py). |
+| `cleanup` | - | - | user | Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py. |
 
 ## bugfix
 
@@ -40,9 +40,9 @@ tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). St
 | `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready. |
-| `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash). The agent never marks ready and never merges. |
+| `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges. |
 | `after-merge` | small | - | agent | Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear. |
-| `cleanup` | - | - | user | Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs worktree-check.py, removes the worktree and runs gh poi (or the commands of branch-check.py). |
+| `cleanup` | - | - | user | Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py. |
 
 ## docs
 
@@ -56,9 +56,9 @@ tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). St
 | `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready. |
-| `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash). The agent never marks ready and never merges. |
+| `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges. |
 | `after-merge` | small | - | agent | Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear. |
-| `cleanup` | - | - | user | Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs worktree-check.py, removes the worktree and runs gh poi (or the commands of branch-check.py). |
+| `cleanup` | - | - | user | Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py. |
 
 ## upgrade
 
@@ -67,16 +67,16 @@ tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). St
 | `check-env` | small | - | agent | Run python3 scripts/check-env.py. Stop and fix .env if it prints anything. |
 | `issue` | mid | - | agent | Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md). |
 | `plan` | large | superpowers:brainstorming, superpowers:writing-plans, frappe-app-dev | agent | List the breaking changes between the two Frappe versions and the files they touch. |
-| `implement` | mid | superpowers:test-driven-development, frappe-app-dev, code-style | agent | Apply the changes one task at a time. Add the lint and skill overlay for the new version. |
+| `implement` | mid | superpowers:subagent-driven-development, superpowers:test-driven-development, frappe-app-dev, code-style | agent | Use one fresh subagent for each task. Apply the changes and add the lint and skill overlay for the new version. Ask before each commit (rules/token-savings.md). |
 | `run-tests` | small | - | user | Print the run-tests command. The user runs it. A small model reads the output and returns only the failures. |
 | `migrate` | - | - | user | Print the bench migrate command. The user runs it. |
 | `review` | large | frappe-code-review | agent | Review the diff against the plan. |
 | `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready. |
-| `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash). The agent never marks ready and never merges. |
+| `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges. |
 | `after-merge` | small | - | agent | Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear. |
-| `cleanup` | - | - | user | Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs worktree-check.py, removes the worktree and runs gh poi (or the commands of branch-check.py). |
+| `cleanup` | - | - | user | Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py. |
 
 ## backport
 
@@ -92,6 +92,6 @@ tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). St
 | `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, finish the commits. |
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready. |
-| `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash). The agent never marks ready and never merges. |
+| `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges. |
 | `after-merge` | small | - | agent | Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear. |
-| `cleanup` | - | - | user | Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs worktree-check.py, removes the worktree and runs gh poi (or the commands of branch-check.py). |
+| `cleanup` | - | - | user | Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py. |

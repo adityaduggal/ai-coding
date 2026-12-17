@@ -28,6 +28,13 @@ class SyncAgentsTest(unittest.TestCase):
 			self.assertIn("name: ai-%s\n" % tier, text)
 			self.assertIn("model: %s\n" % model, text)
 
+	def test_agent_does_one_task_and_does_not_commit_without_approval(self):
+		self.run_script()
+		text = (self.dir / "ai-mid.md").read_text()
+		self.assertIn("Do one task of one issue.", text)
+		self.assertIn("Do not commit unless the prompt says that the user approved this commit.", text)
+		self.assertIn("10 lines or less", text)
+
 	def test_check_fails_until_synced_then_passes(self):
 		self.assertEqual(self.run_script("--check").returncode, 1)
 		self.run_script()

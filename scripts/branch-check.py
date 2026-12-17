@@ -27,8 +27,10 @@ Usage:
 
 Exits 0 when no old branch is left, or only branches with an open pull request
 or parked branches remain. Exits 1 and lists the others. To delete all merged
-branches in one step the user runs `gh poi` (gh extension seachicken/gh-poi).
-When the extension is missing, the script prints the install command.
+branches and their clean, unlocked worktrees in one step the user runs `gh poi`
+(gh extension seachicken/gh-poi). With it, a merged branch gets no worktree
+remove or branch delete command of its own. When the extension is missing, the
+script prints those commands and the install command.
 
 Set WORKTREE_CHECK_GH to use another gh binary (for tests).
 """
@@ -46,6 +48,7 @@ spec = importlib.util.spec_from_file_location("worktree_check", HERE / "worktree
 wc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(wc)
 sys.path.insert(0, str(HERE / "lib"))
+import poi  # noqa: E402
 import remotes as remote_lookup  # noqa: E402
 
 
@@ -57,7 +60,8 @@ def main(argv):
 		return 2
 	worktrees = worktree_paths(repo)
 	parked = manifest(repo).get("parked_branches") or {}
-	results = [(branch, "parked", f"parked ({parked[branch]})", []) if branch in parked else (branch, *advice(repo, branch, repos, worktrees)) for branch in old_branches(repo)]
+	has_poi = poi.installed(os.environ.get("WORKTREE_CHECK_GH", "gh"))
+	results = [(branch, "parked", f"parked ({parked[branch]})", []) if branch in parked else (branch, *advice(repo, branch, repos, worktrees, has_poi)) for branch in old_branches(repo)]
 	current = wc.git(repo, "branch", "--show-current")
 	results = [r for r in results if not (r[0] == current and r[1] == "empty")]  # new work, nothing to finish
 	results += remote_only_results(repo, repos, parked)
@@ -75,23 +79,14 @@ def main(argv):
 		return 0
 	if any(kind == "merged" for _, kind, _, _ in results):
 		print("\nTo delete every merged branch in one step, the user runs: gh poi")
-		if poi_missing():
-			print("gh poi is not installed. The user installs it once: gh extension install seachicken/gh-poi")
+		if has_poi is False:
+			print(f"gh poi is not installed. The user installs it once: {poi.INSTALL}")
 	print("Then update the base branch: git fetch --prune && git pull")
 	print("Finish these before the next issue.")
 	return 1
 
 
-def poi_missing():
-	"""True when gh runs and its extension list lacks gh-poi. Silent (False) when gh fails."""
-	try:
-		result = subprocess.run([os.environ.get("WORKTREE_CHECK_GH", "gh"), "extension", "list"], capture_output=True, text=True, timeout=20)
-	except (OSError, subprocess.TimeoutExpired):
-		return False
-	return result.returncode == 0 and "gh-poi" not in result.stdout
-
-
-def advice(repo, branch, repos, worktrees):
+def advice(repo, branch, repos, worktrees, has_poi):
 	"""Return (kind, problem, commands) for one branch. kind is merged, open or stuck."""
 	prs = [pr for name in repos for pr in wc.pull_requests(name, branch)]
 	merged = [pr for pr in prs if pr["state"] == "MERGED"]
@@ -108,7 +103,7 @@ def advice(repo, branch, repos, worktrees):
 		return "stuck", f"pull request #{prs[0]['number']} was closed without a merge", ["# decide: reopen it or delete the branch"]
 	if head not in {pr["headRefOid"] for pr in merged}:
 		return "stuck", "it has commits after the merge", pr_commands(repo, branch, own_commits(repo, branch, {pr["headRefOid"] for pr in merged}))
-	return "merged", f"pull request #{merged[0]['number']} is merged", cleanup(branch, worktrees, remotes_with(repo, branch))
+	return "merged", f"pull request #{merged[0]['number']} is merged", cleanup(branch, worktrees, remotes_with(repo, branch), has_poi)
 
 
 def manifest(repo):
@@ -153,15 +148,22 @@ def pr_commands(repo, branch, own):
 	return commands + [f"git push -u {remote} {branch}", f"gh pr create --draft --head {branch}", "# or delete the branch if you do not need these commits"]
 
 
-def cleanup(branch, worktrees, remotes):
+def cleanup(branch, worktrees, remotes, has_poi=False):
+	"""Delete commands for a branch. has_poi: gh poi removes the merged branch and its worktree."""
 	commands = []
-	if branch in worktrees:
+	if has_poi:
+		if branch in worktrees:
+			commands.append("# end the Claude session that owns the worktree: it locks the worktree")
+			clean = poi.clean_command(wc, worktrees[branch])
+			commands += [clean] if clean else []
+	elif branch in worktrees:
 		commands += [
 			f"python3 scripts/worktree-check.py {worktrees[branch]}",
 			"# end the Claude session that owns the worktree: it locks the worktree",
 			f"git worktree remove {worktrees[branch]}",
 		]
-	commands.append(f"git branch -D {branch}")
+	if not has_poi:
+		commands.append(f"git branch -D {branch}")
 	commands += [f"git push {remote} --delete {branch}" for remote in remotes]
 	return commands
 

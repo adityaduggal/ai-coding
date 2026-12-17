@@ -8,7 +8,8 @@ user has merged the PR, then:
 - ticks the finished tasks, and closes an issue when all its tasks are done
 - updates the epic: ticks the sub-issue and adds a progress comment
 - prints the commands that remove the merged branch and its worktree (it only
-  prints, the user runs them), and `gh poi` as the one-step way for the branches
+  prints, the user runs them): `gh poi` when that gh extension is installed,
+  else the commands for this branch
 - asks the user to run /clear, because a new issue rarely needs this context
 
 Usage:
@@ -28,6 +29,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import poi  # noqa: E402
 
 EPIC = "type:epic"
 OPEN_TASK = re.compile(r"^\s*- \[ \]", re.M)
@@ -60,15 +64,24 @@ def print_cleanup(branch):
 	main_path = finish.main_checkout()
 	if path and Path(path).resolve() == Path(main_path).resolve():
 		path = None
+	has_poi = poi.installed(os.environ.get("AFTER_MERGE_GH", "gh"))
 	print("Cleanup: the user runs these from the main checkout, in a second terminal:")
 	print("cd %s" % main_path)
 	if path:
-		print("python3 scripts/worktree-check.py %s" % path)
+		if not has_poi:
+			print("python3 scripts/worktree-check.py %s" % path)
 		print("# end the Claude session that owns the worktree: it locks the worktree")
-		print("git worktree remove %s" % path)
-	if has_branch:
-		print("git branch -D %s" % branch)
-	print("# or delete every merged local branch in one step (worktrees stay): gh poi")
+	if has_poi:
+		clean = poi.clean_command(finish.load_check(), path) if path else None
+		if clean:
+			print(clean)
+		print("gh poi")
+	else:
+		if path:
+			print("git worktree remove %s" % path)
+		if has_branch:
+			print("git branch -D %s" % branch)
+		print("# one step instead: %s, then gh poi (merged branches and their clean, unlocked worktrees)" % poi.INSTALL)
 	print("git fetch --prune && git pull")
 
 

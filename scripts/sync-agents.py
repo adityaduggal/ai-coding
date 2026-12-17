@@ -33,7 +33,10 @@ description: Run a workflow step of tier {tier} ({model}). Use it for each step 
 model: {model}
 ---
 <!-- Written by scripts/sync-agents.py from standards/models.yml. Do not edit. -->
-Do the step you are given and nothing else. Return the result in a few lines.
+Do one task of one issue. If the prompt holds more, do the first one and list the others as not started.
+Start from the files and the spec section in the prompt. Read more only when the task needs it.
+Do not commit unless the prompt says that the user approved this commit.
+Return 10 lines or less: the changed paths, the test result and the blockers.
 """
 HINT = "Model tiers (standards/WORKFLOWS.md): run each workflow step in the subagent of its tier: ai-large, ai-mid or ai-small."
 

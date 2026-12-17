@@ -7,10 +7,15 @@ Usage:
 Run it after the push, once the agent has left the worktree. It only prints;
 it never runs a merge, a removal or a delete. It prints, in this order:
 
-1. `gh pr ready N && gh pr merge N --squash`
-2. `git worktree remove <path>` (when the branch has a worktree)
-3. `git branch -D <branch>`
-4. `git push <remote> --delete <branch>` (only when the remote branch is still there)
+1. `gh pr ready N && gh pr merge N --squash`, with `--auto` only when the base
+   repo (where the PR is) allows auto-merge
+2. a comment: run the rest after GitHub shows the PR merged and the session that
+   owns the worktree has ended
+3. `gh poi` (merged branches and their clean, unlocked worktrees). Without that
+   gh extension, or when gh fails: `git worktree remove <path>` (when the branch
+   has a worktree) and `git branch -D <branch>`
+4. `git push <remote> --delete <branch>` (only when the remote branch is still
+   there and the base repo does not delete it at the merge, or that cannot be read)
 5. `git fetch --prune && git pull`
 
 It runs worktree-check.py on the worktree first and shows the result. That check
@@ -33,6 +38,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "lib"))
+import poi  # noqa: E402
 import remotes  # noqa: E402
 
 
@@ -70,6 +76,29 @@ def base_of(repo):
 		return "master"
 
 
+def repo_settings(gh, repo):
+	"""GitHub settings of owner/name, or {} when they cannot be read."""
+	if not repo:
+		return {}
+	try:
+		result = subprocess.run([gh, "api", "repos/" + repo], capture_output=True, text=True, timeout=20)
+		data = json.loads(result.stdout) if result.returncode == 0 else {}
+	except (OSError, ValueError, subprocess.TimeoutExpired):
+		return {}
+	return data if isinstance(data, dict) else {}
+
+
+def base_repo(check, main_path):
+	"""owner/name behind the remote of the base branch, or None."""
+	base = base_of(main_path)
+	url = git("-C", main_path, "remote", "get-url", remotes.remote_of(main_path, base, base)).stdout.strip()
+	match = re.search(r"github\.com[:/]([^/]+/[^/]+?)(\.git)?/?$", url)
+	repos = check.github_repos(main_path)
+	if match and match.group(1) in repos:
+		return match.group(1)
+	return repos[0] if repos else None
+
+
 def run_check(check, path):
 	"""Lines that worktree-check.py prints for the worktree, and the lock reason."""
 	result = subprocess.run([sys.executable, str(HERE / "worktree-check.py"), path], capture_output=True, text=True)
@@ -90,8 +119,11 @@ def main(argv):
 	remote = os.environ.get("GIT_REMOTE") or remotes.remote_of(main_path, branch, base_of(main_path))
 	if path and Path(path).resolve() == Path(main_path).resolve():
 		path = None
-	prs = [pr for repo in check.github_repos(main_path) for pr in check.pull_requests(repo, branch)]
-	open_prs = [pr for pr in prs if pr["state"] == "OPEN"]
+	open_prs = [(repo, pr) for repo in check.github_repos(main_path) for pr in check.pull_requests(repo, branch) if pr["state"] == "OPEN"]
+	gh = os.environ.get("WORKTREE_CHECK_GH", "gh")
+	# the repo with the PR is the base repo: in a fork setup it is not the remote of the branch
+	settings = repo_settings(gh, open_prs[0][0] if open_prs else base_repo(check, main_path))
+	auto = settings.get("allow_auto_merge") is True
 
 	if path:
 		lines, lock = run_check(check, path)
@@ -106,19 +138,28 @@ def main(argv):
 	print("# Run these in order, from the main checkout, in a second terminal.")
 	print("cd %s" % main_path)
 	if open_prs:
-		number = open_prs[0]["number"]
-		print("gh pr ready %s && gh pr merge %s --squash" % (number, number))
+		number = open_prs[0][1]["number"]
+		print("gh pr ready %s && gh pr merge %s --squash%s" % (number, number, " --auto" if auto else ""))
 	else:
 		print("# No open pull request for %s: create one first, then merge it on GitHub." % branch)
+	has_poi = poi.installed(gh)
+	print("# Run the next commands after GitHub shows the PR merged and the session that owns the worktree has ended")
+	if auto:
+		print("# (--auto may wait for checks).")
 	if path:
-		if check.auto_applied(path):
-			# git refuses to remove a dirty worktree: drop what the settings sync wrote
-			is_tracked = git("-C", path, "ls-files", "--error-unmatch", ".claude/settings.json").returncode == 0
-			print("git -C %s checkout -- .claude/settings.json" % path if is_tracked else "rm %s/.claude/settings.json" % path)
-		print("git worktree remove %s" % path)
-	print("git branch -D %s" % branch)
+		# a dirty worktree is not removed: drop what the settings sync wrote
+		clean = poi.clean_command(check, path)
+		if clean:
+			print(clean)
+	if has_poi:
+		print("gh poi")
+	else:
+		if path:
+			print("git worktree remove %s" % path)
+		print("git branch -D %s" % branch)
 	if git("ls-remote", "--exit-code", "--heads", remote, branch).returncode == 0:
-		print("git push %s --delete %s   # only if GitHub did not delete it at the merge" % (remote, branch))
+		if settings.get("delete_branch_on_merge") is not True:
+			print("git push %s --delete %s   # only if GitHub did not delete it at the merge" % (remote, branch))
 	print("git fetch --prune && git pull")
 	return 0
 
