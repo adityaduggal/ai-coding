@@ -42,13 +42,22 @@ class FinishCommandsTest(unittest.TestCase):
 		self.prs = prs
 		self.set_gh()
 
-	def set_gh(self, poi=False, delete_on_merge=None):
-		"""A fake gh. delete_on_merge None: `gh repo view` fails."""
+	def set_gh(self, poi=False, delete_on_merge=None, auto=True, readable=True, base_repo="owner/demo"):
+		"""A fake gh. Only base_repo has the PRs and these settings; other repos have the opposite ones."""
 		base = Path(self.tmp.name)
 		(base / "prs.json").write_text(json.dumps(self.prs))
 		(base / "ext").write_text("gh poi\tseachicken/gh-poi\tv0.18.0\n" if poi else "")
-		view = "exit 1" if delete_on_merge is None else "echo '%s'" % json.dumps({"deleteBranchOnMerge": delete_on_merge})
-		self.fake_gh.write_text('#!/bin/sh\ncase "$1" in\nextension) cat %s ;;\nrepo) %s ;;\n*) cat %s ;;\nesac\n' % (base / "ext", view, base / "prs.json"))
+		settings = {"allow_auto_merge": auto, "delete_branch_on_merge": delete_on_merge}
+		other = {"allow_auto_merge": not auto, "delete_branch_on_merge": not delete_on_merge}
+		view = "echo '%s'" % json.dumps(settings) if readable else "exit 1"
+		self.fake_gh.write_text(
+			'#!/bin/sh\ncase "$*" in\n'
+			"extension*) cat %s ;;\n"
+			"'api repos/%s') %s ;;\n"
+			"api*) echo '%s' ;;\n"
+			"*'-R %s '*) cat %s ;;\n"
+			"*) echo '[]' ;;\nesac\n" % (base / "ext", base_repo, view, json.dumps(other), base_repo, base / "prs.json")
+		)
 		self.fake_gh.chmod(0o755)
 
 	def run_script(self, branch="feat/1-x"):
@@ -106,6 +115,32 @@ class FinishCommandsTest(unittest.TestCase):
 				self.set_gh(poi=poi, delete_on_merge=setting)
 				out = self.run_script().stdout
 				self.assertEqual("git push origin --delete feat/1-x" in out, printed, (poi, setting))
+
+	def test_auto_only_when_the_repo_allows_it(self):
+		for auto, readable in ((True, True), (False, True), (True, False)):
+			self.set_gh(auto=auto, readable=readable)
+			out = self.run_script().stdout
+			line = "gh pr ready 7 && gh pr merge 7 --squash"
+			self.assertIn(line + (" --auto" if auto and readable else "") + "\n", out)
+			self.assertEqual("--auto" in out, auto and readable, out)
+
+	def test_unreadable_settings_print_the_remote_delete(self):
+		git(self.wt, "push", "-q", "origin", "feat/1-x")
+		self.set_gh(delete_on_merge=True, readable=False)
+		self.assertIn("git push origin --delete feat/1-x", self.run_script().stdout)
+
+	def test_settings_come_from_the_base_repo_not_the_fork(self):
+		# app repos: origin is the fork and holds the branch, upstream has the PR
+		git(self.repo, "remote", "remove", "gh")
+		git(self.repo, "remote", "add", "fork", "git@github.com:aaa/demo.git")
+		git(self.repo, "remote", "add", "upstream", "git@github.com:owner/demo.git")
+		git(self.wt, "push", "-q", "origin", "feat/1-x")
+		git(self.repo, "config", "branch.feat/1-x.remote", "origin")
+		for delete, printed in ((False, True), (True, False)):
+			self.set_gh(delete_on_merge=delete, auto=True)
+			out = self.run_script().stdout
+			self.assertIn("--squash --auto", out)
+			self.assertEqual("git push origin --delete feat/1-x" in out, printed, out)
 
 	def test_a_repo_with_only_upstream_gets_upstream_commands(self):
 		git(self.repo, "remote", "rename", "origin", "upstream")
