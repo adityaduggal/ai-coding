@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -75,14 +76,22 @@ class SyncSkillsTest(unittest.TestCase):
 		git(self.repo, "symbolic-ref", "HEAD", "refs/heads/version-13")
 		(self.repo / "app").mkdir()
 		(self.repo / "app" / "hooks.py").write_text("")
+		# A copy of ai-coding, so the tests do not depend on the checkout that runs them.
+		self.ai = base.resolve() / "ai-coding"
+		for folder in ("scripts", "standards", "skills"):
+			shutil.copytree(ROOT / folder, self.ai / folder, ignore=shutil.ignore_patterns("__pycache__"))
+		git(self.ai, "init", "-q")
+		git(self.ai, "add", "-A")
+		git(self.ai, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "init")
 
 	def tearDown(self):
 		self.tmp.cleanup()
 
-	def run_sync(self, *args):
+	def run_sync(self, *args, script=None):
 		env = dict(os.environ, HOME=str(self.home))
 		env.pop("FRAPPE_MAJOR", None)
-		return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=env)
+		script = script or self.ai / "scripts" / "sync-skills.py"
+		return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True, env=env)
 
 	def test_repo_gets_type_skills_and_exclude_entries(self):
 		self.assertEqual(self.run_sync(str(self.repo)).returncode, 0)
@@ -114,14 +123,48 @@ class SyncSkillsTest(unittest.TestCase):
 		self.run_sync(str(self.repo))
 		for target in (".claude", ".agents"):
 			link = self.repo / target / "skills" / "frappe-app-rules"
-			self.assertEqual(link.resolve(), ROOT / "skills" / "frappe-app-rules")
+			self.assertEqual(link.resolve(), self.ai / "skills" / "frappe-app-rules")
 		self.assertIn("/.claude/skills/frappe-app-rules", (self.repo / ".git" / "info" / "exclude").read_text())
 		self.assertEqual(self.run_sync(str(self.repo), "--check").returncode, 0)
 
 	def test_link_into_the_skills_folder_of_ai_coding_is_removed_outside_its_layer(self):
 		target = self.home / ".claude" / "skills"
 		target.mkdir(parents=True)
-		(target / "frappe-app-rules").symlink_to(ROOT / "skills" / "frappe-app-rules")
+		(target / "frappe-app-rules").symlink_to(self.ai / "skills" / "frappe-app-rules")
+		self.run_sync("--global")
+		self.assertFalse((target / "frappe-app-rules").is_symlink())
+
+	def add_worktree(self):
+		worktree = self.ai / ".claude" / "worktrees" / "w"
+		git(self.ai, "worktree", "add", "-q", str(worktree), "-b", "w")
+		return worktree
+
+	def test_run_from_a_worktree_links_into_the_main_checkout(self):
+		worktree = self.add_worktree()
+		self.run_sync(str(self.repo), script=worktree / "scripts" / "sync-skills.py")
+		link = self.repo / ".claude" / "skills" / "frappe-app-rules"
+		self.assertEqual(os.readlink(link), str(self.ai / "skills" / "frappe-app-rules"))
+
+	def test_own_skill_link_into_a_worktree_is_replaced(self):
+		worktree = self.add_worktree()
+		outside = self.ai.parent / "outside"
+		git(self.ai, "worktree", "add", "-q", str(outside), "-b", "o")
+		link = self.repo / ".claude" / "skills" / "frappe-app-rules"
+		link.parent.mkdir(parents=True)
+		# live worktree, removed worktree inside the checkout, removed worktree elsewhere
+		for old in (worktree, outside, self.ai / ".claude" / "worktrees" / "gone", self.ai.parent / "gone"):
+			if link.is_symlink():
+				link.unlink()
+			link.symlink_to(old / "skills" / "frappe-app-rules")
+			self.assertEqual(self.run_sync(str(self.repo), "--check").returncode, 1, old)
+			result = self.run_sync(str(self.repo))
+			self.assertEqual(result.returncode, 0, result.stderr)
+			self.assertEqual(os.readlink(link), str(self.ai / "skills" / "frappe-app-rules"), old)
+
+	def test_dangling_own_skill_link_outside_its_layer_is_removed(self):
+		target = self.home / ".claude" / "skills"
+		target.mkdir(parents=True)
+		(target / "frappe-app-rules").symlink_to(self.ai.parent / "gone" / "skills" / "frappe-app-rules")
 		self.run_sync("--global")
 		self.assertFalse((target / "frappe-app-rules").is_symlink())
 

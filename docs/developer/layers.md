@@ -27,8 +27,8 @@ with no config change.
 
 `standards/skills.json` lists the skills of each layer. Public skills are in one
 store, `~/.agents/skills`, installed and pinned by `npx skills` in
-`~/.agents/.skill-lock.json`. Our own skills are in `skills/` of ai-coding. The
-links go to the ai-coding checkout that runs the script.
+`~/.agents/.skill-lock.json`. Our own skills are in `skills/` of ai-coding. Their
+links go to the main checkout of ai-coding, also when a worktree runs the script.
 
 ```sh
 python3 scripts/sync-skills.py --global          # ~/.claude/skills gets the global layer only

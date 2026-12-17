@@ -16,7 +16,12 @@ store skills outside the repo's layers get skillOverrides "off", and plugins
 outside the repo's layers get enabledPlugins false (skillOverrides does not
 cover plugin skills). Other keys and entries stay. It prints the tokens saved.
 
-Only symlinks into a store are created or removed. Real skill folders, such
+Our own skills always link into the main checkout of ai-coding, also when a
+worktree runs the script, because a link into a worktree dangles when the
+worktree goes. An own-skill link into a worktree, or a dangling one, is replaced
+or removed.
+
+Only symlinks into a store, or own-skill links, are created or removed. Real skill folders, such
 as a skill committed to the repo, are never touched.
 
 Usage:
@@ -37,7 +42,26 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import layers  # noqa: E402
 
-OWN_SKILLS = Path(__file__).resolve().parent.parent / "skills"
+
+
+def git_output(cwd, *args):
+	return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=True).stdout
+
+
+def checkouts(root):
+	"""Return (main checkout, linked worktrees) of the repo at root. Without git: (root, [])."""
+	try:
+		common = Path(git_output(root, "rev-parse", "--git-common-dir").strip())
+		listed = git_output(root, "worktree", "list", "--porcelain").splitlines()
+	except (OSError, subprocess.CalledProcessError):
+		return root, []
+	main = (root / common).resolve().parent
+	trees = [Path(line[len("worktree "):]).resolve() for line in listed if line.startswith("worktree ")]
+	return main, [tree for tree in trees if tree != main]
+
+
+MAIN_CHECKOUT, WORKTREES = checkouts(Path(__file__).resolve().parent.parent)
+OWN_SKILLS = MAIN_CHECKOUT / "skills"
 
 
 def load_token_report():
@@ -117,32 +141,45 @@ def find_skill(name, stores):
 	return next((store / name for store in stores if (store / name).is_dir()), None)
 
 
+def is_own_link(name, dest):
+	"""True for a link to our skill that points into a checkout of ai-coding, or nowhere."""
+	if dest.parent.name != "skills" or dest.name != name:
+		return False
+	if any(root in dest.parents for root in [MAIN_CHECKOUT, *WORKTREES]):
+		return True
+	return not dest.exists() and (OWN_SKILLS / name).is_dir()
+
+
 def store_links(target, stores):
-	"""Symlinks in target that point into one of the stores."""
+	"""Symlinks in target that point into one of the stores, and own-skill links."""
 	if not target.is_dir():
 		return {}
 	links = {}
 	for entry in target.iterdir():
 		if entry.is_symlink():
 			dest = (entry.parent / os.readlink(entry)).resolve()
-			if any(store.resolve() in dest.parents for store in stores):
+			if any(store.resolve() in dest.parents for store in stores) or is_own_link(entry.name, dest):
 				links[entry.name] = entry
 	return links
 
 
+def is_stale(link, stores):
+	"""True when the skill has a folder in a store and the link points elsewhere."""
+	source = find_skill(link.name, stores)
+	return source is not None and link.resolve() != source.resolve()
+
+
 def plan(target, stores, skills):
-	"""Return (to_add, to_remove) for one target dir."""
+	"""Return (to_add, to_remove) for one target dir. A stale link is in both."""
 	current = store_links(target, stores)
-	to_add = [s for s in skills if s not in current and find_skill(s, stores)]
-	to_remove = [current[name] for name in current if name not in skills]
+	stale = [name for name in current if name in skills and is_stale(current[name], stores)]
+	to_add = [s for s in skills if (s not in current or s in stale) and find_skill(s, stores)]
+	to_remove = [current[name] for name in current if name not in skills or name in stale]
 	return to_add, to_remove
 
 
 def exclude(repo, paths):
-	out = subprocess.run(
-		["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True, text=True, check=True
-	).stdout.strip()
-	git_dir = Path(out)
+	git_dir = Path(git_output(repo, "rev-parse", "--git-common-dir").strip())
 	if not git_dir.is_absolute():
 		git_dir = (Path(repo) / git_dir).resolve()
 	exclude_file = git_dir / "info" / "exclude"
@@ -161,10 +198,10 @@ def sync(targets, stores, skills, check, repo=None):
 		if check:
 			continue
 		target.mkdir(parents=True, exist_ok=True)
-		for skill in to_add:
-			(target / skill).symlink_to(find_skill(skill, stores))
 		for link in to_remove:
 			link.unlink()
+		for skill in to_add:
+			(target / skill).symlink_to(find_skill(skill, stores))
 		if repo is not None:
 			exclude(repo, [f"/{target.relative_to(repo)}/{s}" for s in skills])
 	missing = [s for s in skills if not find_skill(s, stores)]
