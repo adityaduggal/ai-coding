@@ -37,7 +37,9 @@ lines; it just can't fit its *content* there. That's the point.
 
 `scripts/agent-docs-lint.py` checks a repo root. It fails when `AGENTS.md`
 or `CLAUDE.md` is over the line cap, or when a `SKILL.md` in `.claude/skills`,
-`.agents/skills` or `skills` is over 500 lines. It needs only Python 3.8.
+`.agents/skills` or `skills` breaks a hard rule (`docs/specs/skill-guidelines.md`).
+A vendored skill (`SOURCE.md` next to it) only warns. It needs only Python 3.8.
+In ai-coding it runs in pre-commit and CI.
 
 Do not copy the script into another repo. Call the ai-coding copy at a pinned
 commit, so every repo uses the same checker:

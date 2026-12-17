@@ -1,6 +1,6 @@
 ---
 title: Skill guidelines and hard rules
-status: draft
+status: in-progress
 created: 2026-12-18
 updated: 2026-12-18
 ---
@@ -86,7 +86,7 @@ authoring guide and the hard rules.
 ## Tasks
 
 - [x] Compare `skill-creator` and `writing-skills` on one small skill.
-- [ ] Add the hard rules to `scripts/agent-docs-lint.py`, with tests.
+- [x] Add the hard rules to `scripts/agent-docs-lint.py`, with tests.
 - [ ] Flag long descriptions in `scripts/token-report.py`, with a test.
 - [ ] Add the guard rule with `tests` entries, and once-per-session ask in `scripts/guard.py`.
 - [ ] Add the deltas and the authoring guide links to `rules/reuse-first.md`.

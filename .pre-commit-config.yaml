@@ -19,3 +19,11 @@ repos:
     hooks:
       - id: commitlint
         stages: [commit-msg]
+
+  - repo: local
+    hooks:
+      - id: agent-docs-lint
+        name: agent docs lint
+        entry: python3 scripts/agent-docs-lint.py .
+        language: system
+        pass_filenames: false

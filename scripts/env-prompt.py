@@ -7,7 +7,7 @@ which every repo type gets. Silent when all is well.
 - Major: `check-env.py` fails. The agent sees the failures on every prompt,
   and is told to stop and tell the user. The guard also denies edits. When
   ai-coding.json or .env is missing, the message has the setup steps.
-- Fix first: settings, skills and md size caps that ai-coding controls are
+- Fix first: settings, skills and agent docs checks that ai-coding controls are
   out of date. Shown on every prompt until fixed.
 - GitHub SSH: when SSH to GitHub fails, the agent gets the docs link and the
   first-time setup steps, once per session (scripts/lib/ghssh.py).
@@ -57,7 +57,7 @@ def script_line(name, repo):
 
 
 def sync_failures(repo):
-	"""Settings, skills and md size caps that ai-coding controls. The user fixes them before work."""
+	"""Settings, skills and agent docs checks that ai-coding controls. The user fixes them before work."""
 	lines = []
 	if script_drifts("sync-settings.py", repo):
 		lines.append("Claude settings differ from standards/claude-settings.json: `%s`" % script_line("sync-settings.py", repo))
@@ -65,7 +65,7 @@ def sync_failures(repo):
 		lines.append("skills are not linked for this repo: `%s`" % script_line("sync-skills.py", repo))
 	lint = run([sys.executable, str(ROOT / "scripts" / "agent-docs-lint.py"), str(repo)])
 	if lint and lint.returncode == 1:
-		lines += ["md size cap: " + line for line in lint.stdout.strip().splitlines() if line.strip()]
+		lines += ["agent docs: " + line for line in lint.stdout.strip().splitlines() if line.strip() and "warning (vendored)" not in line]
 	return lines
 
 
