@@ -8,7 +8,8 @@ Usage:
 --test is for a frappe-app repo, after the commit. It prints the commands that
 try the branch in the bench: switch the main checkout to it, migrate, build and
 restart as the changed files need, the DocTypes, reports and pages to check, the
-run-tests commands, and the switch back. SITE and BENCH_PATH come from .env.
+run-tests commands, the switch back, and the same migrate, build and restart
+again. SITE and BENCH_PATH come from .env.
 
 Without --test: run it after the push, once the agent has left the worktree. It only prints;
 it never runs a merge, a removal or a delete. It prints, in this order:
@@ -112,24 +113,37 @@ def run_check(check, path):
 	return result.stdout.strip().splitlines(), check.lock_reason(path)
 
 
-def test_modules(changed, tree):
-	"""Changed test files, and test_<name>.py beside a changed file or in a tests folder."""
+def test_modules(changed, tree, app):
+	"""Changed test files of the app, and test_<name>.py beside a changed file or in its tests folder."""
 	found = set()
 	for path in map(Path, changed):
 		match = "test_%s.py" % path.stem
-		for name in tree:
-			test = Path(name)
-			if test.suffix != ".py" or not test.name.startswith("test_"):
-				continue
-			if test == path or (test.name == match and (test.parent == path.parent or "tests" in test.parts)):
+		for test in (path, path.parent / match, path.parent / "tests" / match):
+			name = test.as_posix()
+			if name in tree and name.startswith(app + "/") and test.suffix == ".py" and test.name.startswith("test_"):
 				found.add(name)
 	return sorted(found)
 
 
+def needs_migrate(name, app):
+	parts = Path(name).parts
+	if re.search(r"(^|/)patches(/|\.txt$)|/doctype/([^/]+)/\3\.json$", name):
+		return True
+	if name == app + "/hooks.py" or "fixtures" in parts[:-1]:
+		return True
+	return parts[0] == app and name.endswith(".json") and "public" not in parts
+
+
 def test_commands(branch):
 	main_path = main_checkout()
+	tree = git("ls-tree", "-r", "--name-only", "--full-tree", branch).stdout.splitlines()
+	app = next((name.split("/")[0] for name in tree if re.match(r"[^/]+/hooks\.py$", name)), None)
+	config = Path(main_path) / "ai-coding.json"
+	if app and not config.exists():
+		print("finish-commands: no ai-coding.json, run scripts/setup-repo.py %s" % main_path)
+		return 1
 	try:
-		kind = json.loads((Path(main_path) / "ai-coding.json").read_text()).get("type")
+		kind = json.loads(config.read_text()).get("type")
 	except (OSError, ValueError):
 		kind = None
 	if kind != "frappe-app":
@@ -149,8 +163,6 @@ def test_commands(branch):
 		print("finish-commands: " + diff.stderr.strip())
 		return 1
 	changed = diff.stdout.splitlines()
-	tree = git("ls-tree", "-r", "--name-only", "--full-tree", branch).stdout.splitlines()
-	app = next((name.split("/")[0] for name in tree if re.match(r"[^/]+/hooks\.py$", name)), None)
 	if not app:
 		print("finish-commands: no <app>/hooks.py in %s" % branch)
 		return 1
@@ -159,12 +171,15 @@ def test_commands(branch):
 	print("# Try %s in the bench. Run these in order." % branch)
 	print("cd %s" % values["BENCH_PATH"])
 	print("git -C %s switch --detach %s" % (main_path, branch))
-	if any(re.search(r"(^|/)patches(/|\.txt$)|/doctype/([^/]+)/\3\.json$", name) for name in changed):
-		print(bench + " migrate")
+	steps = []
+	if any(needs_migrate(name, app) for name in changed):
+		steps.append(bench + " migrate")
 	if any("public" in Path(name).parts for name in changed):
-		print("bench build --app %s" % app)
+		steps.append("bench build --app %s" % app)
 	if any(name.endswith(".py") for name in changed):
-		print("bench restart")
+		steps.append("bench restart")
+	for step in steps:
+		print(step)
 	kinds = {"doctype": "DocType", "report": "Report", "page": "Page"}
 	check = set()
 	for name in changed:
@@ -173,13 +188,17 @@ def test_commands(branch):
 			check.add("%s %s" % (kinds[match.group(1)], match.group(2)))
 	if check:
 		print("# Check in the browser: " + ", ".join(sorted(check)))
-	modules = test_modules(changed, tree)
+	modules = test_modules(changed, tree, app)
 	for name in modules:
 		module = name[: -len(".py")].replace("/", ".")
 		print("%s run-tests --app %s --module %s --skip-before-tests --skip-test-records" % (bench, app, module))
 	if not modules:
 		print("# No test module for the changed files.")
 	print("git -C %s switch %s" % (main_path, base))
+	for step in steps:
+		print(step)
+	if bench + " migrate" in steps:
+		print("# The site DB keeps the branch's schema and Patch Log rows: delete a branch patch's Patch Log row before you test an edited patch again.")
 	return 0
 
 

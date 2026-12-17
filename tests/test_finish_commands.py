@@ -102,8 +102,12 @@ class FinishCommandsTest(unittest.TestCase):
 				"bench restart",
 				"bench --site dev.local run-tests --app demo --module demo.demo.doctype.item_x.test_item_x --skip-before-tests --skip-test-records",
 				"git -C %s switch main" % self.repo,
+				"bench --site dev.local migrate",
+				"bench build --app demo",
+				"bench restart",
 			],
 		)
+		self.assertIn("Patch Log", result.stdout)
 		self.assertIn("# Check in the browser: DocType item_x, Report sales_y", result.stdout)
 		self.assertNotIn("--doctype", result.stdout)
 
@@ -120,6 +124,36 @@ class FinishCommandsTest(unittest.TestCase):
 		(self.repo / "demo" / "tests" / "test_api.py").write_text("")
 		self.app_branch(["demo/api.py"])
 		self.assertIn("--module demo.tests.test_api ", self.run_test_mode().stdout)
+
+	def test_test_mode_migrates_for_hooks_fixtures_and_app_json(self):
+		for name in ("demo/hooks.py", "demo/fixtures/role.csv", "fixtures/role.json", "demo/demo/custom/item.json"):
+			with self.subTest(name=name):
+				self.tearDown()
+				self.setUp()
+				self.app_branch([name])
+				self.assertIn("bench --site dev.local migrate", self.run_test_mode().stdout)
+
+	def test_test_mode_does_not_migrate_for_other_json(self):
+		self.app_branch(["package.json", "demo/public/a.json"])
+		out = self.run_test_mode().stdout
+		self.assertNotIn("migrate", out)
+		self.assertNotIn("Patch Log", out)
+
+	def test_test_mode_matches_only_tests_near_the_changed_file(self):
+		for name in ("demo/other/tests/test_api.py", "demo/tests/test_api.py", "scripts/test_api.py"):
+			(self.repo / name).parent.mkdir(parents=True, exist_ok=True)
+			(self.repo / name).write_text("")
+		git(self.repo, "add", "scripts")
+		self.app_branch(["demo/x/api.py", "scripts/test_tool.py"])
+		self.assertNotIn("run-tests", self.run_test_mode().stdout)
+
+	def test_test_mode_without_ai_coding_json_in_an_app_names_setup_repo(self):
+		self.app_branch(["demo/api.py"])
+		(self.repo / "ai-coding.json").unlink()
+		result = self.run_test_mode()
+		self.assertEqual(result.returncode, 1)
+		self.assertEqual(len(result.stdout.strip().splitlines()), 1)
+		self.assertIn("setup-repo.py", result.stdout)
 
 	def test_test_mode_needs_site_and_bench_path(self):
 		self.app_branch(["demo/api.py"])
