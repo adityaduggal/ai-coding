@@ -99,6 +99,18 @@
 				}
 			},
 			{
+				"id": "skill-guidelines",
+				"tool": "edit",
+				"path": "(^|/)skills/[^/]+/SKILL\\.md$",
+				"once_per_session": true,
+				"action": "ask",
+				"message": "Write the skill with a guide under test: Anthropic skill-creator or superpowers writing-skills (rules/reuse-first.md). Hard rules (scripts/agent-docs-lint.py): at most 500 lines; name of 1-64 lowercase letters, digits or hyphens that matches the folder and holds no version; description of at most 1024 characters with 'Use when' or 'Use this skill when'; no /home/ or C:\\ path; each references/ link exists.",
+				"tests": {
+					"ask": ["/home/u/repo/skills/a/SKILL.md", "/home/u/repo/.claude/skills/x/SKILL.md"],
+					"allow": ["/home/u/repo/docs/skills.md", "/home/u/repo/skills/x/notes.md"]
+				}
+			},
+			{
 				"id": "worktree-remove-unmerged",
 				"match": "^git\\b.*\\bworktree\\s+remove\\b",
 				"check": "worktree-merged",

@@ -132,6 +132,40 @@ class RepoTest(unittest.TestCase):
 		self.assertIn("action allowed", result.stderr)
 
 
+class OncePerSessionTest(unittest.TestCase):
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.repo = Path(self.tmp.name) / "repo"
+		(self.repo / "skills" / "demo").mkdir(parents=True)
+		self.skill = self.repo / "skills" / "demo" / "SKILL.md"
+		self.skill.write_text("x\n")
+		git(self.repo, "init", "-q")
+		git(self.repo, "symbolic-ref", "HEAD", "refs/heads/feat/x")
+
+	def tearDown(self):
+		self.tmp.cleanup()
+
+	def hook(self, session):
+		payload = {"tool_name": "Edit", "tool_input": {"file_path": str(self.skill)}, "cwd": str(self.repo)}
+		if session:
+			payload["session_id"] = session
+		env = dict(os.environ, TMPDIR=self.tmp.name)
+		env.pop("FRAPPE_MAJOR", None)
+		return subprocess.run([sys.executable, str(SCRIPT)], input=json.dumps(payload), capture_output=True, text=True, env=env).stdout
+
+	def test_asks_on_the_first_skill_edit_of_a_session_only(self):
+		out = json.loads(self.hook("s1"))["hookSpecificOutput"]
+		self.assertEqual(out["permissionDecision"], "ask")
+		for text in ("skill-guidelines", "skill-creator", "writing-skills", "500", "1024", "Use when"):
+			self.assertIn(text, out["permissionDecisionReason"])
+		self.assertEqual(self.hook("s1"), "")
+		self.assertIn("ask", self.hook("s2"))
+
+	def test_without_a_session_id_it_always_asks(self):
+		self.assertIn("ask", self.hook(None))
+		self.assertIn("ask", self.hook(None))
+
+
 class TempWriteOnProtectedBranchTest(unittest.TestCase):
 	"""A temp file written through a shell variable is not a repo edit."""
 
