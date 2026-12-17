@@ -47,10 +47,10 @@ The layout warning of #135 needs the script of #120. #135 stays open.
 
 ## Tasks
 
-- [ ] Write `skills/frappe-app-rules/` (#136, #119, #135).
-- [ ] Link skills from ai-coding in `scripts/sync-skills.py`, with tests.
-- [ ] Update `standards/skills.json` and replace the name `frappe-v13` (#136).
-- [ ] Move the v13 notes of `rules/frappe-rules.md` into `references/v13.md`.
+- [x] Write `skills/frappe-app-rules/` (#136, #119, #135).
+- [x] Link skills from ai-coding in `scripts/sync-skills.py`, with tests.
+- [x] Update `standards/skills.json` and replace the name `frappe-v13` (#136).
+- [x] Move the v13 notes of `rules/frappe-rules.md` into `references/v13.md`.
 - [ ] rigpl-erpnext: delete `rigpl-v13`, move app facts to `docs/` (#37).
 - [ ] rohit-common: delete `frappe-dev`, move app facts to `docs/` (#37).
 
