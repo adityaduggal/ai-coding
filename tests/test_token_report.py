@@ -83,6 +83,19 @@ class TokenReportTest(unittest.TestCase):
 		self.assertNotIn("plugin off@m", data["components"])
 		self.assertGreater(data["components"]["plugin on@m"], 200)
 
+	def test_flags_description_over_1024_characters(self):
+		skill(self.repo / ".claude" / "skills" / "long", "long", "d" * 1025)
+		skill(self.repo / ".claude" / "skills" / "full", "full", "d" * 1024)
+		result, data = self.run_report("--repo-only")
+		self.assertEqual(result.returncode, 0)
+		self.assertEqual(len(data["long_descriptions"]), 1)
+		self.assertIn("long/SKILL.md", data["long_descriptions"][0])
+		self.assertIn("1025", data["long_descriptions"][0])
+		text = subprocess.run(
+			[sys.executable, str(SCRIPT), str(self.repo), "--repo-only"], capture_output=True, text=True
+		).stdout
+		self.assertIn("1025 characters", text)
+
 	def test_budget_gate(self):
 		result, _ = self.run_report("--repo-only", "--max", "50")
 		self.assertEqual(result.returncode, 1)

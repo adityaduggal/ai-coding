@@ -21,6 +21,7 @@ the rules of its layers (`docs/developer/layers.md`): every repo gets
 | global | PAN, Aadhaar or bank account number in a `gh` post, `gh api` call or commit message | deny |
 | global | start a branch (`checkout -b`, `switch -c`, `worktree add`, `branch <name>`) while `branch-check.py` finds an old branch | deny |
 | global | create a new `SKILL.md` | ask |
+| global | edit a `SKILL.md`, once per session (`skill-guidelines`) | ask |
 | global | `bench run-tests` without `--skip-before-tests` (it deletes data), and `bench migrate`, `backup`, `reinstall`, `restore`, `drop-site`, `update` | deny |
 | tooling | edit a file in ai-coding while `check-env.py` fails (wrong branch or manifest) | deny |
 | frappe-app | edit a file in the repo while `check-env.py` fails (`.env` and `.env.example` stay editable) | deny |
@@ -43,6 +44,9 @@ Claude Code permissions in `standards/claude-settings.json` (force-push,
 3. Each rule's `match` regex is tested from the start of each segment. A
    rule can also need a branch (`when_branch`) or a named check (`check`).
 4. `deny` beats `ask`. The agent sees the rule id and its message.
+5. A rule with `once_per_session` asks once for each hook `session_id`. The
+   marker is in `<temp dir>/ai-coding-guard/`. The ask counts even when the user
+   rejects it. `--check-edit` has no session, so it always reports the rule.
 
 The guard finds the repo, its layers and its branch from the target, not from
 the session folder. An edit uses the folder of the edited file. A command uses

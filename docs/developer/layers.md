@@ -7,7 +7,7 @@ the guardrails (#53), load by layer, so a session loads only what its repo needs
 |---|---|---|
 | `global` | every repo | `code-style`, `technical-writing` |
 | `<type>` | each repo of that type | `frappe-app`: `frappe-app-dev`, `frappe-code-review` |
-| `<type>:<major>` | a type at one major version | `frappe-app:13`: the v13 overlay skill (#37) |
+| `<type>:<major>` | a type at one major version | `frappe-app:13`: a skill for that major only |
 
 ## How a repo gets its layers
 
@@ -25,9 +25,10 @@ with no config change.
 
 ## Skills
 
-`standards/skills.json` lists the skills of each layer. The skills are in one
+`standards/skills.json` lists the skills of each layer. Public skills are in one
 store, `~/.agents/skills`, installed and pinned by `npx skills` in
-`~/.agents/.skill-lock.json`.
+`~/.agents/.skill-lock.json`. Our own skills are in `skills/` of ai-coding. Their
+links go to the main checkout of ai-coding, also when a worktree runs the script.
 
 ```sh
 python3 scripts/sync-skills.py --global          # ~/.claude/skills gets the global layer only
@@ -69,9 +70,9 @@ Run the repo sync in each new worktree too, because a worktree has its own
 `.claude/skills` folder.
 
 The script changes only symlinks into the store. A skill folder committed to
-a repo stays as it is. The `frappe-v13` overlay skill is one of these: it lives in
-`.agents/skills/frappe-v13/` in the `version-13` branch of each app, not in this repo.
-It replaces the old `rigpl-v13` and `frappe-dev` skills.
+a repo stays as it is. The `frappe-app-rules` skill is a link into `skills/` of
+ai-coding. It holds one reference file for each Frappe major, so a new major
+needs no new skill.
 
 ## Add a type, a version or a skill
 

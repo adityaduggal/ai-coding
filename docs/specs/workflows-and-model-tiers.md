@@ -70,14 +70,11 @@ It also has a short `how_to_read` note for each agent tool.
 returns the model. A test proves that every step of every workflow resolves
 for the `claude` provider. This meets "each step resolves to a model".
 
-### frappe-v13 skill
+### frappe-app-rules skill
 
-One `frappe-v13` overlay skill replaces `rigpl-v13` and `frappe-dev`. It
-holds only the v13 differences: Python 3.8, no Pilot, patch re-run rule.
-Decision: it lives in the `version-13` branch of each app repo, under
-`.agents/skills/frappe-v13/`, not in ai-coding. It travels with the code it
-describes, and other branches never see it. ai-coding only drops the two old
-names from `standards/skills.json`.
+One `frappe-app-rules` skill replaces `rigpl-v13` and `frappe-dev`. It lives in
+`skills/` of ai-coding, with one reference file for each Frappe major
+(`docs/specs/frappe-app-rules.md`).
 
 ## Tasks
 
@@ -120,13 +117,9 @@ Order matters. Each task is one commit, written test first.
   only) and `scripts/lib/workflows.py` with
   `resolve(workflow, step_id, provider)`. Test: every step of every
   workflow resolves for `claude`; an unknown provider raises.
-- [ ] T8 frappe-v13 skill (#37): in `rigpl-erpnext` and `rohit-common`, on
-  a branch from `version-13`, merge `rigpl-v13` and `frappe-dev` into
-  `.agents/skills/frappe-v13/`, then open one PR per app. This part is
-  outside this repo and waits for a session in each app. ai-coding side,
-  done: `frappe-v13` is in `external_skills` of `workflows.yml`, the old
-  skills were never in `standards/skills.json`, and `layers.md` names the
-  new location.
+- [ ] T8 frappe-app-rules skill (#37): the skill is in `skills/` of ai-coding
+  and in the `frappe-app` layer of `standards/skills.json`. One PR for each app
+  removes `rigpl-v13` or `frappe-dev` (`docs/specs/frappe-app-rules.md`).
 - [x] T9 Token check: run `scripts/token-report.py . --repo-only --max 5000`
   after T6 to T8. Fix any overflow.
 
@@ -186,7 +179,7 @@ Leave #38 open, and keep the `skills` and `layers` format ready for it.
 ## Decisions
 
 - T5 guard denies edits when the env check fails.
-- The `frappe-v13` skill lives in the `version-13` branch of each app.
+- The `frappe-app-rules` skill lives in ai-coding, one copy for all apps (#119, #136).
 - No open models in `models.yml` for now.
 
 ## Open Questions

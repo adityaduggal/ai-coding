@@ -12,8 +12,8 @@ tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). St
 |---|---|---|---|---|
 | `check-env` | small | - | agent | Run python3 scripts/check-env.py. Stop and fix .env if it prints anything. |
 | `issue` | mid | - | agent | Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md). |
-| `plan` | large | superpowers:brainstorming, superpowers:writing-plans, frappe-app-dev, frappe-v13 | agent | Write the spec and its task list in docs/specs/. |
-| `implement` | mid | superpowers:test-driven-development, frappe-app-dev, frappe-v13, code-style | agent | Write the failing test, then the code, one task at a time. |
+| `plan` | large | superpowers:brainstorming, superpowers:writing-plans, frappe-app-dev, frappe-app-rules | agent | Write the spec and its task list in docs/specs/. |
+| `implement` | mid | superpowers:test-driven-development, frappe-app-dev, frappe-app-rules, code-style | agent | Write the failing test, then the code, one task at a time. |
 | `run-tests` | small | - | user | Print the run-tests command. The user runs it. A small model reads the output and returns only the failures. |
 | `migrate` | - | - | user | Print the bench migrate command when a patch or a doctype changed. The user runs it. |
 | `review` | large | frappe-code-review | agent | Review the diff against the spec. |
@@ -31,9 +31,9 @@ tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). St
 |---|---|---|---|---|
 | `check-env` | small | - | agent | Run python3 scripts/check-env.py. Stop and fix .env if it prints anything. |
 | `issue` | mid | - | agent | Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md). |
-| `investigate` | mid | superpowers:systematic-debugging, fix-issue, frappe-v13 | agent | Find the cause before any change. Reproduce the bug. |
+| `investigate` | mid | superpowers:systematic-debugging, fix-issue, frappe-app-rules | agent | Find the cause before any change. Reproduce the bug. |
 | `failing-test` | mid | superpowers:test-driven-development | agent | Write a test that fails for the bug. |
-| `fix` | mid | frappe-app-dev, frappe-v13, code-style | agent | Make the smallest change that fixes the cause. |
+| `fix` | mid | frappe-app-dev, frappe-app-rules, code-style | agent | Make the smallest change that fixes the cause. |
 | `run-tests` | small | - | user | Print the run-tests command. The user runs it. A small model reads the output and returns only the failures. |
 | `migrate` | - | - | user | Print the bench migrate command when a patch or a doctype changed. The user runs it. |
 | `review` | large | frappe-code-review | agent | Review the diff. |
@@ -85,7 +85,7 @@ tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). St
 | `check-env` | small | - | agent | Run python3 scripts/check-env.py. Stop and fix .env if it prints anything. |
 | `issue` | mid | - | agent | Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md). |
 | `select` | small | - | agent | List the commits to backport and the target branch. |
-| `cherry-pick` | mid | resolve-backport-conflicts, frappe-v13 | agent | Cherry-pick each commit. Resolve conflicts for the target version. |
+| `cherry-pick` | mid | frappe-app-rules | agent | Cherry-pick each commit. Resolve conflicts for the target version. |
 | `run-tests` | small | - | user | Print the run-tests command. The user runs it. A small model reads the output and returns only the failures. |
 | `migrate` | - | - | user | Print the bench migrate command when a patch or a doctype changed. The user runs it. |
 | `review` | mid | frappe-code-review | agent | Check that the backport matches the original change. |

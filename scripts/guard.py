@@ -16,6 +16,9 @@ Modes:
 	guard.py --check-edit <file path> [--cwd DIR]
 	guard.py --test                   run the inline tests of every rule
 
+A rule with "once_per_session": true asks only once for each session_id of the
+hook. The CLI modes have no session, so they always report it.
+
 --check and --check-edit exit 0 (allow), 1 (ask) or 2 (deny), for agent
 tools that have no Claude Code hooks.
 
@@ -387,6 +390,25 @@ def check_edit(path, cwd):
 	return decide(edit_hits(path, cwd))
 
 
+def first_in_session(hits, session):
+	"""Drop the once-per-session asks that this session already got, and record the new ones.
+
+	Nothing is recorded when a deny wins, because the user then never sees the ask.
+	"""
+	if not session:
+		return hits
+	store = Path(tempfile.gettempdir()) / "ai-coding-guard"
+	name = re.sub(r"[^A-Za-z0-9_-]", "_", session)
+	markers = {r["id"]: store / f"{name}.{r['id']}" for r in hits if r.get("once_per_session") and r["action"] == "ask"}
+	hits = [r for r in hits if r["id"] not in markers or not markers[r["id"]].exists()]
+	if decide(hits)[0] == "ask":
+		store.mkdir(exist_ok=True)
+		for rule in hits:
+			if rule["id"] in markers:
+				markers[rule["id"]].touch()
+	return hits
+
+
 def run_tests():
 	"""Run each rule's inline tests against the rule's regex only (no checks, no branch)."""
 	config = json.loads((ROOT / "standards" / "guardrails.json").read_text())
@@ -420,7 +442,8 @@ def hook():
 	if tool == "Bash":
 		action, reason = check_command(tool_input.get("command", ""), cwd)
 	elif tool in EDIT_TOOLS:
-		action, reason = check_edit(tool_input.get("file_path") or tool_input.get("notebook_path", ""), cwd)
+		path = tool_input.get("file_path") or tool_input.get("notebook_path", "")
+		action, reason = decide(first_in_session(edit_hits(path, cwd), data.get("session_id")))
 	else:
 		return 0
 	if action != "allow":

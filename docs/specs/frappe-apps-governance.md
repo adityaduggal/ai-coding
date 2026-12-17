@@ -175,8 +175,9 @@ Skills:
 
 - Use `frappe/skills` (pinned) as the Frappe skill base. Install it per repo
   into `.agents/skills`, which every agent tool can read.
-- A thin `frappe-v13` overlay skill corrects the v13, py3.8 and no-Pilot
-  differences. It merges the existing `rigpl-v13` and `frappe-dev` skills.
+- The `frappe-app-rules` skill of ai-coding holds the house rules and, in one
+  file for each major, the differences (v13, py3.8, no Pilot). It replaces the
+  `rigpl-v13` and `frappe-dev` skills.
 - Heavy skills are user-invoked only: `deep-app-audit`, `ship-it`,
   `draft-security-advisory`.
 - Enable large plugins per project, not globally. For example,

@@ -14,15 +14,13 @@
 # Heavy skills (deep-app-audit, ship-it, draft-security-advisory) are
 # user-invoked only, so no step lists them.
 
-# Skills that are not in standards/skills.json: plugin skills, and the
-# frappe-v13 skill, which lives in the version-13 branch of each app.
+# Skills that are not in standards/skills.json: plugin skills.
 external_skills:
   - superpowers:brainstorming
   - superpowers:writing-plans
   - superpowers:test-driven-development
   - superpowers:systematic-debugging
   - superpowers:verification-before-completion
-  - frappe-v13
 
 workflows:
   feature:
@@ -36,11 +34,11 @@ workflows:
       - id: plan
         do: Write the spec and its task list in docs/specs/.
         tier: large
-        skills: [superpowers:brainstorming, superpowers:writing-plans, frappe-app-dev, frappe-v13]
+        skills: [superpowers:brainstorming, superpowers:writing-plans, frappe-app-dev, frappe-app-rules]
       - id: implement
         do: Write the failing test, then the code, one task at a time.
         tier: mid
-        skills: [superpowers:test-driven-development, frappe-app-dev, frappe-v13, code-style]
+        skills: [superpowers:test-driven-development, frappe-app-dev, frappe-app-rules, code-style]
       - id: run-tests
         do: Print the run-tests command. The user runs it. A small model reads the output and returns only the failures.
         tier: small
@@ -86,7 +84,7 @@ workflows:
       - id: investigate
         do: Find the cause before any change. Reproduce the bug.
         tier: mid
-        skills: [superpowers:systematic-debugging, fix-issue, frappe-v13]
+        skills: [superpowers:systematic-debugging, fix-issue, frappe-app-rules]
       - id: failing-test
         do: Write a test that fails for the bug.
         tier: mid
@@ -94,7 +92,7 @@ workflows:
       - id: fix
         do: Make the smallest change that fixes the cause.
         tier: mid
-        skills: [frappe-app-dev, frappe-v13, code-style]
+        skills: [frappe-app-dev, frappe-app-rules, code-style]
       - id: run-tests
         do: Print the run-tests command. The user runs it. A small model reads the output and returns only the failures.
         tier: small
@@ -223,7 +221,7 @@ workflows:
       - id: cherry-pick
         do: Cherry-pick each commit. Resolve conflicts for the target version.
         tier: mid
-        skills: [resolve-backport-conflicts, frappe-v13]
+        skills: [frappe-app-rules]
       - id: run-tests
         do: Print the run-tests command. The user runs it. A small model reads the output and returns only the failures.
         tier: small

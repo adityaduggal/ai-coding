@@ -12,6 +12,10 @@ The report counts agent files, skill descriptions and enabled plugins. It
 does not count MCP tool lists, the system prompt or SessionStart hook output.
 Use `/context` in a session to see those.
 
+A skill description counts in every session. To write a skill, see
+"Write a skill" in [`rules/reuse-first.md`](../../rules/reuse-first.md). The
+report flags a description over 1024 characters.
+
 ## Baseline (2026-12-10)
 
 | Component | ai-coding | rigpl_erpnext | rohit_common |

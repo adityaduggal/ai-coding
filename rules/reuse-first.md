@@ -26,6 +26,17 @@ Build your own only when nothing fits. Keep it as small as the gap.
 
 If the same input always gives the same output, write a script, not a skill. See `rules/scripts-over-skills.md`.
 
+## Write a skill
+
+Use a guide under test: Anthropic [`skill-creator`](https://github.com/anthropics/skills/tree/main/skills/skill-creator) or superpowers [`writing-skills`](https://github.com/obra/superpowers/tree/main/skills/writing-skills). We write no guide of our own. Also:
+
+- Say what to do on failure, and ask for confirmation before an action that cannot be undone.
+- Use no local paths. Put a skill for one project in that project, not in the global scope.
+- List the gotchas.
+- Test the skill on a real task.
+
+`scripts/agent-docs-lint.py` checks the hard rules (`docs/specs/skill-guidelines.md`).
+
 ## What enforces it
 
-The guard asks before a new `SKILL.md` is created (rule `new-skill`). It shows these steps. The agent then searches, tells the user what it found, and the user decides.
+The guard asks before a new `SKILL.md` is created (rule `new-skill`). It shows these steps. The agent then searches, tells the user what it found, and the user decides. On an edit of a `SKILL.md`, rule `skill-guidelines` asks once per session.

@@ -15,6 +15,8 @@ counts:
 Not counted: MCP tool lists, the system prompt, and SessionStart hook output.
 Measure those with /context in a session.
 
+A description over 1024 characters is flagged. It does not change the exit code.
+
 Tokens are estimated as characters / 4, rounded up per item. Use the numbers
 to compare setups, not as exact counts.
 
@@ -31,6 +33,10 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from frontmatter import frontmatter  # noqa: E402
+
+MAX_DESCRIPTION = 1024
 IMPORT = re.compile(r"(?:^|\s)@([~\w./-]+\.md)\b", re.MULTILINE)
 
 
@@ -38,27 +44,11 @@ def tokens(chars):
 	return math.ceil(chars / 4)
 
 
-def frontmatter(path):
-	"""Return the frontmatter of a markdown file as {key: text}. Multi-line values are joined."""
-	text = path.read_text(encoding="utf-8", errors="replace")
-	if not text.startswith("---"):
-		return {}
-	end = text.find("\n---", 3)
-	if end == -1:
-		return {}
-	fields, key = {}, None
-	for line in text[3:end].splitlines():
-		match = re.match(r"^([A-Za-z_-]+):\s*(.*)$", line)
-		if match:
-			key = match.group(1)
-			fields[key] = match.group(2).strip()
-		elif key and line.strip():
-			fields[key] += " " + line.strip()
-	return fields
-
-
-def description_tokens(path):
+def description_tokens(path, flagged=None):
 	fields = frontmatter(path)
+	length = len(fields.get("description", ""))
+	if length > MAX_DESCRIPTION and flagged is not None:
+		flagged.append(f"{path}: description is {length} characters, cap is {MAX_DESCRIPTION}")
 	if fields.get("disable-model-invocation", "").lower() == "true":
 		return 0
 	return tokens(len(fields.get("name", "")) + len(fields.get("description", "")))
@@ -86,8 +76,8 @@ def agent_files(repo, repo_only):
 	return total
 
 
-def skills(dirs):
-	return sum(description_tokens(p) for d in dirs for p in sorted(d.glob("*/SKILL.md")))
+def skills(dirs, flagged=None):
+	return sum(description_tokens(p, flagged) for d in dirs for p in sorted(d.glob("*/SKILL.md")))
 
 
 def load_json(path):
@@ -108,24 +98,24 @@ def enabled_plugins(repo):
 	return [name for name, on in enabled.items() if on]
 
 
-def plugin_tokens(install_path):
+def plugin_tokens(install_path, flagged=None):
 	root = Path(install_path)
-	total = skills([root / "skills"])
+	total = skills([root / "skills"], flagged)
 	for sub in ("agents", "commands"):
-		total += sum(description_tokens(p) for p in sorted((root / sub).glob("*.md")))
+		total += sum(description_tokens(p, flagged) for p in sorted((root / sub).glob("*.md")))
 	return total
 
 
-def report(repo, repo_only):
+def report(repo, repo_only, flagged):
 	components = {
 		"agent files": agent_files(repo, repo_only),
-		"skills": skills([repo / ".claude" / "skills"] + ([] if repo_only else [Path.home() / ".claude" / "skills"])),
+		"skills": skills([repo / ".claude" / "skills"] + ([] if repo_only else [Path.home() / ".claude" / "skills"]), flagged),
 	}
 	if not repo_only:
 		installed = load_json(Path.home() / ".claude" / "plugins" / "installed_plugins.json").get("plugins", {})
 		for name in enabled_plugins(repo):
 			for install in installed.get(name, [])[:1]:
-				components[f"plugin {name}"] = plugin_tokens(install["installPath"])
+				components[f"plugin {name}"] = plugin_tokens(install["installPath"], flagged)
 	return components
 
 
@@ -137,16 +127,19 @@ def main(argv):
 	parser.add_argument("--json", action="store_true")
 	args = parser.parse_args(argv)
 
-	components = report(Path(args.repo).resolve(), args.repo_only)
+	flagged = []
+	components = report(Path(args.repo).resolve(), args.repo_only, flagged)
 	total = sum(components.values())
 	over = args.max is not None and total > args.max
 
 	if args.json:
-		print(json.dumps({"components": components, "total": total, "max": args.max}, indent=1))
+		print(json.dumps({"components": components, "total": total, "max": args.max, "long_descriptions": flagged}, indent=1))
 	else:
 		for name, count in sorted(components.items(), key=lambda kv: -kv[1]):
 			print(f"{count:>7}  {name}")
 		print(f"{total:>7}  total (estimate, chars / 4)")
+		for line in flagged:
+			print(f"token-report: {line}")
 		if over:
 			print(f"token-report: total {total} is over the budget of {args.max}")
 	return 1 if over else 0
