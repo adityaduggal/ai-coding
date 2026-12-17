@@ -10,7 +10,6 @@
 			"frappe-app-rules",
 			"frappe-code-review",
 			"fix-issue",
-			"resolve-backport-conflicts",
 			"deep-app-audit",
 			"draft-security-advisory"
 		],
