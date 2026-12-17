@@ -11,7 +11,7 @@ STANDARDS = ROOT / "standards"
 RENDER = ROOT / "scripts" / "render-workflows.py"
 TIERS = {"large", "mid", "small"}
 NAMES = {"feature", "bugfix", "docs", "upgrade", "backport"}
-USER_ONLY = {"push", "migrate", "run-tests", "merge", "cleanup"}
+USER_ONLY = {"push", "migrate", "run-tests", "local-test", "merge", "cleanup"}
 CODE_WORKFLOWS = NAMES - {"docs"}
 
 

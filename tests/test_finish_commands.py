@@ -67,6 +67,74 @@ class FinishCommandsTest(unittest.TestCase):
 	def commands(self, out):
 		return [line for line in out.splitlines() if line and not line.startswith("#")]
 
+	def app_branch(self, files, kind="frappe-app"):
+		"""Commit the app on main, then the files on the branch."""
+		(self.repo / "ai-coding.json").write_text(json.dumps({"type": kind, "base_branch": "main"}))
+		(self.repo / "demo").mkdir(exist_ok=True)
+		(self.repo / "demo" / "hooks.py").write_text("")
+		git(self.repo, "add", "ai-coding.json", "demo")
+		git(self.repo, "commit", "-q", "-m", "app")
+		git(self.wt, "merge", "-q", "main")
+		(self.repo / ".env").write_text("SITE=dev.local\nBENCH_PATH=/srv/bench\n")
+		for name in files:
+			(self.wt / name).parent.mkdir(parents=True, exist_ok=True)
+			(self.wt / name).write_text("x\n")
+		git(self.wt, "add", "-A")
+		git(self.wt, "commit", "-q", "-m", "change")
+
+	def run_test_mode(self):
+		env = {k: v for k, v in os.environ.items() if k not in ("SITE", "BENCH_PATH")}
+		args = [sys.executable, str(SCRIPT), "--test", "feat/1-x"]
+		return subprocess.run(args, cwd=self.wt, capture_output=True, text=True, env=env)
+
+	def test_test_mode_prints_the_local_test_commands(self):
+		folder = "demo/demo/doctype/item_x/"
+		self.app_branch([folder + "item_x.json", folder + "item_x.py", folder + "test_item_x.py", "demo/public/js/a.js", "demo/demo/report/sales_y/sales_y.js"])
+		result = self.run_test_mode()
+		self.assertEqual(result.returncode, 0, result.stderr)
+		self.assertEqual(
+			self.commands(result.stdout),
+			[
+				"cd /srv/bench",
+				"git -C %s switch --detach feat/1-x" % self.repo,
+				"bench --site dev.local migrate",
+				"bench build --app demo",
+				"bench restart",
+				"bench --site dev.local run-tests --app demo --module demo.demo.doctype.item_x.test_item_x --skip-before-tests --skip-test-records",
+				"git -C %s switch main" % self.repo,
+			],
+		)
+		self.assertIn("# Check in the browser: DocType item_x, Report sales_y", result.stdout)
+		self.assertNotIn("--doctype", result.stdout)
+
+	def test_test_mode_without_test_module_says_so(self):
+		self.app_branch(["demo/patches.txt"])
+		out = self.run_test_mode().stdout
+		self.assertIn("bench --site dev.local migrate", out)
+		self.assertIn("# No test module", out)
+		for absent in ("run-tests", "bench build", "bench restart", "Check in the browser"):
+			self.assertNotIn(absent, out)
+
+	def test_test_mode_runs_the_matching_test_of_a_changed_file(self):
+		(self.repo / "demo" / "tests").mkdir(parents=True)
+		(self.repo / "demo" / "tests" / "test_api.py").write_text("")
+		self.app_branch(["demo/api.py"])
+		self.assertIn("--module demo.tests.test_api ", self.run_test_mode().stdout)
+
+	def test_test_mode_needs_site_and_bench_path(self):
+		self.app_branch(["demo/api.py"])
+		(self.repo / ".env").unlink()
+		result = self.run_test_mode()
+		self.assertEqual(result.returncode, 1)
+		self.assertIn("SITE", result.stdout)
+
+	def test_test_mode_in_a_tooling_repo_prints_one_line(self):
+		self.app_branch(["demo/api.py"], kind="tooling")
+		result = self.run_test_mode()
+		self.assertEqual(result.returncode, 0, result.stderr)
+		self.assertEqual(len(result.stdout.strip().splitlines()), 1)
+		self.assertIn("not a frappe-app", result.stdout)
+
 	def test_prints_the_commands_in_order(self):
 		git(self.wt, "push", "-q", "origin", "feat/1-x")
 		result = self.run_script()
