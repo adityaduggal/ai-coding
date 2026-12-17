@@ -11,6 +11,9 @@ Issues #136, #37, #119 and #135. `rigpl-v13` and `frappe-dev` each keep the v13
 rules in their own words, and they disagree. Neither has the form layout rule.
 Both fail the skill hard rules (`docs/specs/skill-guidelines.md`).
 
+`scripts/find-existing.py` found no v13 skill. The best hit,
+`FreekHeijting/Frappe_Claude_Skill_Package` (217 stars), covers v14 to v16.
+
 ## Design
 
 One skill in ai-coding, written with `skill-creator` and checked by

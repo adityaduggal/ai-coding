@@ -32,7 +32,8 @@ Facts about one app (helpers, modules, settings) are in that app's `AGENTS.md` a
    look them up in a dict. Fail loud with `frappe.throw` when a key is missing:
    a silent skip hides bad data. Reuse rows that you already fetched.
    `frappe.get_doc` per row is right only when the row must run hooks (save,
-   submit, cancel).
+   submit, cancel). Chunk a long `IN` list. A single-row function is a thin
+   wrapper over the batch one.
 3. **Permissions.** `frappe.get_all`, `frappe.qb` and `frappe.db.sql` skip role
    permissions and User Permissions, and report `roles` only control who opens
    the report. Read the base DocType with `frappe.get_list`, and join in SQL
@@ -40,14 +41,22 @@ Facts about one app (helpers, modules, settings) are in that app's `AGENTS.md` a
    sensitive, or after a permission check.
 4. **SQL.** Pass values as parameters: `frappe.db.sql(q, {"k": v})`. Interpolate
    only fixed table or column names, never user input.
-5. **Settings.** Add a field to the app's settings single, not a new settings
-   DocType. Give an empty field a default in code, so it needs no patch.
+5. **Settings.** Read what ERPNext settings already hold before you add a
+   field. Add it to the app's settings single, not a new settings DocType. Give an empty field a default in code, so it needs no patch.
 6. **Patches.** Add the dotted path to `patches.txt`. To run a patch again, edit
    it and bump its suffix there. Never add a `_v2` file.
-7. **Style.** Match the file you edit and do not reformat it. The linters are in
-   `pre-commit`.
+7. **Style.** Match the file you edit and do not reformat it. Keep the comment
+   density low. The linters are in `pre-commit`.
 8. **Bench.** The user runs `bench migrate`, `backup` and `run-tests`. Give the
-   command and do not run it.
+   command and do not run it. Read-only reads are allowed: `bench --site $SITE
+   mariadb` with `SELECT` or `SHOW`, and `console` reads.
+
+## Skills to use alongside
+
+- Plan: `superpowers:brainstorming`, then `superpowers:writing-plans`.
+- Code: `superpowers:test-driven-development` and `code-style`. Use
+  `frappe-app-dev` for API shapes only.
+- Review: `frappe-code-review`. Commits, PRs and docs: `technical-writing`.
 
 ## DocType layout
 
