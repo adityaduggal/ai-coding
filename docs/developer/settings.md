@@ -13,8 +13,8 @@ Claude Code reads settings from three files. A later file wins:
 
 | Level | File | Keys |
 |---|---|---|
-| Personal | user settings, not managed | theme, model, effortLevel, editorMode, notifications, plugins, marketplaces, autoMemoryEnabled, defaultMode, skillOverrides |
-| Common, global layer | user settings, managed | session-start repo sync and tier subagents (`scripts/sync-agents.py`, `~/.claude/agents/ai-large|mid|small.md`), guard and rtk hooks, status line, auto-compact threshold, deny rules for force-push and force worktree removal and `gh pr ready`, ask rules for `reset --hard`, `branch -D` and `gh pr merge`, `worktree.baseRef` |
+| Personal | user settings, not managed | theme, effortLevel, editorMode, notifications, plugins, marketplaces, autoMemoryEnabled, defaultMode, skillOverrides |
+| Common, global layer | user settings, managed | `model` `opusplan` (Opus in plan mode, Sonnet after approval; read at session start, so run `/model opusplan` in an open session), session-start repo sync and tier subagents (`scripts/sync-agents.py`, `~/.claude/agents/ai-large|mid|small.md`), guard and rtk hooks, status line, auto-compact threshold, deny rules for force-push and force worktree removal and `gh pr ready`, ask rules for `reset --hard`, `branch -D` and `gh pr merge`, `worktree.baseRef` |
 | Common, type layer | project settings, managed | permissions for the repo type, see below; the env check hook for a frappe-app (`docs/developer/env-check.md`) |
 | Machine | local settings | absolute paths such as `Read(//home/u/v12/**)`, and approvals for one task. Prune them often. |
 
@@ -25,8 +25,8 @@ Commands use `$HOME`, which the shell expands.
 
 | List | Commands | Why |
 |---|---|---|
-| allow | read-only git and gh commands, `git add`, `bench version`, `bench --site * list-apps` | They change nothing that is shared. |
-| ask | `git commit`, `git push`, `gh issue create`, `gh issue comment`, `gh pr create`, `bench --site * console`, `mariadb`, `execute` | The apps' rules say ask before each commit. The rest publish text or can write to the database. |
+| allow | read-only git and gh commands, `git add`, `git commit` (also `git -C <path> commit`), `gh issue create`, `gh issue comment`, `bench version`, `bench --site * list-apps` | No prompt. The agent asks in chat before a commit or a new issue, and the guard still checks the protected branch and personal data. |
+| ask | `git push`, `gh pr create`, `bench --site * console`, `mariadb`, `execute` | They publish code or can write to the database. |
 | deny | `bench` `migrate`, `run-tests`, `backup`, `reinstall`, `restore`, `partial-restore`, `drop-site`, `update`, `setup requirements`, and `--force`; edits in `apps/frappe` and `apps/erpnext` | The user runs them. Core code is never edited. |
 
 Claude Code fires a deny or ask rule when any subcommand of a compound

@@ -4,7 +4,7 @@
 	sync-settings.py --global [--check]     global layer into ~/.claude/settings.json
 	sync-settings.py <repo> [--check]       type layers into <repo>/.claude/settings.json
 
-Only the keys in the layer are changed. Other keys (theme, model, plugins)
+Only the keys in the layer are changed. Other keys (theme, plugins)
 stay. Rules for merging:
 - an object is merged key by key
 - a list gets the missing items, and keeps the items it already has

@@ -61,6 +61,15 @@ class FrappeAppPermissionsTest(unittest.TestCase):
 	def deny(self, command):
 		return fires(rules("frappe-app", "deny", "Bash"), command)
 
+	def test_commit_and_issue_commands_do_not_prompt(self):
+		for command in ("git commit -m x", "git -C /r commit -m x", "gh issue create --title t", "gh issue comment 5 --body b"):
+			self.assertTrue(fires(rules("frappe-app", "allow", "Bash"), command), command)
+			self.assertFalse(fires(rules("frappe-app", "ask", "Bash"), command), command)
+
+	def test_push_and_pr_create_still_ask(self):
+		for command in ("git push origin feat/1-x", "gh pr create --draft"):
+			self.assertTrue(fires(rules("frappe-app", "ask", "Bash"), command), command)
+
 	def test_bench_commands_the_user_runs_are_denied(self):
 		for command in ("bench --site dev migrate", "bench backup", "bench --site s run-tests --module m", "bench drop-site x", "bench update", "bench setup requirements"):
 			self.assertTrue(self.deny(command), command)
