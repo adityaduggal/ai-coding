@@ -19,6 +19,22 @@ Rules aimed at keeping AI-coding sessions cheap without losing correctness.
   research that produces a lot of raw output you won't need again) to a
   subagent/fork so the raw output doesn't sit in the main context.
 - Bring back a synthesized answer from delegated work, not the raw transcript.
+- Make one subagent call for each plan task. Never give one call a whole plan or
+  several issues.
+- Give the subagent the issue number, the task text, the file paths and the spec
+  section. Do not give it the conversation history.
+
+## Commits of subagent work
+
+These rules override `superpowers:subagent-driven-development`.
+
+1. The implementer subagent does not commit.
+2. The main agent shows the summary of the changes (`scripts/commit-summary.py`)
+   and asks the user for permission.
+3. After the user agrees, the main agent commits.
+4. The task review then runs on that commit.
+
+The main agent asks for each task. It does not continue to the next task first.
 
 ## Working memory
 

@@ -21,6 +21,7 @@ external_skills:
   - superpowers:writing-plans
   - superpowers:test-driven-development
   - superpowers:systematic-debugging
+  - superpowers:subagent-driven-development
   - superpowers:verification-before-completion
   - frappe-v13
 
@@ -38,9 +39,9 @@ workflows:
         tier: large
         skills: [superpowers:brainstorming, superpowers:writing-plans, frappe-app-dev, frappe-v13]
       - id: implement
-        do: Write the failing test, then the code, one task at a time.
+        do: Use one fresh subagent for each task. Write the failing test, then the code. Ask before each commit (rules/token-savings.md).
         tier: mid
-        skills: [superpowers:test-driven-development, frappe-app-dev, frappe-v13, code-style]
+        skills: [superpowers:subagent-driven-development, superpowers:test-driven-development, frappe-app-dev, frappe-v13, code-style]
       - id: run-tests
         do: Print the run-tests command. The user runs it. A small model reads the output and returns only the failures.
         tier: small
@@ -176,9 +177,9 @@ workflows:
         tier: large
         skills: [superpowers:brainstorming, superpowers:writing-plans, frappe-app-dev]
       - id: implement
-        do: Apply the changes one task at a time. Add the lint and skill overlay for the new version.
+        do: Use one fresh subagent for each task. Apply the changes and add the lint and skill overlay for the new version. Ask before each commit (rules/token-savings.md).
         tier: mid
-        skills: [superpowers:test-driven-development, frappe-app-dev, code-style]
+        skills: [superpowers:subagent-driven-development, superpowers:test-driven-development, frappe-app-dev, code-style]
       - id: run-tests
         do: Print the run-tests command. The user runs it. A small model reads the output and returns only the failures.
         tier: small
