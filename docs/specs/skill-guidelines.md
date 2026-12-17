@@ -87,7 +87,7 @@ authoring guide and the hard rules.
 
 - [x] Compare `skill-creator` and `writing-skills` on one small skill.
 - [x] Add the hard rules to `scripts/agent-docs-lint.py`, with tests.
-- [ ] Flag long descriptions in `scripts/token-report.py`, with a test.
+- [x] Flag long descriptions in `scripts/token-report.py`, with a test.
 - [ ] Add the guard rule with `tests` entries, and once-per-session ask in `scripts/guard.py`.
 - [ ] Add the deltas and the authoring guide links to `rules/reuse-first.md`.
 - [ ] Link the guide from `docs/developer/token-budget.md`.
