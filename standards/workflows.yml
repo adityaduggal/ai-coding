@@ -58,6 +58,9 @@ workflows:
       - id: commit
         do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
         tier: small
+      - id: local-test
+        do: In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands.
+        user_only: true
       - id: push
         do: Print the push command. The user runs it.
         user_only: true
@@ -108,6 +111,9 @@ workflows:
       - id: commit
         do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
         tier: small
+      - id: local-test
+        do: In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands.
+        user_only: true
       - id: push
         do: Print the push command. The user runs it.
         user_only: true
@@ -192,6 +198,9 @@ workflows:
       - id: commit
         do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
         tier: small
+      - id: local-test
+        do: In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands.
+        user_only: true
       - id: push
         do: Print the push command. The user runs it.
         user_only: true
@@ -237,6 +246,9 @@ workflows:
       - id: commit
         do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, finish the commits.
         tier: small
+      - id: local-test
+        do: In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands.
+        user_only: true
       - id: push
         do: Print the push command. The user runs it.
         user_only: true

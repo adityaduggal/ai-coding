@@ -8,7 +8,8 @@ Steps, in order (issue #118):
 	1. ai-coding.json, .env.example and .nvmrc      env-sync.py --init
 	2. .env                                         env-sync.py
 	3. requirements-dev.txt                         an empty file with a comment
-	4. lint config and commitlint.config.js         copied from standards/frappe/base and ai-coding
+	4. lint config and commitlint.config.js         copied from standards/frappe/base and ai-coding;
+	   ruff rules go to pyproject.toml when it has no [tool.ruff
 	5. nvm install of the .nvmrc version, then pre-commit install
 	6. Claude settings and skills                   sync-settings.py, sync-skills.py
 	7. .gitignore block (standards/gitignore.txt)   sync-gitignore.py
@@ -22,6 +23,7 @@ Prints one line for each step that changed something, then the check-env lines.
 Exits 0 when check-env.py is clean, 1 when it is not. Python 3.8, no
 third-party dependencies.
 """
+import importlib.util
 import json
 import os
 import shutil
@@ -31,7 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = ROOT / "standards" / "frappe" / "base"
-LINT_FILES = [BASE / ".pre-commit-config.yaml", BASE / "ruff.toml", BASE / ".eslintrc", BASE / ".editorconfig", ROOT / "commitlint.config.js"]
+LINT_FILES = [BASE / ".pre-commit-config.yaml", BASE / ".eslintrc", BASE / ".editorconfig", ROOT / "commitlint.config.js"]
 
 
 def script(name, *args):
@@ -81,6 +83,24 @@ def add_namespace_global(eslintrc, namespace):
 	eslintrc.write_text(text.replace('"globals": {\n', '"globals": {\n\t\t"%s": true,\n' % namespace, 1))
 
 
+def write_ruff(repo):
+	"""Add the base ruff sections and the version overlay to pyproject.toml, unless it has its own."""
+	path = repo / "pyproject.toml"
+	text = path.read_text() if path.is_file() else ""
+	if "[tool.ruff" in text:
+		return []
+	spec = importlib.util.spec_from_file_location("apply_precommit", ROOT / "scripts" / "apply-precommit.py")
+	precommit = importlib.util.module_from_spec(spec)
+	spec.loader.exec_module(precommit)
+	try:
+		major = precommit.env.require(repo, ["FRAPPE_MAJOR"])["FRAPPE_MAJOR"]
+	except precommit.env.EnvError as error:
+		return ["ruff rules not written: %s" % error]
+	ruff = precommit.ruff_sections((BASE / "ruff.toml").read_text(), precommit.load_overlay(ROOT, major).get("ruff", {}))
+	path.write_text(precommit.merge_ruff(text, ruff))
+	return ["added [tool.ruff] to pyproject.toml"]
+
+
 def copy_lint_config(repo):
 	lines = []
 	for source in LINT_FILES:
@@ -89,7 +109,7 @@ def copy_lint_config(repo):
 			if source.name == ".eslintrc":
 				add_namespace_global(repo / source.name, repo.name.replace("-", "_"))
 			lines.append("created %s from %s" % (source.name, source.parent.relative_to(ROOT) if source.parent != ROOT else "ai-coding"))
-	return lines
+	return lines + write_ruff(repo)
 
 
 def install_node(repo):

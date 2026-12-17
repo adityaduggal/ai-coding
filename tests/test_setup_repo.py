@@ -86,6 +86,25 @@ class SetupRepoTest(unittest.TestCase):
 		self.assertIn('"globals": {\n\t\t"rigpl_erpnext": true,\n\t\t"frappe": true', eslintrc)
 		self.assertEqual(eslintrc.count("rigpl_erpnext"), 1)
 
+	def test_ruff_goes_to_pyproject_with_the_version_overlay(self):
+		spec = importlib.util.spec_from_file_location("setup_repo", SETUP)
+		module = importlib.util.module_from_spec(spec)
+		spec.loader.exec_module(module)
+		(self.repo / ".env").write_text("FRAPPE_MAJOR=13\n")
+		pyproject = self.repo / "pyproject.toml"
+		pyproject.write_text('[build-system]\nrequires = ["flit"]\n')
+		with unittest.mock.patch.dict(os.environ, {}, clear=True):
+			module.copy_lint_config(self.repo)
+		text = pyproject.read_text()
+		self.assertFalse((self.repo / "ruff.toml").exists())
+		self.assertIn('[build-system]\nrequires = ["flit"]\n\n[tool.ruff]\n', text)
+		self.assertIn('target-version = "py38"', text)
+
+		own = "[tool.ruff]\nline-length = 1\n"
+		pyproject.write_text(own)
+		module.copy_lint_config(self.repo)
+		self.assertEqual(pyproject.read_text(), own)
+
 	def test_installs_the_nvmrc_node_version_once(self):
 		nvm = Path(self.tmp.name) / "nvm"
 		nvm.mkdir()

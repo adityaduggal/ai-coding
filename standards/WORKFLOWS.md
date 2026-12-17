@@ -19,6 +19,7 @@ tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). St
 | `review` | large | frappe-code-review | agent | Review the diff against the spec. |
 | `docs` | mid | technical-writing | agent | Update the docs the change affects (doc-impact checkbox). |
 | `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
+| `local-test` | - | - | user | In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands. |
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready. |
 | `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges. |
@@ -38,6 +39,7 @@ tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). St
 | `migrate` | - | - | user | Print the bench migrate command when a patch or a doctype changed. The user runs it. |
 | `review` | large | frappe-code-review | agent | Review the diff. |
 | `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
+| `local-test` | - | - | user | In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands. |
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready. |
 | `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges. |
@@ -72,6 +74,7 @@ tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). St
 | `migrate` | - | - | user | Print the bench migrate command. The user runs it. |
 | `review` | large | frappe-code-review | agent | Review the diff against the plan. |
 | `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
+| `local-test` | - | - | user | In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands. |
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready. |
 | `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges. |
@@ -90,6 +93,7 @@ tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). St
 | `migrate` | - | - | user | Print the bench migrate command when a patch or a doctype changed. The user runs it. |
 | `review` | mid | frappe-code-review | agent | Check that the backport matches the original change. |
 | `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, finish the commits. |
+| `local-test` | - | - | user | In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands. |
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready. |
 | `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges. |
