@@ -8,8 +8,12 @@ The list is standards/repos.json. For each repo that is on this machine:
 - On another branch: fast-forward the local base branch without a checkout,
   so the work in progress is not touched.
 - Dirty, diverged or checked out elsewhere: change nothing and say why.
-- A dependent app also gets a report of drift from the ai-coding settings and
-  skills, with the command that fixes it.
+- After the pulls, sync-settings.py writes the global settings, the settings of
+  each dependent app and of the session's project or worktree. An uncommitted
+  .claude/settings.json that only the sync changed does not block a pull, and
+  is reported so it gets committed. --check writes nothing.
+- A dependent app also gets a report of skills drift, with the command that
+  fixes it.
 
 The rules in ai-coding reach the apps this way: ai-coding is pulled first, so
 every hook and rule is current, then each app is told what to sync.
@@ -21,6 +25,7 @@ Usage:
 Exits 1 when a repo could not be updated. The hook always exits 0 and prints
 nothing when there is nothing to say. Python 3.8, no third-party dependencies.
 """
+import importlib.util
 import json
 import os
 import subprocess
@@ -30,6 +35,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import ghssh  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("sync_settings", ROOT / "scripts" / "sync-settings.py")
+sync_settings = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sync_settings)
 
 
 def git(path, *args, timeout=40):
@@ -74,7 +83,8 @@ def sync_branch(name, path, base, remote, check):
 		return ["%s: local %s has diverged from %s (ahead %d, behind %d): not pulled" % (name, base, remote, ahead, behind)], True, False
 	current = git(path, "branch", "--show-current").stdout.strip()
 	if current == base:
-		if git(path, "status", "--porcelain", "--untracked-files=no").stdout.strip():
+		exclude = [":(exclude).claude/settings.json"] if sync_settings.auto_applied(path) else []
+		if git(path, "status", "--porcelain", "--untracked-files=no", "--", ".", *exclude).stdout.strip():
 			return ["%s: %s is %s behind %s; not pulled: uncommitted changes" % (name, base, commits(behind), remote)], True, False
 		if check:
 			return ["%s: would pull %s into %s" % (name, commits(behind), base)], False, False
@@ -90,12 +100,27 @@ def sync_branch(name, path, base, remote, check):
 	return ["%s: updated local %s (%s). Branch %s was not touched." % (name, base, commits(behind), current or "(detached)")], False, False
 
 
+def run_script(script, *args):
+	return subprocess.run([sys.executable, str(ROOT / "scripts" / script), *args], capture_output=True, text=True)
+
+
 def drift_lines(name, path):
+	if run_script("sync-skills.py", str(path), "--check").returncode != 1:
+		return []
+	return ["%s: skills differ from ai-coding: `python3 %s/scripts/sync-skills.py %s`" % (name, ROOT, path)]
+
+
+def settings_lines(targets, check):
+	"""Write the settings of each target ("--global" or a repo path), and say what changed."""
 	lines = []
-	for script, what in (("sync-settings.py", "Claude settings differ from ai-coding"), ("sync-skills.py", "skills differ from ai-coding")):
-		result = subprocess.run([sys.executable, str(ROOT / "scripts" / script), str(path), "--check"], capture_output=True, text=True)
-		if result.returncode == 1:
-			lines.append("%s: %s: `python3 %s/scripts/%s %s`" % (name, what, ROOT, script, path))
+	for name, target in targets:
+		result = run_script("sync-settings.py", target, *(["--check"] if check else []))
+		changed = [line for line in result.stdout.splitlines() if " updated: " in line or " needs: " in line]
+		if result.returncode not in (0, 1):
+			lines.append("%s: settings not synced: %s" % (name, first_line(result)))
+		lines += ["%s: %s" % (name, line.replace("sync-settings: ", "")) for line in changed]
+		if target != "--global" and sync_settings.auto_applied(target):
+			lines.append("%s: %s/.claude/settings.json was updated by the sync and is not committed: commit it" % (name, target))
 	return lines
 
 
@@ -104,9 +129,15 @@ def load_repos():
 	return json.loads(config.read_text())["repos"]
 
 
-def sync_all(check):
+def project_root(cwd):
+	found = git(cwd, "rev-parse", "--show-toplevel") if cwd and Path(cwd).is_dir() else None
+	return found.stdout.strip() if found and found.returncode == 0 else None
+
+
+def sync_all(check, cwd=None):
 	"""(lines, problems)."""
 	lines, problems, ssh_repo = [], False, None
+	targets = [("global", "--global")]
 	for repo in load_repos():
 		path = Path(os.path.expanduser(repo["path"]))
 		if not (path / ".git").exists():
@@ -122,7 +153,12 @@ def sync_all(check):
 		if fetch_failed and ssh_repo is None:
 			ssh_repo = path
 		if repo.get("dependent"):
+			targets.append((repo["name"], str(path.resolve())))
 			lines += drift_lines(repo["name"], path)
+	current = project_root(cwd)
+	if current and current not in [target for _, target in targets]:
+		targets.append((Path(current).name, current))
+	lines += settings_lines(targets, check)
 	if ssh_repo is not None:
 		ssh = ghssh.diagnose(ssh_repo)
 		if ssh:
@@ -133,8 +169,8 @@ def sync_all(check):
 def main(argv):
 	if "--hook" in argv:
 		try:
-			json.load(sys.stdin)
-			lines, _ = sync_all(False)
+			data = json.load(sys.stdin)
+			lines, _ = sync_all(False, data.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR"))
 		except Exception as error:  # fail open: a hook bug must not block a session
 			print("sync-repos: error, skipped: %s" % error, file=sys.stderr)
 			return 0

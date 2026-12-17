@@ -279,13 +279,33 @@ def bash_write_targets(seg, written):
 	return [t for t in targets if not t.startswith("/dev/")]
 
 
+ASSIGNMENT = re.compile(r"""(?:^|[;&|\n]\s*)([A-Za-z_]\w*)=(\$\(\s*mktemp(?:\s+-\w+)*\s*\)|"[^"$()`]*(?:\$\{?\w+\}?[^"$()`]*)*"|[^\s;&|()`'"]*)""")
+VARIABLE = re.compile(r"\$\{(\w+)\}|\$(\w+)")
+
+
+def variables(command):
+	"""Environment variables, plus the plain and mktemp assignments inside the command."""
+	found = dict(os.environ)
+	for name, value in ASSIGNMENT.findall(strip_heredocs(command)):
+		if value.startswith("$("):
+			found[name] = os.path.join(tempfile.gettempdir(), "mktemp")
+		else:
+			found[name] = expand(value.strip('"'), found)
+	return found
+
+
+def expand(path, found):
+	"""Replace $NAME and ${NAME}. An unknown name stays, so the path still counts as written."""
+	return VARIABLE.sub(lambda m: found.get(m.group(1) or m.group(2), m.group(0)), path)
+
+
 def check_command(command, cwd):
 	"""Check each segment against the layers of the repo that it works in.
 
 	The folder follows a leading `cd` and `git -C`, so a command that targets
 	another repo is checked with that repo's layers and branch.
 	"""
-	hits, here = [], Path(cwd)
+	hits, here, found = [], Path(cwd), variables(command)
 	for seg, written in parse(command):
 		if seg and seg[0] == "cd" and len(seg) > 1:
 			here = (here / os.path.expanduser(seg[1])).resolve()
@@ -295,7 +315,7 @@ def check_command(command, cwd):
 		if seg:
 			hits += [rule for rule in rules if rule_fires(rule, seg, target)]
 		for path in bash_write_targets(seg, written):
-			hits += edit_hits(path, here, only={"env-check", "linter-defined"})
+			hits += edit_hits(expand(path, found), here, only={"env-check", "linter-defined"})
 	return decide(hits)
 
 

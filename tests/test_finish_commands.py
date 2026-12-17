@@ -69,6 +69,22 @@ class FinishCommandsTest(unittest.TestCase):
 		)
 		self.assertIn("worktree-check", result.stdout)
 
+	def test_a_repo_with_only_upstream_gets_upstream_commands(self):
+		git(self.repo, "remote", "rename", "origin", "upstream")
+		git(self.wt, "push", "-q", "upstream", "feat/1-x")
+		out = self.run_script().stdout
+		self.assertIn("git push upstream --delete feat/1-x", out)
+		self.assertNotIn("origin", out)
+
+	def test_synced_settings_are_dropped_before_the_worktree_is_removed(self):
+		(self.wt / "hooks.py").write_text("")
+		git(self.wt, "add", "hooks.py")
+		git(self.wt, "commit", "-q", "-m", "app")
+		subprocess.run([sys.executable, str(SCRIPT.parent / "sync-settings.py"), str(self.wt)], check=True, capture_output=True)
+		out = self.run_script().stdout
+		self.assertLess(out.index("rm %s/.claude/settings.json" % self.wt), out.index("git worktree remove"))
+		self.assertNotIn("uncommitted", out)
+
 	def test_no_delete_command_when_remote_branch_is_gone(self):
 		result = self.run_script()
 		self.assertNotIn("--delete", result.stdout)

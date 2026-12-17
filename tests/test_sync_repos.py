@@ -20,6 +20,9 @@ class SyncReposTest(unittest.TestCase):
 		self.tmp = tempfile.TemporaryDirectory()
 		self.base = Path(self.tmp.name)
 		self.config = self.base / "repos.json"
+		# global settings already in sync, so only the repo under test speaks
+		env = dict(os.environ, CLAUDE_CONFIG_DIR=str(self.base / "claude"))
+		subprocess.run([sys.executable, str(ROOT / "scripts" / "sync-settings.py"), "--global"], env=env, check=True, capture_output=True)
 
 	def tearDown(self):
 		self.tmp.cleanup()
@@ -56,7 +59,7 @@ class SyncReposTest(unittest.TestCase):
 		git(other, "push", "-q", "origin", BASE)
 
 	def run_sync(self, *args, stdin=None):
-		env = dict(os.environ, SYNC_REPOS_CONFIG=str(self.config), GH_SSH_CMD="/nonexistent")
+		env = dict(os.environ, SYNC_REPOS_CONFIG=str(self.config), GH_SSH_CMD="/nonexistent", CLAUDE_CONFIG_DIR=str(self.base / "claude"))
 		return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=env, input=stdin)
 
 	def test_clean_repo_on_base_is_fast_forwarded(self):
@@ -123,11 +126,61 @@ class SyncReposTest(unittest.TestCase):
 		self.assertIn("would pull 1 commit", result.stdout)
 		self.assertFalse((clone / "two.txt").exists())
 
-	def test_dependent_repo_reports_rule_drift_with_the_command(self):
-		self.make("rigpl-erpnext", dependent=True)
+	def settings(self, repo):
+		return json.loads((repo / ".claude" / "settings.json").read_text())
+
+	def test_dependent_repo_gets_its_settings_written_and_is_told_to_commit(self):
+		clone = self.make("rigpl-erpnext", dependent=True)
 		result = self.run_sync()
-		self.assertIn("rigpl-erpnext: Claude settings differ from ai-coding", result.stdout)
-		self.assertIn("sync-settings.py", result.stdout)
+		self.assertIn("Bash(git commit *)", self.settings(clone)["permissions"]["allow"])
+		self.assertIn("is not committed: commit it", result.stdout)
+
+	def test_check_writes_no_settings(self):
+		clone = self.make("rigpl-erpnext", dependent=True)
+		self.assertIn("needs:", self.run_sync("--check").stdout)
+		self.assertFalse((clone / ".claude").exists())
+
+	def test_the_session_project_gets_its_settings(self):
+		app = self.base / "app"
+		(app / "pkg").mkdir(parents=True)
+		(app / "pkg" / "hooks.py").write_text("")
+		subprocess.run(["git", "init", "-q"], cwd=app, check=True)
+		self.config.write_text(json.dumps({"repos": []}))
+		self.run_sync("--hook", stdin=json.dumps({"cwd": str(app / "pkg")}))
+		self.assertTrue((app / ".claude" / "settings.json").exists())
+
+	def committed_settings(self):
+		"""An app clone with old settings committed, pushed to the remote."""
+		clone = self.make("rigpl-erpnext", dependent=True)
+		(clone / ".claude").mkdir()
+		(clone / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"ask": ["Bash(git commit *)", "Bash(mine *)"]}}))
+		git(clone, "add", ".claude")
+		git(clone, "commit", "-q", "-m", "settings")
+		git(clone, "push", "-q", "origin", BASE)
+		return clone
+
+	def test_retired_rule_is_removed_and_own_rule_stays(self):
+		clone = self.committed_settings()
+		self.run_sync()
+		ask = self.settings(clone)["permissions"]["ask"]
+		self.assertNotIn("Bash(git commit *)", ask)
+		self.assertIn("Bash(mine *)", ask)
+		self.assertFalse((clone / ".claude" / "settings.json.bak").exists())
+
+	def test_uncommitted_sync_change_does_not_block_the_pull(self):
+		clone = self.committed_settings()
+		self.run_sync()
+		self.push_upstream_commit(clone)
+		self.assertIn("pulled 1 commit", self.run_sync().stdout)
+
+	def test_a_hand_edit_of_the_settings_still_blocks_the_pull(self):
+		clone = self.committed_settings()
+		self.run_sync()
+		data = self.settings(clone)
+		data["model"] = "x"
+		(clone / ".claude" / "settings.json").write_text(json.dumps(data))
+		self.push_upstream_commit(clone)
+		self.assertIn("uncommitted changes", self.run_sync().stdout)
 
 	def test_hook_prints_session_start_json_only_when_there_is_something(self):
 		clone = self.make("ai-coding")

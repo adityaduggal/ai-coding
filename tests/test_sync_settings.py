@@ -111,7 +111,7 @@ class FrappeAppLayerTest(unittest.TestCase):
 		self.assertEqual(result.returncode, 0, result.stdout)
 		data = json.loads((self.repo / ".claude" / "settings.json").read_text())
 		self.assertEqual(data["enabledPlugins"], {"x@y": True})
-		self.assertIn("Bash(git commit *)", data["permissions"]["ask"])
+		self.assertIn("Bash(git commit *)", data["permissions"]["allow"])
 		self.assertIn("Bash(bench * migrate*)", data["permissions"]["deny"])
 
 	def test_writes_the_env_prompt_hook_once(self):
@@ -120,6 +120,11 @@ class FrappeAppLayerTest(unittest.TestCase):
 		data = json.loads((self.repo / ".claude" / "settings.json").read_text())
 		commands = [h["command"] for entry in data["hooks"]["UserPromptSubmit"] for h in entry["hooks"]]
 		self.assertEqual(commands, ['python3 "$HOME/ai-coding/scripts/env-prompt.py"'])
+
+
+class GlobalModelTest(unittest.TestCase):
+	def test_global_layer_sets_opusplan(self):
+		self.assertEqual(sync.layer_settings(["global"])["model"], "opusplan")
 
 
 class StatuslineTest(unittest.TestCase):

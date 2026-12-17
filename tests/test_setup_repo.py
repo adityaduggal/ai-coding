@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -46,6 +47,7 @@ class SetupRepoTest(unittest.TestCase):
 	def env(self):
 		env = {k: v for k, v in os.environ.items() if k not in VALUES}
 		env["BENCH_PATH"] = str(self.bench)
+		env["NVM_DIR"] = str(Path(self.tmp.name) / "no-nvm")  # never run the real nvm
 		return env
 
 	def run_script(self, script, *args):
@@ -83,6 +85,27 @@ class SetupRepoTest(unittest.TestCase):
 		eslintrc = (repo / ".eslintrc").read_text()
 		self.assertIn('"globals": {\n\t\t"rigpl_erpnext": true,\n\t\t"frappe": true', eslintrc)
 		self.assertEqual(eslintrc.count("rigpl_erpnext"), 1)
+
+	def test_installs_the_nvmrc_node_version_once(self):
+		nvm = Path(self.tmp.name) / "nvm"
+		nvm.mkdir()
+		# fake nvm: `which` succeeds after `install` ran
+		(nvm / "nvm.sh").write_text('nvm() { if [ "$1" = which ]; then [ -f "$NVM_DIR/done" ]; else touch "$NVM_DIR/done"; fi; }\n')
+		(self.repo / ".nvmrc").write_text("14.21\n")
+		spec = importlib.util.spec_from_file_location("setup_repo", SETUP)
+		module = importlib.util.module_from_spec(spec)
+		spec.loader.exec_module(module)
+		with unittest.mock.patch.dict(os.environ, {"NVM_DIR": str(nvm)}):
+			self.assertEqual(module.install_node(self.repo), ["installed node 14.21 (.nvmrc)"])
+			self.assertEqual(module.install_node(self.repo), [])
+
+	def test_without_nvm_setup_says_so(self):
+		(self.repo / ".nvmrc").write_text("14.21\n")
+		spec = importlib.util.spec_from_file_location("setup_repo", SETUP)
+		module = importlib.util.module_from_spec(spec)
+		spec.loader.exec_module(module)
+		with unittest.mock.patch.dict(os.environ, {"NVM_DIR": str(Path(self.tmp.name) / "no-nvm")}):
+			self.assertIn("nvm is not installed", module.install_node(self.repo)[0])
 
 	def test_guard_allows_setup_files_and_names_the_command(self):
 		def guard(path):

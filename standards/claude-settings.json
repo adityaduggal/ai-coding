@@ -1,7 +1,19 @@
 {
-	"_doc": "Common Claude Code settings per layer, written by scripts/sync-settings.py. 'global' goes into ~/.claude/settings.json. A type layer (such as frappe-app) goes into the repo's .claude/settings.json. Only these keys are managed: personal keys (theme, model, plugins) are kept. $HOME is expanded by the shell that runs each command. See docs/developer/settings.md.",
+	"_doc": "Common Claude Code settings per layer, written by scripts/sync-settings.py. 'global' goes into ~/.claude/settings.json. A type layer (such as frappe-app) goes into the repo's .claude/settings.json. 'retired' lists, per layer, the items that sync removes from a target. Only these keys are managed: personal keys (theme, plugins) are kept. $HOME is expanded by the shell that runs each command. See docs/developer/settings.md.",
+	"retired": {
+		"frappe-app": {
+			"permissions": {
+				"ask": [
+					"Bash(git commit *)",
+					"Bash(gh issue create *)",
+					"Bash(gh issue comment *)"
+				]
+			}
+		}
+	},
 	"layers": {
 		"global": {
+			"model": "opusplan",
 			"env": {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "60"},
 			"enabledPlugins": {"caveman@caveman": true},
 			"hooks": {
@@ -78,6 +90,10 @@
 					"Bash(git show *)",
 					"Bash(git fetch *)",
 					"Bash(git add *)",
+					"Bash(git commit *)",
+					"Bash(git -C * commit *)",
+					"Bash(gh issue create *)",
+					"Bash(gh issue comment *)",
 					"Bash(gh issue view *)",
 					"Bash(gh issue list *)",
 					"Bash(gh pr view *)",
@@ -87,10 +103,7 @@
 					"Bash(bench --site * list-apps *)"
 				],
 				"ask": [
-					"Bash(git commit *)",
 					"Bash(git push *)",
-					"Bash(gh issue create *)",
-					"Bash(gh issue comment *)",
 					"Bash(gh pr create *)",
 					"Bash(bench --site * console *)",
 					"Bash(bench --site * mariadb *)",

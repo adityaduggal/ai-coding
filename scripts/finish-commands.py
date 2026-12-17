@@ -10,7 +10,7 @@ it never runs a merge, a removal or a delete. It prints, in this order:
 1. `gh pr ready N && gh pr merge N --squash`
 2. `git worktree remove <path>` (when the branch has a worktree)
 3. `git branch -D <branch>`
-4. `git push origin --delete <branch>` (only when the remote branch is still there)
+4. `git push <remote> --delete <branch>` (only when the remote branch is still there)
 5. `git fetch --prune && git pull`
 
 It runs worktree-check.py on the worktree first and shows the result. That check
@@ -19,10 +19,12 @@ running session still holds the worktree lock, it prints the pid and
 `git worktree unlock <path>`. Run the printed commands from the main checkout.
 
 Exit 0 when it printed the commands, 1 when it cannot (no such branch).
-Set WORKTREE_CHECK_GH to use another gh binary (for tests), GIT_REMOTE for
-another remote name. Python 3.8, no third-party dependencies.
+The remote is the one the branch tracks, else the base branch's one
+(scripts/lib/remotes.py). Set WORKTREE_CHECK_GH to use another gh binary (for
+tests), GIT_REMOTE to force a remote name. Python 3.8, no third-party dependencies.
 """
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -30,6 +32,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / "lib"))
+import remotes  # noqa: E402
 
 
 def load_check():
@@ -59,6 +63,13 @@ def main_checkout():
 	return str(Path(common).resolve().parent)
 
 
+def base_of(repo):
+	try:
+		return json.loads((Path(repo) / "ai-coding.json").read_text()).get("base_branch", "master")
+	except (OSError, ValueError):
+		return "master"
+
+
 def run_check(check, path):
 	"""Lines that worktree-check.py prints for the worktree, and the lock reason."""
 	result = subprocess.run([sys.executable, str(HERE / "worktree-check.py"), path], capture_output=True, text=True)
@@ -74,9 +85,9 @@ def main(argv):
 		print("finish-commands: no local branch %s" % branch)
 		return 1
 	check = load_check()
-	remote = os.environ.get("GIT_REMOTE", "origin")
 	path = worktree_of(branch)
 	main_path = main_checkout()
+	remote = os.environ.get("GIT_REMOTE") or remotes.remote_of(main_path, branch, base_of(main_path))
 	if path and Path(path).resolve() == Path(main_path).resolve():
 		path = None
 	prs = [pr for repo in check.github_repos(main_path) for pr in check.pull_requests(repo, branch)]
@@ -100,6 +111,10 @@ def main(argv):
 	else:
 		print("# No open pull request for %s: create one first, then merge it on GitHub." % branch)
 	if path:
+		if check.auto_applied(path):
+			# git refuses to remove a dirty worktree: drop what the settings sync wrote
+			is_tracked = git("-C", path, "ls-files", "--error-unmatch", ".claude/settings.json").returncode == 0
+			print("git -C %s checkout -- .claude/settings.json" % path if is_tracked else "rm %s/.claude/settings.json" % path)
 		print("git worktree remove %s" % path)
 	print("git branch -D %s" % branch)
 	if git("ls-remote", "--exit-code", "--heads", remote, branch).returncode == 0:

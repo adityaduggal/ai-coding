@@ -6,7 +6,7 @@ Four scripts keep a repo's environment and policy correct. `ai-coding.json` (com
 |---|---|
 | `scripts/env-sync.py <repo>` | Creates `.env` from `.env.example`, adds missing keys, reports extra keys, git-ignores `.env`. `--check` changes nothing. `--init [--site SITE]` writes `.env.example`, `.nvmrc` and `ai-coding.json` from the repo (`--type tooling`: the manifest only). SITE comes from `--site`, else a prompt, else the default `dev-rigpl-v12`. |
 | `scripts/sync-gitignore.py <repo> [--check]` | Writes the managed `.gitignore` block from `standards/gitignore.txt` (`.env`, `.env.*` but not `.env.example`, `*.pem`, `*.key`, `*.bak`). Lines outside the block stay. Reports a listed file that git tracks, with its `git rm --cached` command. `--check` writes nothing and exits 1 on a missing or stale block. `check-env.py` and CI run the same check, and the `forbid-secret-files` pre-commit hook (from `apply-precommit.py`) blocks a commit of such a file. |
-| `scripts/setup-repo.py <repo> [--site SITE]` | One command to set a repo up: the steps below, each skipped when done, then `check-env.py`. It creates `requirements-dev.txt`, copies the lint config and `commitlint.config.js`, runs `pre-commit install`, `sync-settings.py` and `sync-skills.py`. It does not make the issue or the branch. Exit 0 when `check-env.py` is clean. |
+| `scripts/setup-repo.py <repo> [--site SITE]` | One command to set a repo up: the steps below, each skipped when done, then `check-env.py`. It creates `requirements-dev.txt`, copies the lint config and `commitlint.config.js`, runs `nvm install` for the `.nvmrc` version, `pre-commit install`, `sync-settings.py` and `sync-skills.py`. It does not make the issue or the branch. Exit 0 when `check-env.py` is clean. |
 | `scripts/check-env.py <repo>` | Compares each value with the real bench, site, frappe major, Python, `.nvmrc`, remote and base branch. Checks the policy: protected branches, issue-numbered branch, pre-commit installed, requirements files. One line per failure, nothing on success. |
 | `scripts/env-prompt.py` | Claude Code `UserPromptSubmit` hook. Runs the check before each message. |
 
@@ -39,7 +39,7 @@ If a repo has an SSH GitHub remote and `ssh -T git@github.com` does not say "suc
 - on another branch: fast-forwards the local base branch without a checkout, so work in progress is not touched
 - dirty, diverged, or checked out elsewhere: changes nothing and says why
 
-A dependent app also gets the sync commands when its settings or skills differ from ai-coding. ai-coding is pulled first, so the hooks and rules are current. Run it by hand with `python3 scripts/sync-repos.py [--check]`.
+After the pulls, the hook writes the settings with `sync-settings.py`: global, each dependent app, and the project or worktree of the session. The hook runs on startup, resume and `/clear`. An uncommitted `.claude/settings.json` that only the sync changed does not block a pull or `worktree-check.py`, and the agent is told to get it committed. A dependent app also gets the command to run when its skills differ from ai-coding. ai-coding is pulled first, so the hooks and rules are current. Run it by hand with `python3 scripts/sync-repos.py [--check]`.
 
 ## Before a PR
 

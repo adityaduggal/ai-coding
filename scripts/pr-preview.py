@@ -26,6 +26,9 @@ import sys
 from pathlib import Path
 
 GROUPS = [("M", "Changed"), ("A", "Added"), ("D", "Deleted"), ("R", "Renamed")]
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import remotes  # noqa: E402
+
 BRANCH_ISSUE = re.compile(r"^[a-z]+/(\d+)-")
 OPEN_TASK = re.compile(r"^\s*- \[ \]", re.M)
 DOCS = re.compile(r"(^|/)(docs|rules|standards)/|\.md$")
@@ -44,7 +47,7 @@ def base_ref(repo):
 			base = json.loads(manifest.read_text()).get("base_branch", base)
 		except ValueError:
 			pass
-	for ref in ("origin/" + base, "upstream/" + base, base):
+	for ref in (remotes.remote_of(repo, "", base) + "/" + base, base):
 		if git(repo, "rev-parse", "--verify", "-q", ref).returncode == 0:
 			return ref
 	return base

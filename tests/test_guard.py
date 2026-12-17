@@ -132,6 +132,40 @@ class RepoTest(unittest.TestCase):
 		self.assertIn("action allowed", result.stderr)
 
 
+class TempWriteOnProtectedBranchTest(unittest.TestCase):
+	"""A temp file written through a shell variable is not a repo edit."""
+
+	def setUp(self):
+		self.tmp = tempfile.TemporaryDirectory()
+		self.repo = Path(self.tmp.name) / "tool"
+		self.repo.mkdir()
+		git(self.repo, "init", "-q")
+		git(self.repo, "symbolic-ref", "HEAD", "refs/heads/master")
+		(self.repo / "scripts").mkdir()
+		(self.repo / "scripts" / "guard.py").write_text("")  # marks the tooling layer
+		(self.repo / "ai-coding.json").write_text(json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]}))
+
+	def tearDown(self):
+		self.tmp.cleanup()
+
+	def check(self, command):
+		return run("--check", command, "--cwd", str(self.repo)).returncode
+
+	def test_variable_that_points_to_temp_is_allowed(self):
+		for command in (
+			'o=$(mktemp); echo x > "$o" && gh issue create --title t --body-file "$o"',
+			'o=/tmp/body.md; echo x > "$o"',
+			'o="$TMPDIR/body.md" && echo x >> "${o}"',
+			'echo x > "$TMPDIR/body.md"',
+		):
+			with unittest.mock.patch.dict(os.environ, {"TMPDIR": "/tmp"}):
+				self.assertEqual(self.check(command), 0, command)
+
+	def test_write_into_the_repo_stays_denied(self):
+		for command in ('echo x > notes.py', 'o=notes.py; echo x > "$o"', 'echo x > "$UNKNOWN_VAR"'):
+			self.assertEqual(self.check(command), 2, command)
+
+
 class InlineRuleTests(unittest.TestCase):
 	def test_every_rule_passes_its_tests(self):
 		result = run("--test")
