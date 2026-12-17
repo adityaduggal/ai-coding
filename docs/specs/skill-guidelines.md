@@ -91,9 +91,10 @@ authoring guide and the hard rules.
 - [ ] Add the guard rule with `tests` entries, and once-per-session ask in `scripts/guard.py`.
 - [ ] Add the deltas and the authoring guide links to `rules/reuse-first.md`.
 - [ ] Link the guide from `docs/developer/token-budget.md`.
-- [ ] Run the check on `rigpl-v13` and `frappe-dev` and fix them.
+- [ ] Run the check on `rigpl-erpnext` (after rigpl-erpnext#349) and `frappe-dev`, and fix them.
 - [ ] Later: after more test results, remove one of `skill-creator` or `writing-skills`.
 
 ## Open Questions
 
-- Rule 5 fails `rigpl-v13` in rigpl_erpnext. Rename it or exempt it?
+None. `rigpl-v13` gets the name `rigpl-erpnext`, with no exemption
+(adityaduggal/rigpl-erpnext#349).
