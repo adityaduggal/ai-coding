@@ -31,7 +31,7 @@ reasoning; this task is fixed).
 3. Runs `gh pr create --draft` against the default branch.
 
 It never merges. The merge command is in the docs:
-`gh pr ready N && gh pr merge N --squash`.
+`gh pr ready N && gh pr merge N --squash` (plus `--auto` only when the repo allows auto-merge).
 
 ### Limits
 

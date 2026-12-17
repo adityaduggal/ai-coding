@@ -36,7 +36,8 @@ Frappe and ERPNext use this model. The apps use it too.
 
 After a push, the `open-pr` workflow opens a draft pull request for the branch
 (`docs/developer/open-pr.md`). Give the user the merge command:
-`gh pr ready N && gh pr merge N --squash --auto`. The agent never merges.
+`gh pr ready N && gh pr merge N --squash` (add
+`--auto` only when the repo allows auto-merge). The agent never merges.
 
 ## Leave the worktree when the branch is pushed
 
@@ -54,7 +55,7 @@ Once the branch is pushed and the working tree is clean, the agent:
    nothing for a worktree that was entered by path.
 2. Runs `python3 scripts/finish-commands.py <branch>` and shows its output. The
    script only prints the commands for the user's second terminal, in order: merge
-   (`--squash --auto`), `gh poi`, and `git fetch --prune && git pull`. The commands
+   (`--squash`, plus `--auto` only when the base repo allows auto-merge), `gh poi`, and `git fetch --prune && git pull`. The commands
    after the merge wait until GitHub shows the PR merged (`--auto` may wait for
    checks) and the session that owns the worktree has ended. Without the `gh poi`
    extension, or when `gh` fails, it prints `git worktree remove` and
@@ -199,6 +200,7 @@ A squash merge makes new commits, so `git branch --merged` cannot tell if a bran
 
 "Automatically delete head branches" is on in ai-coding, rigpl-erpnext and rohit-common. GitHub deletes the remote branch at merge time, so step 6 is only for a repo without this setting. Turn it on in each new repo.
 
-`gh pr merge --auto` needs "Allow auto-merge" in the repo settings. When the
-setting is off and the PR cannot merge at once, the command fails: merge without
-`--auto` after the checks pass.
+`gh pr merge --auto` needs "Allow auto-merge" in the repo settings.
+`finish-commands.py` reads this setting and `delete_branch_on_merge` from the base
+repo (where the PR is), not from a fork. When auto-merge is off or cannot be read,
+it prints plain `--squash`: run it after the checks pass.

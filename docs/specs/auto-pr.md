@@ -23,7 +23,7 @@ After each commit on a short-lived branch it:
    The body lists the commits and has `Closes #N` when the branch name is
    `<type>/<issue#>-<slug>`.
 3. Prints the commands to merge:
-   `gh pr ready N && gh pr merge N --squash`. The script never merges
+   `gh pr ready N && gh pr merge N --squash` (plus `--auto` only when the repo allows auto-merge). The script never merges
    (`rules/git-branches.md`: the user merges).
 
 It does nothing on `master`, `main`, `version-N` or `version-N-hotfix`, on a

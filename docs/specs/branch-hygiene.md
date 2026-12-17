@@ -40,7 +40,7 @@ merge). An open pull request is listed but does not make it exit 1 and feeds the
 and the install command (#156). The user runs `gh poi`, not the agent.
 
 `finish-commands.py` and `after-merge.py` follow the same rule. `finish-commands.py`
-merges with `--squash --auto`, and prints the remote branch delete only when GitHub
+merges with `--squash` (plus `--auto` when the base repo allows it), and prints the remote branch delete only when GitHub
 does not delete the branch at the merge, or the setting cannot be read.
 
 ### Hard stop
