@@ -45,6 +45,8 @@ HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("worktree_check", HERE / "worktree-check.py")
 wc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(wc)
+sys.path.insert(0, str(HERE / "lib"))
+import remotes as remote_lookup  # noqa: E402
 
 
 def main(argv):
@@ -98,14 +100,14 @@ def advice(repo, branch, repos, worktrees):
 		own = own_commits(repo, branch)
 		if own == []:
 			return "empty", "no pull request and no commits of its own", cleanup(branch, worktrees, remotes_with(repo, branch))
-		return "stuck", "no pull request", pr_commands(branch, own)
+		return "stuck", "no pull request", pr_commands(repo, branch, own)
 	open_prs = [pr for pr in prs if pr["state"] == "OPEN"]
 	if open_prs:
 		return "open", f"pull request #{open_prs[0]['number']} is open", ["# merge it on GitHub"]
 	if not merged:
 		return "stuck", f"pull request #{prs[0]['number']} was closed without a merge", ["# decide: reopen it or delete the branch"]
 	if head not in {pr["headRefOid"] for pr in merged}:
-		return "stuck", "it has commits after the merge", pr_commands(branch, own_commits(repo, branch, {pr["headRefOid"] for pr in merged}))
+		return "stuck", "it has commits after the merge", pr_commands(repo, branch, own_commits(repo, branch, {pr["headRefOid"] for pr in merged}))
 	return "merged", f"pull request #{merged[0]['number']} is merged", cleanup(branch, worktrees, remotes_with(repo, branch))
 
 
@@ -116,16 +118,17 @@ def manifest(repo):
 
 
 def gone(repo, parked):
-	"""Parked branch names with no local branch and no origin/<name> ref."""
-	refs = set(wc.git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin").split())
-	return [name for name in parked if name not in refs and f"origin/{name}" not in refs]
+	"""Parked branch names with no local branch and no <remote>/<name> ref."""
+	remote = remote_lookup.remote_of(repo, "", manifest(repo).get("base_branch", ""))
+	refs = set(wc.git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads", f"refs/remotes/{remote}").split())
+	return [name for name in parked if name not in refs and f"{remote}/{name}" not in refs]
 
 
 def base_ref(repo):
-	"""The base branch from ai-coding.json (else master or main), as origin/<name> or local <name>."""
+	"""The base branch from ai-coding.json (else master or main), as <remote>/<name> or local <name>."""
 	base = manifest(repo).get("base_branch")
 	names = [base] if base else ["master", "main"]
-	for ref in [ref for name in names for ref in (f"origin/{name}", name)]:
+	for ref in [ref for name in names for ref in (f"{remote_lookup.remote_of(repo, '', name)}/{name}", name)]:
 		if subprocess.run(["git", "-C", str(repo), "rev-parse", "--verify", "-q", ref], capture_output=True).returncode == 0:
 			return ref
 	return None
@@ -144,9 +147,10 @@ def own_commits(repo, branch, merged_heads=()):
 	return wc.git(repo, "log", "--oneline", f"{ref}..{branch}", *exclude).splitlines()
 
 
-def pr_commands(branch, own):
+def pr_commands(repo, branch, own):
 	commands = [f"# not in the base branch: {line}" for line in own or []]
-	return commands + [f"git push -u origin {branch}", f"gh pr create --draft --head {branch}", "# or delete the branch if you do not need these commits"]
+	remote = remote_lookup.remote_of(repo, branch, manifest(repo).get("base_branch", ""))
+	return commands + [f"git push -u {remote} {branch}", f"gh pr create --draft --head {branch}", "# or delete the branch if you do not need these commits"]
 
 
 def cleanup(branch, worktrees, remotes):

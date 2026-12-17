@@ -69,6 +69,13 @@ class FinishCommandsTest(unittest.TestCase):
 		)
 		self.assertIn("worktree-check", result.stdout)
 
+	def test_a_repo_with_only_upstream_gets_upstream_commands(self):
+		git(self.repo, "remote", "rename", "origin", "upstream")
+		git(self.wt, "push", "-q", "upstream", "feat/1-x")
+		out = self.run_script().stdout
+		self.assertIn("git push upstream --delete feat/1-x", out)
+		self.assertNotIn("origin", out)
+
 	def test_no_delete_command_when_remote_branch_is_gone(self):
 		result = self.run_script()
 		self.assertNotIn("--delete", result.stdout)

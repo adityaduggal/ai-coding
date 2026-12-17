@@ -2,6 +2,14 @@
 
 These rules apply to every repo that uses ai-coding, for humans and for all agents.
 
+## Name the remote
+
+The remote is not always `origin`: rigpl-erpnext has only `upstream`. Before you
+give a push, delete or finish command, read the remote with
+`git config branch.<name>.remote` (for a new branch, the remote of the base
+branch) or `git remote`. Never write `origin` from memory. A push command names
+the remote, the branch and `-u`.
+
 ## Keep only the long-lived branches
 
 - The long-lived branches are `master` (or `main`), the `version-N` branches
@@ -46,7 +54,7 @@ Once the branch is pushed and the working tree is clean, the agent:
    nothing for a worktree that was entered by path.
 2. Runs `python3 scripts/finish-commands.py <branch>` and shows its output. The
    script only prints the commands for the user's second terminal, in order: merge,
-   `git worktree remove`, `git branch -D`, `git push origin --delete` (only if
+   `git worktree remove`, `git branch -D`, `git push <remote> --delete` (only if
    the remote branch is still there) and `git fetch --prune && git pull`. When a
    lock remains, it prints the pid and `git worktree unlock <path>`.
 
@@ -64,7 +72,7 @@ Do the steps in this order. Deleting a remote branch first closes its PR without
 3. Make sure no session holds the worktree: the agent leaves it with `ExitWorktree` (action `keep`). If a session still holds the lock, end it. `remove -f -f` is not the fix. If the process is dead, run `git worktree unlock <path>`.
 4. Remove the worktree: `git worktree remove <path>`.
 5. Delete the local branch: `git branch -D <branch>`.
-6. Delete the remote branch, if GitHub did not delete it: `git push origin --delete <branch>`.
+6. Delete the remote branch, if GitHub did not delete it: `git push <remote> --delete <branch>`.
 7. Update the base branch: `git pull`.
 
 An agent asks the user before it deletes a branch or a worktree.
@@ -82,7 +90,7 @@ python3 scripts/branch-check.py
 - It prints, for each old branch, what is left to do and the exact commands.
   It never runs them.
 - It also lists remote branches with no local branch and a merged PR, with
-  `git push origin --delete <branch>`.
+  `git push <remote> --delete <branch>`.
 - The agent gives these commands to the user. The user merges and deletes
   (`gh pr merge` and `git branch -D` are the user's actions).
 - To delete all merged branches in one step the user runs `gh poi`
@@ -124,7 +132,7 @@ remote branch on merge, so the second command is needed only if it is still ther
 cd <main checkout>
 git worktree remove <worktree path>     # if the branch has a worktree
 git branch -D <branch>
-git push origin --delete <branch>       # only if the remote branch is still there
+git push <remote> --delete <branch>       # only if the remote branch is still there
 git fetch --prune && git pull
 ```
 
@@ -132,7 +140,7 @@ To start the next issue, make its worktree here, then tell the agent. The guard
 denies `git worktree add` for the agent while the check fails:
 
 ```sh
-git worktree add .claude/worktrees/<name> -b <type>/<issue#>-<slug> origin/<base branch>
+git worktree add .claude/worktrees/<name> -b <type>/<issue#>-<slug> <remote>/<base branch>
 ```
 
 
