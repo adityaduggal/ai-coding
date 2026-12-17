@@ -59,7 +59,8 @@ A script runs them in pre-commit and CI. Each one blocks the commit.
 5. No version in the name.
 6. Each link to `references/` points to an existing file.
 
-Vendored upstream skills (a `SOURCE.md` next to `SKILL.md`) only warn.
+Symlinked skill folders are skipped: they are external (`scripts/sync-skills.py`).
+Vendored skills in real folders (a `SOURCE.md` next to `SKILL.md`) only warn.
 
 ### Script
 

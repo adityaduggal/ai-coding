@@ -155,6 +155,43 @@ class SkillRulesTest(unittest.TestCase):
 				self.skill(body=f"See [more]({link}).\n")
 				self.assert_fails("none.md")
 
+	def test_symlinked_skill_is_skipped(self):
+		external = self.root / "store" / "demo"
+		external.mkdir(parents=True)
+		(external / "SKILL.md").write_text("no frontmatter\n")
+		(self.root / "skills").mkdir()
+		(self.root / "skills" / "demo").symlink_to(external)
+		result = run(self.root)
+		self.assertEqual(result.stdout.strip(), "agent-docs-lint: OK")
+
+	def test_same_folder_is_reported_once(self):
+		self.skill(description="Builds things.")
+		for parent in (".claude", ".agents"):
+			(self.root / parent).mkdir()
+			(self.root / parent / "skills").symlink_to(self.root / "skills")
+		result = run(self.root)
+		self.assertEqual(result.stdout.count("Use when"), 1, result.stdout)
+
+	def test_stray_hyphens_in_name_fail(self):
+		for name in ("-demo", "demo-", "de--mo"):
+			with self.subTest(name=name):
+				path = self.skill(folder=name)
+				self.assert_fails("must be")
+				(path / "SKILL.md").unlink()
+
+	def test_framework_version_in_name_fails(self):
+		for name in ("frappe15", "erpnext-15-tools", "frappe-15-app"):
+			with self.subTest(name=name):
+				path = self.skill(folder=name)
+				self.assert_fails("version")
+				(path / "SKILL.md").unlink()
+
+	def test_ipv6_and_oauth2_pass(self):
+		for name in ("ipv6", "oauth2", "ipv6-setup"):
+			with self.subTest(name=name):
+				self.skill(folder=name)
+				self.assert_passes()
+
 	def test_vendored_skill_only_warns(self):
 		path = self.skill(description="Builds things.")
 		(path / "SOURCE.md").write_text("upstream\n")

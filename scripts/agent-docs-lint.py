@@ -16,7 +16,8 @@ every session. The script checks:
     "Use this skill when".
   - no /home/ or C:\\ path.
   - each link to references/ points to an existing file.
-  A vendored skill (SOURCE.md next to SKILL.md) only warns.
+  A symlinked skill is external and is skipped. A vendored skill (a real folder
+  with SOURCE.md next to SKILL.md) only warns.
 
 Usage:
 	agent-docs-lint.py [repo root] [--max-lines 80] [--max-chars N] [--max-skill-lines 500]
@@ -34,8 +35,8 @@ from frontmatter import frontmatter  # noqa: E402
 
 AGENT_FILES = ("AGENTS.md", "CLAUDE.md")
 SKILL_GLOBS = (".claude/skills/*/SKILL.md", ".agents/skills/*/SKILL.md", "skills/*/SKILL.md")
-NAME = re.compile(r"[a-z0-9-]{1,64}")
-VERSION = re.compile(r"(^|-)(v|version-?)\d+(-|$)|-\d+$")
+NAME = re.compile(r"(?=.{1,64}$)[a-z0-9]+(-[a-z0-9]+)*")
+VERSION = re.compile(r"(^|-)(v|version-?)\d+(-|$)|-\d+$|(frappe|erpnext)-?\d+")
 TRIGGERS = ("Use when", "Use this skill when")
 MAX_DESCRIPTION = 1024
 LOCAL_PATH = re.compile(r"/home/|\b[A-Za-z]:\\")
@@ -98,8 +99,15 @@ def main(argv):
 			if chars > args.max_chars:
 				failures.append(f"{name}: {chars} chars, cap is {args.max_chars}")
 
+	seen = set()
 	for pattern in SKILL_GLOBS:
 		for skill in sorted(root.glob(pattern)):
+			# A symlinked skill folder is external (sync-skills.py links it in).
+			# A symlinked skills folder is not: resolve it, and report each skill once.
+			real = skill.resolve()
+			if skill.parent.is_symlink() or real in seen:
+				continue
+			seen.add(real)
 			found = [f"{skill.relative_to(root)}: {f}" for f in skill_failures(skill, args.max_skill_lines)]
 			if (skill.parent / "SOURCE.md").is_file():
 				for warning in found:
