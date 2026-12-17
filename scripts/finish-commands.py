@@ -7,10 +7,14 @@ Usage:
 Run it after the push, once the agent has left the worktree. It only prints;
 it never runs a merge, a removal or a delete. It prints, in this order:
 
-1. `gh pr ready N && gh pr merge N --squash`
-2. `git worktree remove <path>` (when the branch has a worktree)
-3. `git branch -D <branch>`
-4. `git push <remote> --delete <branch>` (only when the remote branch is still there)
+1. `gh pr ready N && gh pr merge N --squash --auto`
+2. a comment: run the rest after GitHub shows the PR merged and the session that
+   owns the worktree has ended
+3. `gh poi` (merged branches and their clean, unlocked worktrees). Without that
+   gh extension, or when gh fails: `git worktree remove <path>` (when the branch
+   has a worktree) and `git branch -D <branch>`
+4. `git push <remote> --delete <branch>` (only when the remote branch is still
+   there and GitHub does not delete it at the merge, or that cannot be read)
 5. `git fetch --prune && git pull`
 
 It runs worktree-check.py on the worktree first and shows the result. That check
@@ -33,6 +37,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "lib"))
+import poi  # noqa: E402
 import remotes  # noqa: E402
 
 
@@ -68,6 +73,15 @@ def base_of(repo):
 		return json.loads((Path(repo) / "ai-coding.json").read_text()).get("base_branch", "master")
 	except (OSError, ValueError):
 		return "master"
+
+
+def deletes_on_merge(gh, url):
+	"""True only when GitHub says it deletes the head branch at the merge."""
+	try:
+		result = subprocess.run([gh, "repo", "view", url, "--json", "deleteBranchOnMerge"], capture_output=True, text=True, timeout=20)
+		return result.returncode == 0 and json.loads(result.stdout).get("deleteBranchOnMerge") is True
+	except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired):
+		return False
 
 
 def run_check(check, path):
@@ -107,18 +121,27 @@ def main(argv):
 	print("cd %s" % main_path)
 	if open_prs:
 		number = open_prs[0]["number"]
-		print("gh pr ready %s && gh pr merge %s --squash" % (number, number))
+		print("gh pr ready %s && gh pr merge %s --squash --auto" % (number, number))
 	else:
 		print("# No open pull request for %s: create one first, then merge it on GitHub." % branch)
+	gh = os.environ.get("WORKTREE_CHECK_GH", "gh")
+	has_poi = poi.installed(gh)
+	print("# Run the next commands after GitHub shows the PR merged and the session that owns the worktree has ended")
+	print("# (--auto may wait for checks).")
 	if path:
-		if check.auto_applied(path):
-			# git refuses to remove a dirty worktree: drop what the settings sync wrote
-			is_tracked = git("-C", path, "ls-files", "--error-unmatch", ".claude/settings.json").returncode == 0
-			print("git -C %s checkout -- .claude/settings.json" % path if is_tracked else "rm %s/.claude/settings.json" % path)
-		print("git worktree remove %s" % path)
-	print("git branch -D %s" % branch)
+		# a dirty worktree is not removed: drop what the settings sync wrote
+		clean = poi.clean_command(check, path)
+		if clean:
+			print(clean)
+	if has_poi:
+		print("gh poi")
+	else:
+		if path:
+			print("git worktree remove %s" % path)
+		print("git branch -D %s" % branch)
 	if git("ls-remote", "--exit-code", "--heads", remote, branch).returncode == 0:
-		print("git push %s --delete %s   # only if GitHub did not delete it at the merge" % (remote, branch))
+		if not deletes_on_merge(gh, git("remote", "get-url", remote).stdout.strip()):
+			print("git push %s --delete %s   # only if GitHub did not delete it at the merge" % (remote, branch))
 	print("git fetch --prune && git pull")
 	return 0
 

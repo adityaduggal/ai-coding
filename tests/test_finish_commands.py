@@ -39,9 +39,16 @@ class FinishCommandsTest(unittest.TestCase):
 		self.tmp.cleanup()
 
 	def set_prs(self, prs):
-		pr_file = Path(self.tmp.name) / "prs.json"
-		pr_file.write_text(json.dumps(prs))
-		self.fake_gh.write_text("#!/bin/sh\ncat %s\n" % pr_file)
+		self.prs = prs
+		self.set_gh()
+
+	def set_gh(self, poi=False, delete_on_merge=None):
+		"""A fake gh. delete_on_merge None: `gh repo view` fails."""
+		base = Path(self.tmp.name)
+		(base / "prs.json").write_text(json.dumps(self.prs))
+		(base / "ext").write_text("gh poi\tseachicken/gh-poi\tv0.18.0\n" if poi else "")
+		view = "exit 1" if delete_on_merge is None else "echo '%s'" % json.dumps({"deleteBranchOnMerge": delete_on_merge})
+		self.fake_gh.write_text('#!/bin/sh\ncase "$1" in\nextension) cat %s ;;\nrepo) %s ;;\n*) cat %s ;;\nesac\n' % (base / "ext", view, base / "prs.json"))
 		self.fake_gh.chmod(0o755)
 
 	def run_script(self, branch="feat/1-x"):
@@ -60,7 +67,7 @@ class FinishCommandsTest(unittest.TestCase):
 			lines,
 			[
 				"cd %s" % self.repo,
-				"gh pr ready 7 && gh pr merge 7 --squash",
+				"gh pr ready 7 && gh pr merge 7 --squash --auto",
 				"git worktree remove %s" % self.wt,
 				"git branch -D feat/1-x",
 				"git push origin --delete feat/1-x",
@@ -68,6 +75,37 @@ class FinishCommandsTest(unittest.TestCase):
 			],
 		)
 		self.assertIn("worktree-check", result.stdout)
+
+	def test_with_gh_poi_prints_only_merge_poi_and_pull(self):
+		git(self.wt, "push", "-q", "origin", "feat/1-x")
+		self.set_gh(poi=True, delete_on_merge=True)
+		out = self.run_script().stdout
+		self.assertEqual(
+			self.commands(out),
+			["cd %s" % self.repo, "gh pr ready 7 && gh pr merge 7 --squash --auto", "gh poi", "git fetch --prune && git pull"],
+		)
+
+	def test_the_next_commands_wait_for_the_merge_and_the_session(self):
+		for poi in (True, False):
+			self.set_gh(poi=poi)
+			out = self.run_script().stdout
+			wait = out.index("shows the PR merged")
+			self.assertLess(out.index("--squash --auto"), wait)
+			self.assertLess(wait, out.index("gh poi" if poi else "git worktree remove"))
+			self.assertIn("session that owns the worktree has ended", out)
+
+	def test_with_gh_poi_the_lock_notice_stays(self):
+		self.set_gh(poi=True)
+		git(self.repo, "worktree", "lock", "--reason", "claude session feat/1-x (pid 4242 start 1)", str(self.wt))
+		self.assertIn("git worktree unlock %s" % self.wt, self.run_script().stdout)
+
+	def test_remote_delete_only_when_github_keeps_the_branch(self):
+		git(self.wt, "push", "-q", "origin", "feat/1-x")
+		for poi in (True, False):
+			for setting, printed in ((True, False), (False, True), (None, True)):
+				self.set_gh(poi=poi, delete_on_merge=setting)
+				out = self.run_script().stdout
+				self.assertEqual("git push origin --delete feat/1-x" in out, printed, (poi, setting))
 
 	def test_a_repo_with_only_upstream_gets_upstream_commands(self):
 		git(self.repo, "remote", "rename", "origin", "upstream")
@@ -84,6 +122,9 @@ class FinishCommandsTest(unittest.TestCase):
 		out = self.run_script().stdout
 		self.assertLess(out.index("rm %s/.claude/settings.json" % self.wt), out.index("git worktree remove"))
 		self.assertNotIn("uncommitted", out)
+		self.set_gh(poi=True)
+		out = self.run_script().stdout
+		self.assertLess(out.index("rm %s/.claude/settings.json" % self.wt), out.index("\ngh poi\n"))
 
 	def test_no_delete_command_when_remote_branch_is_gone(self):
 		result = self.run_script()
