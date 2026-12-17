@@ -110,6 +110,21 @@ class SyncSkillsTest(unittest.TestCase):
 		self.assertTrue((target / "code-style").is_symlink())
 		self.assertTrue((target / "my-own-skill").is_dir())
 
+	def test_repo_gets_a_skill_from_the_skills_folder_of_ai_coding(self):
+		self.run_sync(str(self.repo))
+		for target in (".claude", ".agents"):
+			link = self.repo / target / "skills" / "frappe-app-rules"
+			self.assertEqual(link.resolve(), ROOT / "skills" / "frappe-app-rules")
+		self.assertIn("/.claude/skills/frappe-app-rules", (self.repo / ".git" / "info" / "exclude").read_text())
+		self.assertEqual(self.run_sync(str(self.repo), "--check").returncode, 0)
+
+	def test_link_into_the_skills_folder_of_ai_coding_is_removed_outside_its_layer(self):
+		target = self.home / ".claude" / "skills"
+		target.mkdir(parents=True)
+		(target / "frappe-app-rules").symlink_to(ROOT / "skills" / "frappe-app-rules")
+		self.run_sync("--global")
+		self.assertFalse((target / "frappe-app-rules").is_symlink())
+
 	def test_missing_skill_is_reported(self):
 		result = self.run_sync(str(self.repo))
 		self.assertIn("fix-issue is not in", result.stdout)

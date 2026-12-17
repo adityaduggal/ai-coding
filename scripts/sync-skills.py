@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Link the skills each repo needs, by layer, from one skill store.
+"""Link the skills each repo needs, by layer, from the skill stores.
 
 The layers of a repo come from standards/layers.json (global, repo type,
-type:version). standards/skills.json says which skills each layer gets.
+type:version). standards/skills.json says which skills each layer gets. A skill
+comes from the store, or from the skills/ folder of ai-coding (our own skills).
 
 - --global: link the 'global' layer into ~/.claude/skills. Remove other links
-  into the store there, so type skills stop loading in every session.
+  into a store there, so type skills stop loading in every session.
 - <repo>: link the repo's type and version layers into each target dir
   (.claude/skills, .agents/skills). Add the links to .git/info/exclude, so the
   repo has no new tracked files. The global layer is not linked again.
@@ -15,7 +16,7 @@ store skills outside the repo's layers get skillOverrides "off", and plugins
 outside the repo's layers get enabledPlugins false (skillOverrides does not
 cover plugin skills). Other keys and entries stay. It prints the tokens saved.
 
-Only symlinks into the store are created or removed. Real skill folders, such
+Only symlinks into a store are created or removed. Real skill folders, such
 as a skill committed to the repo, are never touched.
 
 Usage:
@@ -35,6 +36,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import layers  # noqa: E402
+
+OWN_SKILLS = Path(__file__).resolve().parent.parent / "skills"
 
 
 def load_token_report():
@@ -109,23 +112,28 @@ def tokens_saved(report, repo, skills_off, plugins_off):
 	return total
 
 
-def store_links(target, store):
-	"""Symlinks in target that point into the store."""
+def find_skill(name, stores):
+	"""The folder of the skill in the first store that has it, or None."""
+	return next((store / name for store in stores if (store / name).is_dir()), None)
+
+
+def store_links(target, stores):
+	"""Symlinks in target that point into one of the stores."""
 	if not target.is_dir():
 		return {}
 	links = {}
 	for entry in target.iterdir():
 		if entry.is_symlink():
 			dest = (entry.parent / os.readlink(entry)).resolve()
-			if store.resolve() in dest.parents:
+			if any(store.resolve() in dest.parents for store in stores):
 				links[entry.name] = entry
 	return links
 
 
-def plan(target, store, skills):
+def plan(target, stores, skills):
 	"""Return (to_add, to_remove) for one target dir."""
-	current = store_links(target, store)
-	to_add = [s for s in skills if s not in current and (store / s).is_dir()]
+	current = store_links(target, stores)
+	to_add = [s for s in skills if s not in current and find_skill(s, stores)]
 	to_remove = [current[name] for name in current if name not in skills]
 	return to_add, to_remove
 
@@ -145,21 +153,21 @@ def exclude(repo, paths):
 		exclude_file.write_text("\n".join(existing + new) + "\n")
 
 
-def sync(targets, store, skills, check, repo=None):
+def sync(targets, stores, skills, check, repo=None):
 	changes = []
 	for target in targets:
-		to_add, to_remove = plan(target, store, skills)
+		to_add, to_remove = plan(target, stores, skills)
 		changes += [f"add {target / s}" for s in to_add] + [f"remove {link}" for link in to_remove]
 		if check:
 			continue
 		target.mkdir(parents=True, exist_ok=True)
 		for skill in to_add:
-			(target / skill).symlink_to(store / skill)
+			(target / skill).symlink_to(find_skill(skill, stores))
 		for link in to_remove:
 			link.unlink()
 		if repo is not None:
 			exclude(repo, [f"/{target.relative_to(repo)}/{s}" for s in skills])
-	missing = [s for s in skills if not (store / s).is_dir()]
+	missing = [s for s in skills if not find_skill(s, stores)]
 	return changes, missing
 
 
@@ -198,7 +206,7 @@ def main(argv):
 		layer_names = [name for name in layers.resolve(repo) if name != "global"]
 		targets = [repo / t for t in config["targets"]]
 
-	changes, missing = sync(targets, store, wanted_skills(config, layer_names), check, repo)
+	changes, missing = sync(targets, [store, OWN_SKILLS], wanted_skills(config, layer_names), check, repo)
 	saved = 0
 	if repo is not None:
 		override_changes, saved = sync_overrides(config, repo, ["global"] + layer_names, check)
