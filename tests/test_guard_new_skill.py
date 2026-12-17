@@ -31,11 +31,13 @@ class NewSkillTest(unittest.TestCase):
 	def test_new_skill_in_a_claude_skills_folder_asks_too(self):
 		self.assertEqual(self.edit(self.repo / ".claude" / "skills" / "x" / "SKILL.md").returncode, 1)
 
-	def test_editing_an_existing_skill_is_allowed(self):
+	def test_editing_an_existing_skill_does_not_ask_the_new_skill_question(self):
 		skill = self.repo / "skills" / "old" / "SKILL.md"
 		skill.parent.mkdir(parents=True)
 		skill.write_text("x\n")
-		self.assertEqual(self.edit(skill).returncode, 0)
+		result = self.edit(skill)
+		self.assertIn("skill-guidelines", result.stdout)
+		self.assertNotIn("new-skill", result.stdout)
 
 	def test_other_new_files_are_allowed(self):
 		self.assertEqual(self.edit(self.repo / "docs" / "skills.md").returncode, 0)
