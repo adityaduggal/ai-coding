@@ -9,7 +9,7 @@ Steps, in order (issue #118):
 	2. .env                                         env-sync.py
 	3. requirements-dev.txt                         an empty file with a comment
 	4. lint config and commitlint.config.js         copied from standards/frappe/base and ai-coding
-	5. pre-commit install
+	5. nvm install of the .nvmrc version, then pre-commit install
 	6. Claude settings and skills                   sync-settings.py, sync-skills.py
 	7. .gitignore block (standards/gitignore.txt)   sync-gitignore.py
 	8. check-env.py                                 its lines are what is left to do
@@ -23,6 +23,7 @@ Exits 0 when check-env.py is clean, 1 when it is not. Python 3.8, no
 third-party dependencies.
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -91,6 +92,24 @@ def copy_lint_config(repo):
 	return lines
 
 
+def install_node(repo):
+	"""`nvm install` the .nvmrc version. nvm is a shell function, so it runs in bash."""
+	nvmrc = repo / ".nvmrc"
+	if not nvmrc.is_file():
+		return []
+	wanted = nvmrc.read_text().strip().lstrip("v")
+	nvm = Path(os.environ.get("NVM_DIR") or Path.home() / ".nvm") / "nvm.sh"
+	if not nvm.is_file():
+		return ["nvm is not installed: install it, then run this script again (node %s)" % wanted]
+	shell = lambda command: subprocess.run(["bash", "-c", '. "$1"; ' + command, "bash", str(nvm), wanted], capture_output=True, text=True)
+	if shell('nvm which "$2"').returncode == 0:
+		return []
+	result = shell('nvm install "$2"')
+	if result.returncode != 0:
+		return ["nvm install %s failed: %s" % (wanted, " ".join((result.stderr or result.stdout).strip().splitlines()[-1:]))]
+	return ["installed node %s (.nvmrc)" % wanted]
+
+
 def install_hooks(repo):
 	hook = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-path", "hooks/pre-commit"], capture_output=True, text=True).stdout.strip()
 	if hook and (repo / hook).exists():
@@ -118,7 +137,7 @@ def main(argv):
 	kind = argv[argv.index("--type") + 1] if "--type" in argv else (manifest_type(repo) or "frappe-app")
 	steps = [(init_files, (repo, kind, site))]
 	if kind == "frappe-app":
-		steps += [(make_env, (repo,)), (make_requirements_dev, (repo,)), (copy_lint_config, (repo,))]
+		steps += [(make_env, (repo,)), (make_requirements_dev, (repo,)), (copy_lint_config, (repo,)), (install_node, (repo,))]
 	steps += [(write_gitignore, (repo,)), (install_hooks, (repo,))]
 	if kind == "frappe-app":
 		steps += [(sync_claude, (repo,))]
