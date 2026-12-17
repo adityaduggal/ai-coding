@@ -11,6 +11,10 @@ SCRIPT = ROOT / "scripts" / "after-merge.py"
 FAKE_GH = """#!/usr/bin/env python3
 import os, sys
 args = sys.argv[1:]
+if args[:1] == ["extension"]:
+	ext = os.path.join(os.environ["FAKE_GH_DIR"], "ext")
+	sys.stdout.write(open(ext).read() if os.path.exists(ext) else "")
+	sys.exit(0)
 kind, number = args[0], args[2]
 path = os.path.join(os.environ["FAKE_GH_DIR"], "%s-%s.json" % (kind, number))
 if not os.path.exists(path):
@@ -122,6 +126,28 @@ class AfterMergeTest(unittest.TestCase):
 		repo = self.make_repo("feat/83-x")
 		self.merged_pr_on("feat/83-x")
 		self.assertIn("gh poi", self.run_script("84", cwd=repo).stdout)
+
+	def install_poi(self):
+		(self.dir / "ext").write_text("gh poi\tseachicken/gh-poi\tv0.18.0\n")
+
+	def cleanup_commands(self, out):
+		lines = out[out.index("Cleanup:") : out.index("Then ask")].splitlines()[1:]
+		return [line for line in lines if not line.startswith("#")]
+
+	def test_with_gh_poi_suggests_it_instead_of_per_branch_commands(self):
+		repo = self.make_repo("feat/83-x")
+		self.merged_pr_on("feat/83-x")
+		self.install_poi()
+		out = self.run_script("84", cwd=repo).stdout
+		self.assertEqual(self.cleanup_commands(out), ["cd %s" % repo.resolve(), "gh poi", "git fetch --prune && git pull"])
+		self.assertIn("end the Claude session", out)
+
+	def test_without_gh_poi_names_the_install_command(self):
+		repo = self.make_repo("feat/83-x")
+		self.merged_pr_on("feat/83-x")
+		out = self.run_script("84", cwd=repo).stdout
+		self.assertIn("gh extension install seachicken/gh-poi", out)
+		self.assertNotIn("worktrees stay", out)
 
 	def test_branch_without_worktree_prints_no_worktree_commands(self):
 		repo = self.make_repo("feat/83-x", worktree=False)

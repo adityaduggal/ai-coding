@@ -12,7 +12,7 @@ import os
 import sys
 args = sys.argv[1:]
 if args[:1] == ["extension"]:
-	print(open("EXT_FILE").read() if os.path.exists("EXT_FILE") else "poi\tseachicken/gh-poi\tv1")
+	print(open("EXT_FILE").read() if os.path.exists("EXT_FILE") else "")
 	sys.exit(0)
 branch = args[args.index("--head") + 1]
 path = "PRS_DIR/" + branch.replace("/", "_")
@@ -179,6 +179,25 @@ class BranchCheckTest(unittest.TestCase):
 		self.set_prs("feat/9-m", [{"number": 14, "state": "MERGED", "headRefOid": head}])
 		self.assertIn("gh poi", self.run_check().stdout)
 
+	def install_poi(self):
+		self.ext.write_text("gh poi\tseachicken/gh-poi\tv0.18.0\n")
+
+	def test_with_gh_poi_a_merged_branch_gets_no_per_branch_delete(self):
+		head = self.branch("feat/6-u")
+		self.set_prs("feat/6-u", [{"number": 11, "state": "MERGED", "headRefOid": head}])
+		wt = Path(self.tmp.name) / "wt"
+		git(self.repo, "worktree", "add", "-q", str(wt), "feat/6-u")
+		self.install_poi()
+		out = self.run_check().stdout
+		self.assertNotIn("git worktree remove", out)
+		self.assertNotIn("git branch -D", out)
+		self.assertLess(out.index("end the Claude session"), out.index("the user runs: gh poi"))
+
+	def test_with_gh_poi_an_empty_branch_keeps_its_delete_command(self):
+		self.branch("worktree-demo")
+		self.install_poi()
+		self.assertIn("git branch -D worktree-demo", self.run_check().stdout)
+
 	def park(self, parked):
 		(self.repo / "ai-coding.json").write_text(json.dumps({"base_branch": "main", "parked_branches": parked}))
 
@@ -211,12 +230,12 @@ class BranchCheckTest(unittest.TestCase):
 	def test_missing_gh_poi_gets_the_install_command(self):
 		head = self.branch("feat/9-m")
 		self.set_prs("feat/9-m", [{"number": 14, "state": "MERGED", "headRefOid": head}])
-		self.ext.write_text("")
 		self.assertIn("gh extension install seachicken/gh-poi", self.run_check().stdout)
 
 	def test_installed_gh_poi_gets_no_install_command(self):
 		head = self.branch("feat/9-m")
 		self.set_prs("feat/9-m", [{"number": 14, "state": "MERGED", "headRefOid": head}])
+		self.install_poi()
 		self.assertNotIn("extension install", self.run_check().stdout)
 
 	def test_squash_merged_commits_before_the_merge_are_not_listed(self):
