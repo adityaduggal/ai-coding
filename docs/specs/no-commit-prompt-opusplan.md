@@ -21,7 +21,9 @@ protected branch. Sessions stay on Opus after planning. Issue #151, part of #150
 - The global layer sets `model` to `opusplan`.
 - The guard rule `gh-pr-ready` denies with the reason (#132).
 
-Old `ask` rules stay in targets until #152 removes retired rules.
+The `retired` block removes the old `ask` rules from targets, and the session
+hook applies the settings (#152). An uncommitted `.claude/settings.json` is
+ignored only when it differs from `HEAD` by the sync alone.
 
 ## Tasks
 
@@ -29,6 +31,7 @@ Old `ask` rules stay in targets until #152 removes retired rules.
 - [x] Guard rule `gh-pr-ready`
 - [x] Permission and model settings, with tests
 - [x] Rules and docs
+- [x] Retired rules and auto-applied settings (#152)
 
 ## Open Questions
 

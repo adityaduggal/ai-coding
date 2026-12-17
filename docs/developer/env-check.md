@@ -39,7 +39,7 @@ If a repo has an SSH GitHub remote and `ssh -T git@github.com` does not say "suc
 - on another branch: fast-forwards the local base branch without a checkout, so work in progress is not touched
 - dirty, diverged, or checked out elsewhere: changes nothing and says why
 
-A dependent app also gets the sync commands when its settings or skills differ from ai-coding. ai-coding is pulled first, so the hooks and rules are current. Run it by hand with `python3 scripts/sync-repos.py [--check]`.
+After the pulls, the hook writes the settings with `sync-settings.py`: global, each dependent app, and the project or worktree of the session. The hook runs on startup, resume and `/clear`. An uncommitted `.claude/settings.json` that only the sync changed does not block a pull or `worktree-check.py`, and the agent is told to get it committed. A dependent app also gets the command to run when its skills differ from ai-coding. ai-coding is pulled first, so the hooks and rules are current. Run it by hand with `python3 scripts/sync-repos.py [--check]`.
 
 ## Before a PR
 

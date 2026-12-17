@@ -44,8 +44,12 @@ python3 scripts/sync-settings.py --global           # write ~/.claude/settings.j
 python3 scripts/sync-settings.py <repo>             # write <repo>/.claude/settings.json
 ```
 
+The session hook (`scripts/sync-repos.py`) runs this sync by itself. The
+`retired` block in `claude-settings.json` lists, per layer, the items that the
+sync removes from a target. Add a rule there when you delete or move it.
+
 The script changes only the managed keys and keeps the rest. It writes a
-`.bak` copy before the first change. A hook entry with the same commands
+`.bak` copy before the first change, unless git tracks the file. A hook entry with the same commands
 is replaced, and the managed hooks run first, so the guard sees each
 command before rtk.
 

@@ -111,6 +111,10 @@ def main(argv):
 	else:
 		print("# No open pull request for %s: create one first, then merge it on GitHub." % branch)
 	if path:
+		if check.auto_applied(path):
+			# git refuses to remove a dirty worktree: drop what the settings sync wrote
+			is_tracked = git("-C", path, "ls-files", "--error-unmatch", ".claude/settings.json").returncode == 0
+			print("git -C %s checkout -- .claude/settings.json" % path if is_tracked else "rm %s/.claude/settings.json" % path)
 		print("git worktree remove %s" % path)
 	print("git branch -D %s" % branch)
 	if git("ls-remote", "--exit-code", "--heads", remote, branch).returncode == 0:

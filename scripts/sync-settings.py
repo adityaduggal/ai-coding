@@ -11,13 +11,16 @@ stay. Rules for merging:
 - a hook entry with the same commands as a managed one is replaced, so a
   changed matcher or timeout does not leave a copy behind
 - any other value is replaced
+- an item in the layer's "retired" list is removed first
 
-A backup is written to <file>.bak before the first change. --check prints
+A backup is written to <file>.bak before the first change, unless git
+tracks the file. --check prints
 what would change and exits 1, without writing.
 """
 import json
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -69,17 +72,58 @@ def merge(current, managed):
 	return managed
 
 
-def layer_settings(names):
-	config = json.loads(CONFIG.read_text())["layers"]
+def layer_settings(names, section="layers"):
+	config = json.loads(CONFIG.read_text()).get(section, {})
 	result = {}
 	for name in names:
 		result = merge(result, config.get(name, {}))
 	return result
 
 
-def sync(target, managed, check):
+def prune(current, retired):
+	"""Remove the retired list items. A retired hook entry matches by its commands."""
+	if isinstance(current, dict) and isinstance(retired, dict):
+		return {key: prune(value, retired[key]) if key in retired else value for key, value in current.items()}
+	if isinstance(current, list) and isinstance(retired, list):
+		keys = [hook_commands(item) for item in retired]
+		return [item for item in current if item not in retired and not any(key and same_command(hook_commands(item), key) for key in keys)]
+	return current
+
+
+def apply(current, names):
+	"""The settings of a target after the retired items are removed and the layers merged in."""
+	return merge(prune(current, layer_settings(names, "retired")), layer_settings(names))
+
+
+def git(repo, *args):
+	return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+
+
+def repo_layers(repo):
+	return [n for n in layers.resolve(Path(repo)) if n != "global"]
+
+
+def auto_applied(repo):
+	"""True when .claude/settings.json differs from HEAD only by what this script writes."""
+	path = Path(repo) / ".claude" / "settings.json"
+	if not git(repo, "status", "--porcelain", "--", ".claude/settings.json").stdout.strip() or not path.is_file():
+		return False
+	head = git(repo, "show", "HEAD:.claude/settings.json")
+	try:
+		before = json.loads(head.stdout) if head.returncode == 0 else {}
+		return apply(before, repo_layers(repo)) == json.loads(path.read_text())
+	except ValueError:
+		return False
+
+
+def tracked(target):
+	return target.parent.is_dir() and git(target.parent, "ls-files", "--error-unmatch", target.name).returncode == 0
+
+
+def sync(target, names, check):
+	managed = layer_settings(names)
 	current = json.loads(target.read_text()) if target.exists() else {}
-	new = merge(current, managed)
+	new = apply(current, names)
 	if new == current:
 		print(f"sync-settings: {target} is up to date")
 		return 0
@@ -89,7 +133,7 @@ def sync(target, managed, check):
 		return 1
 	target.parent.mkdir(parents=True, exist_ok=True)
 	backup = target.with_name(target.name + ".bak")
-	if target.exists() and not backup.exists():
+	if target.exists() and not backup.exists() and not tracked(target):
 		shutil.copy2(target, backup)
 	target.write_text(json.dumps(new, indent=2) + "\n")
 	print(f"sync-settings: {target} updated: {', '.join(changed)}")
@@ -101,15 +145,14 @@ def main(argv):
 	args = [a for a in argv if a != "--check"]
 	if args == ["--global"]:
 		target = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude")) / "settings.json"
-		return sync(target, layer_settings(["global"]), check)
+		return sync(target, ["global"], check)
 	if len(args) == 1:
 		repo = Path(args[0]).resolve()
-		names = [n for n in layers.resolve(repo) if n != "global"]
-		managed = layer_settings(names)
-		if not managed:
+		names = repo_layers(repo)
+		if not layer_settings(names):
 			print(f"sync-settings: no repo settings for layers {names or ['global']}")
 			return 0
-		return sync(repo / ".claude" / "settings.json", managed, check)
+		return sync(repo / ".claude" / "settings.json", names, check)
 	print(__doc__)
 	return 2
 

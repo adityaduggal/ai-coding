@@ -4,7 +4,8 @@
 A worktree is safe to remove only when all of these are true:
 
 1. It is a linked worktree, not the main checkout.
-2. It has no uncommitted or untracked changes.
+2. It has no uncommitted or untracked changes. A .claude/settings.json that
+   only sync-settings.py changed does not count.
 3. Its branch has a merged pull request on GitHub.
 4. Its HEAD is the head commit of that pull request, so no commit was made
    after the merge.
@@ -20,6 +21,7 @@ Usage:
 Prints "safe to remove" and exits 0, or prints one line per problem and
 exits 1. Set WORKTREE_CHECK_GH to use another gh binary (for tests).
 """
+import importlib.util
 import json
 import os
 import re
@@ -30,6 +32,13 @@ from pathlib import Path
 
 def git(path, *args):
 	return subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def auto_applied(path):
+	spec = importlib.util.spec_from_file_location("sync_settings", Path(__file__).resolve().parent / "sync-settings.py")
+	module = importlib.util.module_from_spec(spec)
+	spec.loader.exec_module(module)
+	return module.auto_applied(path)
 
 
 def github_repos(path):
@@ -78,7 +87,8 @@ def problems(path):
 		return [f"{path} is the main checkout, not a linked worktree"]
 
 	found = []
-	if git(path, "status", "--porcelain"):
+	exclude = [":(exclude).claude/settings.json"] if auto_applied(path) else []
+	if git(path, "status", "--porcelain", "--untracked-files=all", "--", ".", *exclude):
 		found.append("it has uncommitted or untracked changes")
 	reason = lock_reason(path)
 	if reason:
