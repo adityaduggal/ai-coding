@@ -73,15 +73,16 @@ The apps pay for this once. No feature PR carries whitespace noise.
 ### ai-coding itself
 
 `.editorconfig` and `pyproject.toml` say 4 spaces, and the `ruff` hook enforces
-it with `W191` (tab in the indent) and `E101` (mixed indent). ai-coding does not
-use `ruff format`: 58 to 85 of its 87 files would change in more than indent
-(quotes, wrapping), so a formatter commit would not be whitespace only.
+it with `W191` (tab in the indent) and `E101` (mixed indent). The `ruff-format`
+hook formats the rest: line length 110, double quotes, 4 spaces, the same as
+rigpl-erpnext. Its one-time commit changed 82 of 91 files (quotes, wrapping), so
+it is a separate commit from the whitespace convert.
 
 The convert is a whitespace-only commit: leading tabs in code and docstrings
 became 4 spaces, and text inside other multi-line strings was left alone. The
 AST of every file is unchanged outside docstrings, and `git diff -w` is empty
 (one unused import in `tests/test_indent_format.py` is the exception, because
-the new ruff hook rejects it). The SHA is in `.git-blame-ignore-revs`.
+the new ruff hook rejects it). The SHAs of both commits are in `.git-blame-ignore-revs`.
 
 ### Enforcement (#159)
 
@@ -116,12 +117,11 @@ does. `setup-repo.py` copies the caller.
 - [x] ai-coding: `pyproject.toml`, `.editorconfig`, the `ruff` hook, the convert commit and `.git-blame-ignore-revs`
 
 Out of scope: running `setup-repo.py` and `pre-commit install` in the apps
-(#121, #122), and rohit-common's move from black to ruff (#20).
+(#121, #122), and rohit-common's move from black to ruff (#20). `apply-precommit.py` now removes
+`.flake8`, `[tool.black]` and `[tool.isort]`; the run in rohit-common is #122.
 
 ## Open Questions
 
-- Should ai-coding use `ruff format` too? Today it would change 58 to 85 of 87
-  files beyond indent. Decide before adding the hook.
 - The apps get `indent-format` only when `apply-precommit.py` runs in #121 and
   #122, after this PR is merged: the pin must be a commit that has
   `.pre-commit-hooks.yaml`. Until then it keeps `ruff-format`.
