@@ -1,0 +1,11 @@
+# Hooks that other repos use from ai-coding (docs/specs/indent-style.md):
+#   - repo: https://github.com/adityaduggal/ai-coding
+#     rev: <commit>
+#     hooks:
+#       - id: indent-format
+- id: indent-format
+  name: Format Python (tabs or spaces, never mixed)
+  description: Runs ruff format in the indent style of ai-coding.json (indent key).
+  entry: indent-format
+  language: python
+  types: [python]

@@ -1,0 +1,11 @@
+name: pre-commit
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # Keep the job id `pre-commit`: with the called job `run`, the check is named
+  # `pre-commit / run`, which branch protection requires.
+  pre-commit:
+    uses: ./.github/workflows/pre-commit-reusable.yml

@@ -12,225 +12,248 @@ sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import layers  # noqa: E402
 
 SCRIPT = ROOT / "scripts" / "sync-skills.py"
-CONFIG = {"types": {"frappe-app": {"detect_any": ["*/hooks.py"], "version": {"env": "FRAPPE_MAJOR", "branch_pattern": "^version-(\\d+)"}}}}
+CONFIG = {
+    "types": {
+        "frappe-app": {
+            "detect_any": ["*/hooks.py"],
+            "version": {"env": "FRAPPE_MAJOR", "branch_pattern": "^version-(\\d+)"},
+        }
+    }
+}
 
 
 def git(cwd, *args):
-	subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
 
 
 class LayersTest(unittest.TestCase):
-	def setUp(self):
-		self.tmp = tempfile.TemporaryDirectory()
-		self.repo = Path(self.tmp.name)
-		git(self.repo, "init", "-q")
-		git(self.repo, "symbolic-ref", "HEAD", "refs/heads/version-14")
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.tmp.name)
+        git(self.repo, "init", "-q")
+        git(self.repo, "symbolic-ref", "HEAD", "refs/heads/version-14")
 
-	def tearDown(self):
-		self.tmp.cleanup()
+    def tearDown(self):
+        self.tmp.cleanup()
 
-	def test_plain_repo_is_global_only(self):
-		self.assertEqual(layers.resolve(self.repo, CONFIG), ["global"])
+    def test_plain_repo_is_global_only(self):
+        self.assertEqual(layers.resolve(self.repo, CONFIG), ["global"])
 
-	def test_frappe_app_version_from_branch(self):
-		(self.repo / "app").mkdir()
-		(self.repo / "app" / "hooks.py").write_text("")
-		self.assertEqual(layers.resolve(self.repo, CONFIG), ["global", "frappe-app", "frappe-app:14"])
+    def test_frappe_app_version_from_branch(self):
+        (self.repo / "app").mkdir()
+        (self.repo / "app" / "hooks.py").write_text("")
+        self.assertEqual(layers.resolve(self.repo, CONFIG), ["global", "frappe-app", "frappe-app:14"])
 
-	def test_env_file_wins_over_branch(self):
-		(self.repo / "app").mkdir()
-		(self.repo / "app" / "hooks.py").write_text("")
-		(self.repo / ".env").write_text("FRAPPE_MAJOR=13\n")
-		self.assertEqual(layers.resolve(self.repo, CONFIG)[-1], "frappe-app:13")
+    def test_env_file_wins_over_branch(self):
+        (self.repo / "app").mkdir()
+        (self.repo / "app" / "hooks.py").write_text("")
+        (self.repo / ".env").write_text("FRAPPE_MAJOR=13\n")
+        self.assertEqual(layers.resolve(self.repo, CONFIG)[-1], "frappe-app:13")
 
-	def test_detached_head_uses_ci_base_ref(self):
-		(self.repo / "app").mkdir()
-		(self.repo / "app" / "hooks.py").write_text("")
-		git(self.repo, "symbolic-ref", "HEAD", "refs/heads/feat/x")
-		os.environ["GITHUB_BASE_REF"] = "version-15"
-		try:
-			self.assertEqual(layers.resolve(self.repo, CONFIG)[-1], "frappe-app:15")
-		finally:
-			del os.environ["GITHUB_BASE_REF"]
+    def test_detached_head_uses_ci_base_ref(self):
+        (self.repo / "app").mkdir()
+        (self.repo / "app" / "hooks.py").write_text("")
+        git(self.repo, "symbolic-ref", "HEAD", "refs/heads/feat/x")
+        os.environ["GITHUB_BASE_REF"] = "version-15"
+        try:
+            self.assertEqual(layers.resolve(self.repo, CONFIG)[-1], "frappe-app:15")
+        finally:
+            del os.environ["GITHUB_BASE_REF"]
 
-	def test_security_jobs_follow_layers(self):
-		self.assertNotIn("semgrep-frappe", layers.enabled_jobs(self.repo))
-		(self.repo / "app").mkdir()
-		(self.repo / "app" / "hooks.py").write_text("")
-		self.assertIn("semgrep-frappe", layers.enabled_jobs(self.repo))
-		self.assertIn("gitleaks", layers.enabled_jobs(self.repo))
+    def test_security_jobs_follow_layers(self):
+        self.assertNotIn("semgrep-frappe", layers.enabled_jobs(self.repo))
+        (self.repo / "app").mkdir()
+        (self.repo / "app" / "hooks.py").write_text("")
+        self.assertIn("semgrep-frappe", layers.enabled_jobs(self.repo))
+        self.assertIn("gitleaks", layers.enabled_jobs(self.repo))
 
 
 class SyncSkillsTest(unittest.TestCase):
-	def setUp(self):
-		self.tmp = tempfile.TemporaryDirectory()
-		base = Path(self.tmp.name)
-		self.home = base / "home"
-		self.store = self.home / ".agents" / "skills"
-		for name in ("code-style", "frappe-app-dev", "frappe-code-review"):
-			(self.store / name).mkdir(parents=True)
-			(self.store / name / "SKILL.md").write_text(f"---\nname: {name}\n---\n")
-		self.repo = base / "app_repo"
-		self.repo.mkdir()
-		git(self.repo, "init", "-q")
-		git(self.repo, "symbolic-ref", "HEAD", "refs/heads/version-13")
-		(self.repo / "app").mkdir()
-		(self.repo / "app" / "hooks.py").write_text("")
-		# A copy of ai-coding, so the tests do not depend on the checkout that runs them.
-		self.ai = base.resolve() / "ai-coding"
-		for folder in ("scripts", "standards", "skills"):
-			shutil.copytree(ROOT / folder, self.ai / folder, ignore=shutil.ignore_patterns("__pycache__"))
-		git(self.ai, "init", "-q")
-		git(self.ai, "add", "-A")
-		git(self.ai, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "init")
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        base = Path(self.tmp.name)
+        self.home = base / "home"
+        self.store = self.home / ".agents" / "skills"
+        for name in ("code-style", "frappe-app-dev", "frappe-code-review"):
+            (self.store / name).mkdir(parents=True)
+            (self.store / name / "SKILL.md").write_text(f"---\nname: {name}\n---\n")
+        self.repo = base / "app_repo"
+        self.repo.mkdir()
+        git(self.repo, "init", "-q")
+        git(self.repo, "symbolic-ref", "HEAD", "refs/heads/version-13")
+        (self.repo / "app").mkdir()
+        (self.repo / "app" / "hooks.py").write_text("")
+        # A copy of ai-coding, so the tests do not depend on the checkout that runs them.
+        self.ai = base.resolve() / "ai-coding"
+        for folder in ("scripts", "standards", "skills"):
+            shutil.copytree(ROOT / folder, self.ai / folder, ignore=shutil.ignore_patterns("__pycache__"))
+        git(self.ai, "init", "-q")
+        git(self.ai, "add", "-A")
+        git(self.ai, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "init")
 
-	def tearDown(self):
-		self.tmp.cleanup()
+    def tearDown(self):
+        self.tmp.cleanup()
 
-	def run_sync(self, *args, script=None):
-		env = dict(os.environ, HOME=str(self.home))
-		env.pop("FRAPPE_MAJOR", None)
-		script = script or self.ai / "scripts" / "sync-skills.py"
-		return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True, env=env)
+    def run_sync(self, *args, script=None):
+        env = dict(os.environ, HOME=str(self.home))
+        env.pop("FRAPPE_MAJOR", None)
+        script = script or self.ai / "scripts" / "sync-skills.py"
+        return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True, env=env)
 
-	def test_repo_gets_type_skills_and_exclude_entries(self):
-		self.assertEqual(self.run_sync(str(self.repo)).returncode, 0)
-		link = self.repo / ".claude" / "skills" / "frappe-app-dev"
-		self.assertTrue(link.is_symlink())
-		self.assertTrue((self.repo / ".agents" / "skills" / "frappe-code-review").is_symlink())
-		self.assertFalse((self.repo / ".claude" / "skills" / "code-style").exists())
-		exclude = (self.repo / ".git" / "info" / "exclude").read_text()
-		self.assertIn("/.claude/skills/frappe-app-dev", exclude)
-		status = subprocess.run(["git", "status", "--porcelain"], cwd=self.repo, capture_output=True, text=True).stdout
-		self.assertNotIn(".claude", status)
+    def test_repo_gets_type_skills_and_exclude_entries(self):
+        self.assertEqual(self.run_sync(str(self.repo)).returncode, 0)
+        link = self.repo / ".claude" / "skills" / "frappe-app-dev"
+        self.assertTrue(link.is_symlink())
+        self.assertTrue((self.repo / ".agents" / "skills" / "frappe-code-review").is_symlink())
+        self.assertFalse((self.repo / ".claude" / "skills" / "code-style").exists())
+        exclude = (self.repo / ".git" / "info" / "exclude").read_text()
+        self.assertIn("/.claude/skills/frappe-app-dev", exclude)
+        status = subprocess.run(
+            ["git", "status", "--porcelain"], cwd=self.repo, capture_output=True, text=True
+        ).stdout
+        self.assertNotIn(".claude", status)
 
-	def test_check_reports_then_passes(self):
-		self.assertEqual(self.run_sync(str(self.repo), "--check").returncode, 1)
-		self.run_sync(str(self.repo))
-		self.assertEqual(self.run_sync(str(self.repo), "--check").returncode, 0)
+    def test_check_reports_then_passes(self):
+        self.assertEqual(self.run_sync(str(self.repo), "--check").returncode, 1)
+        self.run_sync(str(self.repo))
+        self.assertEqual(self.run_sync(str(self.repo), "--check").returncode, 0)
 
-	def test_global_removes_type_links_and_keeps_real_dirs(self):
-		target = self.home / ".claude" / "skills"
-		target.mkdir(parents=True)
-		(target / "frappe-app-dev").symlink_to(self.store / "frappe-app-dev")
-		(target / "my-own-skill").mkdir()
-		self.run_sync("--global")
-		self.assertFalse((target / "frappe-app-dev").exists())
-		self.assertTrue((target / "code-style").is_symlink())
-		self.assertTrue((target / "my-own-skill").is_dir())
+    def test_global_removes_type_links_and_keeps_real_dirs(self):
+        target = self.home / ".claude" / "skills"
+        target.mkdir(parents=True)
+        (target / "frappe-app-dev").symlink_to(self.store / "frappe-app-dev")
+        (target / "my-own-skill").mkdir()
+        self.run_sync("--global")
+        self.assertFalse((target / "frappe-app-dev").exists())
+        self.assertTrue((target / "code-style").is_symlink())
+        self.assertTrue((target / "my-own-skill").is_dir())
 
-	def test_repo_gets_a_skill_from_the_skills_folder_of_ai_coding(self):
-		self.run_sync(str(self.repo))
-		for target in (".claude", ".agents"):
-			link = self.repo / target / "skills" / "frappe-app-rules"
-			self.assertEqual(link.resolve(), self.ai / "skills" / "frappe-app-rules")
-		self.assertIn("/.claude/skills/frappe-app-rules", (self.repo / ".git" / "info" / "exclude").read_text())
-		self.assertEqual(self.run_sync(str(self.repo), "--check").returncode, 0)
+    def test_repo_gets_a_skill_from_the_skills_folder_of_ai_coding(self):
+        self.run_sync(str(self.repo))
+        for target in (".claude", ".agents"):
+            link = self.repo / target / "skills" / "frappe-app-rules"
+            self.assertEqual(link.resolve(), self.ai / "skills" / "frappe-app-rules")
+        self.assertIn(
+            "/.claude/skills/frappe-app-rules", (self.repo / ".git" / "info" / "exclude").read_text()
+        )
+        self.assertEqual(self.run_sync(str(self.repo), "--check").returncode, 0)
 
-	def test_link_into_the_skills_folder_of_ai_coding_is_removed_outside_its_layer(self):
-		target = self.home / ".claude" / "skills"
-		target.mkdir(parents=True)
-		(target / "frappe-app-rules").symlink_to(self.ai / "skills" / "frappe-app-rules")
-		self.run_sync("--global")
-		self.assertFalse((target / "frappe-app-rules").is_symlink())
+    def test_link_into_the_skills_folder_of_ai_coding_is_removed_outside_its_layer(self):
+        target = self.home / ".claude" / "skills"
+        target.mkdir(parents=True)
+        (target / "frappe-app-rules").symlink_to(self.ai / "skills" / "frappe-app-rules")
+        self.run_sync("--global")
+        self.assertFalse((target / "frappe-app-rules").is_symlink())
 
-	def add_worktree(self):
-		worktree = self.ai / ".claude" / "worktrees" / "w"
-		git(self.ai, "worktree", "add", "-q", str(worktree), "-b", "w")
-		return worktree
+    def add_worktree(self):
+        worktree = self.ai / ".claude" / "worktrees" / "w"
+        git(self.ai, "worktree", "add", "-q", str(worktree), "-b", "w")
+        return worktree
 
-	def test_run_from_a_worktree_links_into_the_main_checkout(self):
-		worktree = self.add_worktree()
-		self.run_sync(str(self.repo), script=worktree / "scripts" / "sync-skills.py")
-		link = self.repo / ".claude" / "skills" / "frappe-app-rules"
-		self.assertEqual(os.readlink(link), str(self.ai / "skills" / "frappe-app-rules"))
+    def test_run_from_a_worktree_links_into_the_main_checkout(self):
+        worktree = self.add_worktree()
+        self.run_sync(str(self.repo), script=worktree / "scripts" / "sync-skills.py")
+        link = self.repo / ".claude" / "skills" / "frappe-app-rules"
+        self.assertEqual(os.readlink(link), str(self.ai / "skills" / "frappe-app-rules"))
 
-	def test_own_skill_link_into_a_worktree_is_replaced(self):
-		worktree = self.add_worktree()
-		outside = self.ai.parent / "outside"
-		git(self.ai, "worktree", "add", "-q", str(outside), "-b", "o")
-		link = self.repo / ".claude" / "skills" / "frappe-app-rules"
-		link.parent.mkdir(parents=True)
-		# live worktree, removed worktree inside the checkout, removed worktree elsewhere
-		for old in (worktree, outside, self.ai / ".claude" / "worktrees" / "gone", self.ai.parent / "gone"):
-			if link.is_symlink():
-				link.unlink()
-			link.symlink_to(old / "skills" / "frappe-app-rules")
-			self.assertEqual(self.run_sync(str(self.repo), "--check").returncode, 1, old)
-			result = self.run_sync(str(self.repo))
-			self.assertEqual(result.returncode, 0, result.stderr)
-			self.assertEqual(os.readlink(link), str(self.ai / "skills" / "frappe-app-rules"), old)
+    def test_own_skill_link_into_a_worktree_is_replaced(self):
+        worktree = self.add_worktree()
+        outside = self.ai.parent / "outside"
+        git(self.ai, "worktree", "add", "-q", str(outside), "-b", "o")
+        link = self.repo / ".claude" / "skills" / "frappe-app-rules"
+        link.parent.mkdir(parents=True)
+        # live worktree, removed worktree inside the checkout, removed worktree elsewhere
+        for old in (worktree, outside, self.ai / ".claude" / "worktrees" / "gone", self.ai.parent / "gone"):
+            if link.is_symlink():
+                link.unlink()
+            link.symlink_to(old / "skills" / "frappe-app-rules")
+            self.assertEqual(self.run_sync(str(self.repo), "--check").returncode, 1, old)
+            result = self.run_sync(str(self.repo))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(os.readlink(link), str(self.ai / "skills" / "frappe-app-rules"), old)
 
-	def test_dangling_own_skill_link_outside_its_layer_is_removed(self):
-		target = self.home / ".claude" / "skills"
-		target.mkdir(parents=True)
-		(target / "frappe-app-rules").symlink_to(self.ai.parent / "gone" / "skills" / "frappe-app-rules")
-		self.run_sync("--global")
-		self.assertFalse((target / "frappe-app-rules").is_symlink())
+    def test_dangling_own_skill_link_outside_its_layer_is_removed(self):
+        target = self.home / ".claude" / "skills"
+        target.mkdir(parents=True)
+        (target / "frappe-app-rules").symlink_to(self.ai.parent / "gone" / "skills" / "frappe-app-rules")
+        self.run_sync("--global")
+        self.assertFalse((target / "frappe-app-rules").is_symlink())
 
-	def test_missing_skill_is_reported(self):
-		result = self.run_sync(str(self.repo))
-		self.assertIn("fix-issue is not in", result.stdout)
+    def test_missing_skill_is_reported(self):
+        result = self.run_sync(str(self.repo))
+        self.assertIn("fix-issue is not in", result.stdout)
 
-	def settings(self):
-		return json.loads((self.repo / ".claude" / "settings.local.json").read_text())
+    def settings(self):
+        return json.loads((self.repo / ".claude" / "settings.local.json").read_text())
 
-	def test_overrides_switch_off_skills_and_plugins_outside_the_layers(self):
-		self.run_sync(str(self.repo))
-		settings = self.settings()
-		self.assertNotIn("skillOverrides", settings)
-		self.assertIs(settings["enabledPlugins"]["frontend-design@claude-plugins-official"], False)
-		self.assertNotIn("caveman@caveman", settings["enabledPlugins"])
-		self.assertIn("/.claude/settings.local.json", (self.repo / ".git" / "info" / "exclude").read_text())
+    def test_overrides_switch_off_skills_and_plugins_outside_the_layers(self):
+        self.run_sync(str(self.repo))
+        settings = self.settings()
+        self.assertNotIn("skillOverrides", settings)
+        self.assertIs(settings["enabledPlugins"]["frontend-design@claude-plugins-official"], False)
+        self.assertNotIn("caveman@caveman", settings["enabledPlugins"])
+        self.assertIn("/.claude/settings.local.json", (self.repo / ".git" / "info" / "exclude").read_text())
 
-	def test_plain_repo_switches_off_the_type_skills(self):
-		plain = self.repo.parent / "plain"
-		plain.mkdir()
-		git(plain, "init", "-q")
-		self.run_sync(str(plain))
-		off = json.loads((plain / ".claude" / "settings.local.json").read_text())["skillOverrides"]
-		self.assertEqual(off.get("frappe-app-dev"), "off")
-		self.assertNotIn("code-style", off)
+    def test_plain_repo_switches_off_the_type_skills(self):
+        plain = self.repo.parent / "plain"
+        plain.mkdir()
+        git(plain, "init", "-q")
+        self.run_sync(str(plain))
+        off = json.loads((plain / ".claude" / "settings.local.json").read_text())["skillOverrides"]
+        self.assertEqual(off.get("frappe-app-dev"), "off")
+        self.assertNotIn("code-style", off)
 
-	def test_overrides_keep_other_keys_and_entries(self):
-		(self.repo / ".claude").mkdir()
-		(self.repo / ".claude" / "settings.local.json").write_text(
-			json.dumps({"permissions": {"allow": ["Bash(ls)"]}, "skillOverrides": {"mine": "off", "frappe-app-dev": "off"}, "enabledPlugins": {"mine@x": True}})
-		)
-		self.run_sync(str(self.repo))
-		settings = self.settings()
-		self.assertEqual(settings["permissions"], {"allow": ["Bash(ls)"]})
-		self.assertEqual(settings["skillOverrides"]["mine"], "off")
-		self.assertNotIn("frappe-app-dev", settings["skillOverrides"])
-		self.assertIs(settings["enabledPlugins"]["mine@x"], True)
+    def test_overrides_keep_other_keys_and_entries(self):
+        (self.repo / ".claude").mkdir()
+        (self.repo / ".claude" / "settings.local.json").write_text(
+            json.dumps(
+                {
+                    "permissions": {"allow": ["Bash(ls)"]},
+                    "skillOverrides": {"mine": "off", "frappe-app-dev": "off"},
+                    "enabledPlugins": {"mine@x": True},
+                }
+            )
+        )
+        self.run_sync(str(self.repo))
+        settings = self.settings()
+        self.assertEqual(settings["permissions"], {"allow": ["Bash(ls)"]})
+        self.assertEqual(settings["skillOverrides"]["mine"], "off")
+        self.assertNotIn("frappe-app-dev", settings["skillOverrides"])
+        self.assertIs(settings["enabledPlugins"]["mine@x"], True)
 
-	def test_check_fails_when_an_override_is_missing_and_changes_nothing(self):
-		self.run_sync(str(self.repo))
-		(self.repo / ".claude" / "settings.local.json").write_text("{}")
-		result = self.run_sync(str(self.repo), "--check")
-		self.assertEqual(result.returncode, 1)
-		self.assertIn("switch off plugin frontend-design@claude-plugins-official", result.stdout)
-		self.assertEqual(self.settings(), {})
+    def test_check_fails_when_an_override_is_missing_and_changes_nothing(self):
+        self.run_sync(str(self.repo))
+        (self.repo / ".claude" / "settings.local.json").write_text("{}")
+        result = self.run_sync(str(self.repo), "--check")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("switch off plugin frontend-design@claude-plugins-official", result.stdout)
+        self.assertEqual(self.settings(), {})
 
-	def test_output_reports_the_tokens_saved_for_an_enabled_plugin(self):
-		plugin = self.home / "plugins" / "fd"
-		(plugin / "skills" / "s").mkdir(parents=True)
-		(plugin / "skills" / "s" / "SKILL.md").write_text("---\nname: s\ndescription: " + "x" * 400 + "\n---\n")
-		(self.home / ".claude" / "plugins").mkdir(parents=True)
-		(self.home / ".claude" / "plugins" / "installed_plugins.json").write_text(
-			json.dumps({"plugins": {"frontend-design@claude-plugins-official": [{"installPath": str(plugin)}]}})
-		)
-		(self.home / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"frontend-design@claude-plugins-official": True}}))
-		result = self.run_sync(str(self.repo))
-		self.assertIn("saves about 101 tokens", result.stdout)
+    def test_output_reports_the_tokens_saved_for_an_enabled_plugin(self):
+        plugin = self.home / "plugins" / "fd"
+        (plugin / "skills" / "s").mkdir(parents=True)
+        (plugin / "skills" / "s" / "SKILL.md").write_text(
+            "---\nname: s\ndescription: " + "x" * 400 + "\n---\n"
+        )
+        (self.home / ".claude" / "plugins").mkdir(parents=True)
+        (self.home / ".claude" / "plugins" / "installed_plugins.json").write_text(
+            json.dumps(
+                {"plugins": {"frontend-design@claude-plugins-official": [{"installPath": str(plugin)}]}}
+            )
+        )
+        (self.home / ".claude" / "settings.json").write_text(
+            json.dumps({"enabledPlugins": {"frontend-design@claude-plugins-official": True}})
+        )
+        result = self.run_sync(str(self.repo))
+        self.assertIn("saves about 101 tokens", result.stdout)
 
-	def test_hook_prints_one_short_line_and_nothing_when_unchanged(self):
-		first = self.run_sync(str(self.repo), "--hook")
-		self.assertEqual(first.returncode, 0)
-		self.assertEqual(len(first.stdout.strip().splitlines()), 1)
-		self.assertIn("tokens per message", first.stdout)
-		self.assertEqual(self.run_sync(str(self.repo), "--hook").stdout, "")
+    def test_hook_prints_one_short_line_and_nothing_when_unchanged(self):
+        first = self.run_sync(str(self.repo), "--hook")
+        self.assertEqual(first.returncode, 0)
+        self.assertEqual(len(first.stdout.strip().splitlines()), 1)
+        self.assertIn("tokens per message", first.stdout)
+        self.assertEqual(self.run_sync(str(self.repo), "--hook").stdout, "")
 
 
 if __name__ == "__main__":
-	unittest.main()
+    unittest.main()

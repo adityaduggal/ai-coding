@@ -33,5 +33,7 @@ jobs:
           sudo mv gitleaks /usr/local/bin/
       - name: Install pre-commit (the env check runs install-hooks)
         run: python3 -m pip install pre-commit
+      - name: Install ruff (the indent-format tests, same version as the app configs)
+        run: python3 -m pip install ruff==0.14.10
       - name: Unit tests
         run: python3 -m unittest discover -s tests

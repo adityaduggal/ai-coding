@@ -87,6 +87,48 @@
 				}
 			},
 			{
+				"id": "pre-commit-skip-flag",
+				"match": "^git(\\s+(-C|-c)\\s+\\S+)*\\s+(commit|merge|push|am|rebase)\\b",
+				"check": "skip-hooks",
+				"action": "deny",
+				"message": "Do not skip the pre-commit hooks (--no-verify, -n). Fix what the hook reports, then commit again. CI runs the same hooks and a red check blocks the merge (docs/specs/indent-style.md).",
+				"tests": {
+					"deny": ["git commit --no-verify -m x", "git commit -n -m x", "git -C /repo commit -an -m x", "git push --no-verify"],
+					"allow": ["git status", "git log -n 5"]
+				}
+			},
+			{
+				"id": "pre-commit-skip-env",
+				"raw": true,
+				"match": "^(?:(?:sudo|env|rtk|bypass|command|time|nohup|exec)\\s+)*(?:(?:export\\s+)?[A-Za-z_]\\w*=\\S*\\s+)*(?:export\\s+)?(?:SKIP|PRE_COMMIT_ALLOW_NO_CONFIG)=",
+				"action": "deny",
+				"message": "Do not skip pre-commit hooks with SKIP= or PRE_COMMIT_ALLOW_NO_CONFIG=. Fix what the hook reports, then commit again (docs/specs/indent-style.md).",
+				"tests": {
+					"deny": ["SKIP=ruff git commit -m x", "env SKIP=ruff git commit -m x", "PRE_COMMIT_ALLOW_NO_CONFIG=1 git commit -m x", "A=1 SKIP=ruff,eslint git commit -m x", "export SKIP=ruff"],
+					"allow": ["SITE=a git status", "git status"]
+				}
+			},
+			{
+				"id": "pre-commit-hooks-path",
+				"match": "^git(\\s+(-C|-c)\\s+\\S+)*\\s+(-c\\s+core\\.hooksPath\\b|config\\s+(--\\S+\\s+)*core\\.hooksPath\\s+[^\\s-])",
+				"action": "deny",
+				"message": "Do not point core.hooksPath away from the pre-commit hook: that skips the pre-commit hooks. To remove a wrong value use git config --local --unset-all core.hooksPath, then pre-commit install.",
+				"tests": {
+					"deny": ["git -c core.hooksPath=/dev/null commit -m x", "git -C /repo -c core.hooksPath=/x commit", "git config core.hooksPath /dev/null", "git config --local core.hooksPath /tmp/hooks"],
+					"allow": ["git config --local --unset-all core.hooksPath", "git config core.hooksPath", "git status"]
+				}
+			},
+			{
+				"id": "pre-commit-uninstall",
+				"match": "^pre-commit\\s+uninstall\\b",
+				"action": "deny",
+				"message": "Do not uninstall the pre-commit hook. It is a required check (docs/specs/indent-style.md).",
+				"tests": {
+					"deny": ["pre-commit uninstall", "pre-commit uninstall -t commit-msg"],
+					"allow": ["pre-commit install", "pre-commit run --all-files"]
+				}
+			},
+			{
 				"id": "new-skill",
 				"tool": "edit",
 				"path": "(^|/)skills/[^/]+/SKILL\\.md$",
@@ -177,6 +219,17 @@
 		],
 		"tooling": [
 			{
+				"id": "pre-commit-hook-missing",
+				"match": "^git(\\s+(-C|-c)\\s+\\S+)*\\s+commit\\b",
+				"check": "hook-installed",
+				"action": "deny",
+				"message": "The pre-commit hook is not installed in this repo, so this commit would skip the linters. Run pre-commit install (python3 scripts/setup-repo.py <repo> sets up the whole repo), then commit again.",
+				"tests": {
+					"deny": ["git commit -m x", "git -C /repo commit --amend"],
+					"allow": ["git status", "git log --grep commit"]
+				}
+			},
+			{
 				"id": "env-check",
 				"tool": "edit",
 				"path": "^(?!.*/(\\.env[^/]*|ai-coding\\.json|\\.nvmrc|\\.pre-commit-config\\.yaml|requirements[^/]*\\.txt)$).+",
@@ -190,6 +243,17 @@
 			}
 		],
 		"frappe-app": [
+			{
+				"id": "pre-commit-hook-missing",
+				"match": "^git(\\s+(-C|-c)\\s+\\S+)*\\s+commit\\b",
+				"check": "hook-installed",
+				"action": "deny",
+				"message": "The pre-commit hook is not installed in this repo, so this commit would skip the linters. Run pre-commit install (python3 scripts/setup-repo.py <repo> sets up the whole repo), then commit again.",
+				"tests": {
+					"deny": ["git commit -m x", "git -C /repo commit --amend"],
+					"allow": ["git status", "git log --grep commit"]
+				}
+			},
 			{
 				"id": "env-check",
 				"tool": "edit",

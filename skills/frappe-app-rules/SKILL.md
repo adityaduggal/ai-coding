@@ -46,7 +46,10 @@ Facts about one app (helpers, modules, settings) are in that app's `AGENTS.md` a
 6. **Patches.** Add the dotted path to `patches.txt`. To run a patch again, edit
    it and bump its suffix there. Never add a `_v2` file.
 7. **Style.** Match the file you edit and do not reformat it. Keep the comment
-   density low. The linters are in `pre-commit`.
+   density low. The linters are in `pre-commit`. **Indent:** a new `.py` file
+   uses tabs (Frappe's choice). An existing file keeps the indent it has. Never
+   mix tabs and spaces in one file. `ai-coding.json` `indent` sets the mode
+   (`docs/specs/indent-style.md`).
 8. **Bench.** The user runs `bench migrate`, `backup` and `run-tests`. Give the
    command and do not run it. Read-only reads are allowed: `bench --site $SITE
    mariadb` with `SELECT` or `SHOW`, and `console` reads.

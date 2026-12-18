@@ -1,0 +1,12 @@
+name: pre-commit
+
+# The shared pre-commit check from ai-coding (docs/specs/indent-style.md).
+# Keep the job id `pre-commit`: the required check is then named `pre-commit / run`.
+# To move the pin, replace the commit after @ with a newer ai-coding commit.
+on:
+  push:
+  pull_request:
+
+jobs:
+  pre-commit:
+    uses: adityaduggal/ai-coding/.github/workflows/pre-commit-reusable.yml@PIN@
