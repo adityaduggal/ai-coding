@@ -9,7 +9,8 @@ Steps, in order (issue #118):
 	2. .env                                         env-sync.py
 	3. requirements-dev.txt                         an empty file with a comment
 	4. lint config and commitlint.config.js         copied from standards/frappe/base and ai-coding;
-	   ruff rules go to pyproject.toml when it has no [tool.ruff
+	   ruff rules go to pyproject.toml when it has no [tool.ruff;
+	   .github/workflows/pre-commit.yml calls the shared check, pinned to an ai-coding commit
 	5. nvm install of the .nvmrc version, then pre-commit install
 	6. Claude settings and skills                   sync-settings.py, sync-skills.py
 	7. .gitignore block (standards/gitignore.txt)   sync-gitignore.py
@@ -33,6 +34,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = ROOT / "standards" / "frappe" / "base"
+CALLER = ROOT / "standards" / "workflows" / "pre-commit-caller.yml"
+REUSABLE = ".github/workflows/pre-commit-reusable.yml"
 LINT_FILES = [BASE / ".pre-commit-config.yaml", BASE / ".eslintrc", BASE / ".editorconfig", ROOT / "commitlint.config.js"]
 
 
@@ -112,6 +115,29 @@ def copy_lint_config(repo):
 	return lines + write_ruff(repo)
 
 
+def pin_sha(root=ROOT):
+	"""The commit of ai-coding's default branch to pin, or None when it has no reusable workflow yet."""
+	for ref in ("origin/HEAD", "origin/master", "origin/main"):
+		sha = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "-q", ref + "^{commit}"], capture_output=True, text=True).stdout.strip()
+		if sha:
+			has = subprocess.run(["git", "-C", str(root), "cat-file", "-e", "%s:%s" % (sha, REUSABLE)], capture_output=True)
+			return sha if has.returncode == 0 else None
+	return None
+
+
+def copy_workflow(repo):
+	"""Write the caller of the shared pre-commit check, pinned to an ai-coding commit. The check is required in branch protection."""
+	path = repo / ".github" / "workflows" / "pre-commit.yml"
+	if path.exists():
+		return []
+	sha = pin_sha()
+	if not sha:
+		return ["pre-commit workflow not written: no commit of the ai-coding default branch has %s yet. Merge it, run git fetch in ai-coding, then run this script again" % REUSABLE]
+	path.parent.mkdir(parents=True, exist_ok=True)
+	path.write_text(CALLER.read_text().replace("@PIN@", "@" + sha))
+	return ["created .github/workflows/pre-commit.yml, pinned to ai-coding %s" % sha[:7]]
+
+
 def install_node(repo):
 	"""`nvm install` the .nvmrc version. nvm is a shell function, so it runs in bash."""
 	nvmrc = repo / ".nvmrc"
@@ -157,7 +183,7 @@ def main(argv):
 	kind = argv[argv.index("--type") + 1] if "--type" in argv else (manifest_type(repo) or "frappe-app")
 	steps = [(init_files, (repo, kind, site))]
 	if kind == "frappe-app":
-		steps += [(make_env, (repo,)), (make_requirements_dev, (repo,)), (copy_lint_config, (repo,)), (install_node, (repo,))]
+		steps += [(make_env, (repo,)), (make_requirements_dev, (repo,)), (copy_lint_config, (repo,)), (copy_workflow, (repo,)), (install_node, (repo,))]
 	steps += [(write_gitignore, (repo,)), (install_hooks, (repo,))]
 	if kind == "frappe-app":
 		steps += [(sync_claude, (repo,))]

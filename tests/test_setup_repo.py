@@ -126,6 +126,58 @@ class SetupRepoTest(unittest.TestCase):
 		with unittest.mock.patch.dict(os.environ, {"NVM_DIR": str(Path(self.tmp.name) / "no-nvm")}):
 			self.assertIn("nvm is not installed", module.install_node(self.repo)[0])
 
+	def load_setup(self):
+		spec = importlib.util.spec_from_file_location("setup_repo", SETUP)
+		module = importlib.util.module_from_spec(spec)
+		spec.loader.exec_module(module)
+		return module
+
+	def test_caller_workflow_gets_the_pinned_commit(self):
+		setup = self.load_setup()
+		with unittest.mock.patch.object(setup, "pin_sha", return_value="a" * 40):
+			lines = setup.copy_workflow(self.repo)
+		text = (self.repo / ".github" / "workflows" / "pre-commit.yml").read_text()
+		self.assertIn("adityaduggal/ai-coding/.github/workflows/pre-commit-reusable.yml@" + "a" * 40, text)
+		self.assertNotIn("@PIN@", text)
+		self.assertIn("pre-commit:", text)
+		self.assertEqual(len(lines), 1)
+
+	def test_an_existing_caller_workflow_is_left_alone(self):
+		setup = self.load_setup()
+		path = self.repo / ".github" / "workflows" / "pre-commit.yml"
+		path.parent.mkdir(parents=True)
+		path.write_text("mine\n")
+		with unittest.mock.patch.object(setup, "pin_sha", return_value="a" * 40):
+			self.assertEqual(setup.copy_workflow(self.repo), [])
+		self.assertEqual(path.read_text(), "mine\n")
+
+	def test_without_a_pin_nothing_is_written_and_it_says_why(self):
+		setup = self.load_setup()
+		with unittest.mock.patch.object(setup, "pin_sha", return_value=None):
+			lines = setup.copy_workflow(self.repo)
+		self.assertFalse((self.repo / ".github" / "workflows" / "pre-commit.yml").exists())
+		self.assertIn("pre-commit workflow not written", lines[0])
+
+	def test_the_pin_is_a_default_branch_commit_that_has_the_reusable_workflow(self):
+		setup = self.load_setup()
+		root = Path(self.tmp.name) / "tooling"
+		root.mkdir()
+		git(root, "init", "-q")
+		git(root, "config", "user.email", "t@example.com")
+		git(root, "config", "user.name", "t")
+		(root / "a").write_text("")
+		git(root, "add", ".")
+		git(root, "commit", "-q", "-m", "init")
+		git(root, "update-ref", "refs/remotes/origin/master", "HEAD")
+		self.assertIsNone(setup.pin_sha(root))
+		(root / ".github" / "workflows").mkdir(parents=True)
+		(root / ".github" / "workflows" / "pre-commit-reusable.yml").write_text("")
+		git(root, "add", ".")
+		git(root, "commit", "-q", "-m", "workflow")
+		git(root, "update-ref", "refs/remotes/origin/master", "HEAD")
+		head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+		self.assertEqual(setup.pin_sha(root), head)
+
 	def test_guard_allows_setup_files_and_names_the_command(self):
 		def guard(path):
 			return subprocess.run(
