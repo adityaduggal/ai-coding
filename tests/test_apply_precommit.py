@@ -81,5 +81,42 @@ class ApplyPrecommitTest(unittest.TestCase):
 				apply.main([tmp])
 
 
+class IndentHookTest(unittest.TestCase):
+	"""The ruff-format hook is replaced by indent-format, pinned to an ai-coding commit."""
+
+	PIN = "a" * 40
+
+	def config(self, app, pin=PIN):
+		return apply.build(app, pin=pin)[".pre-commit-config.yaml"]
+
+	def test_ruff_format_is_replaced_by_the_pinned_indent_format_hook(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			text = self.config(make_app(tmp))
+		self.assertNotIn("ruff-format", text)
+		self.assertIn("id: indent-format", text)
+		self.assertIn("repo: https://github.com/adityaduggal/ai-coding\n    rev: " + self.PIN, text)
+		self.assertIn("id: ruff\n", text)
+
+	def test_without_a_pin_ruff_format_stays(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			text = self.config(make_app(tmp), pin=None)
+		self.assertIn("ruff-format", text)
+		self.assertNotIn("indent-format", text)
+
+	def test_an_existing_pin_in_the_app_is_kept(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			app = make_app(tmp)
+			(app / ".pre-commit-config.yaml").write_text("repos:\n  - repo: https://github.com/adityaduggal/ai-coding\n    rev: " + "b" * 40 + "\n    hooks:\n      - id: indent-format\n")
+			text = apply.build(app)[".pre-commit-config.yaml"]
+		self.assertIn("rev: " + "b" * 40, text)
+		self.assertNotIn("rev: " + self.PIN, text)
+
+	def test_e101_is_no_longer_ignored(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			text = apply.build(make_app(tmp), pin=self.PIN)["pyproject.toml"]
+		self.assertNotIn('"E101"', text)
+		self.assertIn('"W191"', text)
+
+
 if __name__ == "__main__":
 	unittest.main()

@@ -137,6 +137,13 @@ class CheckEnvTest(unittest.TestCase):
 		self.write_manifest(protected_branches=[])
 		self.assert_one_failure("protected_branches")
 
+	def test_manifest_indent_must_be_a_known_mode(self):
+		self.write_manifest(indent="both")
+		self.assert_one_failure("indent")
+		for mode in ("tab", "space", "per-file"):
+			self.write_manifest(indent=mode)
+			self.assertEqual(self.run_check().returncode, 0, mode)
+
 	def test_env_base_branch_must_match_the_manifest(self):
 		self.write_manifest(base_branch="version-14")
 		result = self.run_check()

@@ -143,6 +143,8 @@ def read_manifest(repo):
 	protected = manifest.get("protected_branches")
 	if not isinstance(protected, list) or not protected:
 		return None, "ai-coding.json: protected_branches must list at least the base branch"
+	if "indent" in manifest and manifest["indent"] not in ("tab", "space", "per-file"):
+		return None, "ai-coding.json: indent must be tab, space or per-file (docs/specs/indent-style.md)"
 	requirements = manifest.get("requirements")
 	if kind == "frappe-app" and not (isinstance(requirements, dict) and requirements.get("prod") and requirements.get("dev")):
 		return None, "ai-coding.json: requirements needs a prod file and a dev file, for example requirements.txt and requirements-dev.txt"

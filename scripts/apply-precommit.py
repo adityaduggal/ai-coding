@@ -19,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import env  # noqa: E402
+import pin as pin_module  # noqa: E402
 
 BASE = ROOT / "standards" / "frappe" / "base"
 COPIED = [".editorconfig", ".eslintrc"]
@@ -28,6 +29,17 @@ GITLEAKS_HOOK = """
     hooks:
       - id: gitleaks
 """
+
+
+INDENT_HOOK = """
+  - repo: https://github.com/adityaduggal/ai-coding
+    rev: %s
+    hooks:
+      - id: indent-format
+"""
+RUFF_FORMAT = '\n      - id: ruff-format\n        name: "Run ruff formatter"\n'
+AI_CODING_REV = re.compile(r"repo: https://github\.com/adityaduggal/ai-coding\n\s+rev: (\S+)")
+LOOKUP = object()
 
 
 FORBID_HOOK = """
@@ -42,14 +54,20 @@ FORBID_HOOK = """
 """
 
 
-def build(app, root=ROOT):
-	"""Return {relative path: text} for every file the app should have."""
+def build(app, root=ROOT, pin=LOOKUP):
+	"""Return {relative path: text} for every file the app should have.
+
+	`pin` is the ai-coding commit of the indent-format hook. By default the commit
+	that the app already pins, else the newest one that has the hook. With none,
+	the plain ruff-format hook stays (rerun after ai-coding has the hook).
+	"""
 	values = env.require(app, ["FRAPPE_MAJOR", "BASE_BRANCH"])
 	overlay = load_overlay(root, values["FRAPPE_MAJOR"])
 	files = {name: (BASE / name).read_text() for name in COPIED}
 	files[".gitleaks.toml"] = (root / ".gitleaks.toml").read_text()
 	files[".pre-commit-config.yaml"] = precommit(
-		(BASE / ".pre-commit-config.yaml").read_text(), values["BASE_BRANCH"], overlay.get("precommit", {})
+		(BASE / ".pre-commit-config.yaml").read_text(), values["BASE_BRANCH"], overlay.get("precommit", {}),
+		hook_rev(app, root) if pin is LOOKUP else pin,
 	)
 	ruff = ruff_sections((BASE / "ruff.toml").read_text(), overlay.get("ruff", {}))
 	current = app / "pyproject.toml"
@@ -62,7 +80,14 @@ def load_overlay(root, major):
 	return json.loads(path.read_text()) if path.is_file() else {}
 
 
-def precommit(text, branch, overlay):
+def hook_rev(app, root):
+	"""The ai-coding commit for the indent-format hook: the one in the app now, else the newest."""
+	config = app / ".pre-commit-config.yaml"
+	found = AI_CODING_REV.search(config.read_text()) if config.is_file() else None
+	return found.group(1) if found else pin_module.pin_sha(root, ".pre-commit-hooks.yaml")
+
+
+def precommit(text, branch, overlay, rev=None):
 	"""Make the frappe config fit an app: drop what only works in the frappe repo."""
 	text = drop_block(text, r"  - repo: local\n", r"\n\n")
 	text = re.sub(r"(?m)^ci:.*(\n[ \t]+.*)*\n?", "", text)
@@ -76,6 +101,8 @@ def precommit(text, branch, overlay):
 	version = overlay.get("default_language_version")
 	if version:
 		text = text.replace("\n\nrepos:", f"\ndefault_language_version:\n  python: {version}\n\nrepos:", 1)
+	if rev:
+		text = text.replace(RUFF_FORMAT, INDENT_HOOK % rev, 1)
 	return text.rstrip("\n") + "\n" + GITLEAKS_HOOK + FORBID_HOOK
 
 
@@ -88,6 +115,8 @@ def ruff_sections(text, overlay):
 	"""The base [tool.ruff*] text with the overlay values applied."""
 	if "target-version" in overlay:
 		text = re.sub(r'(?m)^target-version = ".*"$', f'target-version = "{overlay["target-version"]}"', text)
+	for code in overlay.get("remove-ignore", []):
+		text = re.sub(rf'(?m)^    "{code}",.*\n', "", text)
 	extra = [code for code in overlay.get("extend-ignore", []) if f'"{code}"' not in text]
 	if extra:
 		lines = "".join(f'    "{code}", # overlay\n' for code in extra)

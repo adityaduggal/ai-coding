@@ -33,6 +33,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+import pin  # noqa: E402
 BASE = ROOT / "standards" / "frappe" / "base"
 CALLER = ROOT / "standards" / "workflows" / "pre-commit-caller.yml"
 REUSABLE = ".github/workflows/pre-commit-reusable.yml"
@@ -117,12 +119,7 @@ def copy_lint_config(repo):
 
 def pin_sha(root=ROOT):
 	"""The commit of ai-coding's default branch to pin, or None when it has no reusable workflow yet."""
-	for ref in ("origin/HEAD", "origin/master", "origin/main"):
-		sha = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "-q", ref + "^{commit}"], capture_output=True, text=True).stdout.strip()
-		if sha:
-			has = subprocess.run(["git", "-C", str(root), "cat-file", "-e", "%s:%s" % (sha, REUSABLE)], capture_output=True)
-			return sha if has.returncode == 0 else None
-	return None
+	return pin.pin_sha(root, REUSABLE)
 
 
 def copy_workflow(repo):
