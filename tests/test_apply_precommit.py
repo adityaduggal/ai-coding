@@ -8,9 +8,7 @@ spec = importlib.util.spec_from_file_location("apply_precommit", ROOT / "scripts
 apply = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(apply)
 
-PYPROJECT = (
-    '[build-system]\nrequires = ["flit"]\n\n[tool.black]\nline-length = 99\n\n[tool.ruff]\nline-length = 1\n'
-)
+PYPROJECT = '[build-system]\nrequires = ["flit"]\n\n[tool.black]\nline-length = 99\n\n[tool.isort]\nindent = "\\t"\n\n[tool.ruff]\nline-length = 1\n'
 
 
 def make_app(tmp, major="13"):
@@ -67,8 +65,23 @@ class ApplyPrecommitTest(unittest.TestCase):
             self.assertIn('target-version = "py38"', text)
             self.assertIn('"UP007"', text)
             self.assertIn("[build-system]", text)
-            self.assertIn("[tool.black]", text)
             self.assertNotIn("line-length = 1\n", text)
+
+    def test_black_and_isort_sections_are_removed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            text = apply.build(make_app(tmp))["pyproject.toml"]
+            self.assertNotIn("[tool.black]", text)
+            self.assertNotIn("[tool.isort]", text)
+
+    def test_flake8_file_is_removed_and_check_reports_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = make_app(tmp)
+            (app / ".flake8").write_text("[flake8]\nmax-line-length = 200\n")
+            self.assertEqual(self.run_main(app, "--check"), 1)
+            self.assertTrue((app / ".flake8").exists())
+            self.assertEqual(self.run_main(app), 0)
+            self.assertFalse((app / ".flake8").exists())
+            self.assertEqual(self.run_main(app, "--check"), 0)
 
     def test_no_overlay_keeps_the_base_values(self):
         with tempfile.TemporaryDirectory() as tmp:

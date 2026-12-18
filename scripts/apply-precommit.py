@@ -8,8 +8,9 @@ Usage:
 Reads FRAPPE_MAJOR and BASE_BRANCH from the app .env. The overlay is
 standards/frappe/v<FRAPPE_MAJOR>/overlay.json. With no overlay, only the base applies.
 Files written: .pre-commit-config.yaml, .editorconfig, .eslintrc, .gitleaks.toml
-and the [tool.ruff*] sections of pyproject.toml. Output depends only on base,
-overlay and .env, so a second run changes nothing.
+and the [tool.ruff*] sections of pyproject.toml. The v13 tools are removed: the
+.flake8 file and the [tool.black] and [tool.isort] sections of pyproject.toml.
+Output depends only on base, overlay and .env, so a second run changes nothing.
 """
 
 import json
@@ -24,6 +25,8 @@ import pin as pin_module  # noqa: E402
 
 BASE = ROOT / "standards" / "frappe" / "base"
 COPIED = [".editorconfig", ".eslintrc"]
+REMOVED = [".flake8"]
+OLD_TOOLS = ("[tool.black", "[tool.isort")
 GITLEAKS_HOOK = """
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
@@ -135,7 +138,7 @@ def ruff_sections(text, overlay):
 def merge_ruff(pyproject, ruff):
     """Replace the [tool.ruff*] sections of pyproject, keep every other section."""
     sections = re.split(r"(?m)^(?=\[)", pyproject)
-    kept = "".join(s for s in sections if s and not s.startswith("[tool.ruff"))
+    kept = "".join(s for s in sections if s and not s.startswith(("[tool.ruff", *OLD_TOOLS)))
     kept = kept.rstrip("\n")
     return (kept + "\n\n" if kept else "") + ruff.rstrip("\n") + "\n"
 
@@ -157,11 +160,16 @@ def main(argv):
     except env.EnvError as error:
         sys.exit(f"error: {error}")
     changed = differing(app, files)
+    stale = [name for name in REMOVED if (app / name).exists()]
     for name in changed:
         print(f"{name}: {'differs' if check else 'written'}")
         if not check:
             (app / name).write_text(files[name])
-    return 1 if check and changed else 0
+    for name in stale:
+        print(f"{name}: {'differs' if check else 'removed'}")
+        if not check:
+            (app / name).unlink()
+    return 1 if check and (changed or stale) else 0
 
 
 if __name__ == "__main__":
