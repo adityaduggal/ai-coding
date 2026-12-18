@@ -4,8 +4,10 @@
 Usage:
 	gh-ruleset.py [--dry-run] <owner/repo> <branch>...
 
-The ruleset needs a pull request and a passing `lint` check, and it blocks
-force-push and deletion on the branches. Only a repo admin can run it. Running
+The ruleset needs a pull request and passing `lint` and `pre-commit / run`
+checks, and it blocks force-push and deletion on the branches. The second check is
+the shared pre-commit workflow: a commit made with --no-verify cannot be merged.
+Run it after the repo has that workflow, or no pull request can merge. Only a repo admin can run it. Running
 it twice gives the same result: it updates the ruleset with the same name.
 --dry-run prints the JSON and calls nothing.
 Env: RULESET_FILE  ruleset template, default standards/ruleset.json next to this script.

@@ -69,11 +69,11 @@ class GhRulesetTest(unittest.TestCase):
 		self.assertEqual(self.run_script("o/r").returncode, 2)
 		self.assertEqual(self.run_script("master", "o/r").returncode, 2)
 
-	def test_real_file_blocks_force_push_delete_and_needs_pr_and_lint(self):
+	def test_real_file_blocks_force_push_delete_and_needs_pr_lint_and_pre_commit(self):
 		rules = {r["type"]: r for r in json.loads(REAL_FILE.read_text())["rules"]}
 		self.assertTrue({"deletion", "non_fast_forward", "pull_request"} <= set(rules))
 		checks = rules["required_status_checks"]["parameters"]["required_status_checks"]
-		self.assertEqual(checks, [{"context": "lint"}])
+		self.assertEqual(checks, [{"context": "lint"}, {"context": "pre-commit / run"}])
 
 	def test_admin_bypass_only_through_a_pull_request(self):
 		actors = json.loads(REAL_FILE.read_text())["bypass_actors"]

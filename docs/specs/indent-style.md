@@ -98,7 +98,7 @@ does. `setup-repo.py` copies the caller.
 - [x] Guard rules and tests for each skip form
 - [x] Reusable workflow `.github/workflows/pre-commit-reusable.yml`, and ai-coding's own caller
 - [x] `setup-repo.py` copies the caller workflow (`standards/workflows/pre-commit-caller.yml`)
-- [ ] `docs/developer/branch-protection.md`: the `gh api` commands. The user runs them
+- [x] `docs/developer/branch-protection.md` and `standards/ruleset.json`: `pre-commit / run` is a required check. The user runs the commands, after the callers are merged
 
 #160, indent:
 
