@@ -9,11 +9,17 @@ SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "bash-read-audit.p
 
 
 def use(id, name, **input):
-    return {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": id, "name": name, "input": input}]}}
+    return {
+        "type": "assistant",
+        "message": {"content": [{"type": "tool_use", "id": id, "name": name, "input": input}]},
+    }
 
 
 def result(id, text):
-    return {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": id, "content": text}]}}
+    return {
+        "type": "user",
+        "message": {"content": [{"type": "tool_result", "tool_use_id": id, "content": text}]},
+    }
 
 
 class AuditTest(unittest.TestCase):
@@ -31,8 +37,12 @@ class AuditTest(unittest.TestCase):
         ]
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "p").mkdir()
-            (Path(tmp) / "p" / "s1.jsonl").write_text("\n".join(json.dumps(r) for r in records) + "\nnot json\n")
-            out = subprocess.run([sys.executable, str(SCRIPT), tmp, "--json"], capture_output=True, text=True, check=True).stdout
+            (Path(tmp) / "p" / "s1.jsonl").write_text(
+                "\n".join(json.dumps(r) for r in records) + "\nnot json\n"
+            )
+            out = subprocess.run(
+                [sys.executable, str(SCRIPT), tmp, "--json"], capture_output=True, text=True, check=True
+            ).stdout
         total = json.loads(out)["total"]
         self.assertEqual(total["read"], [1, 100])
         self.assertEqual(total["other"], [1, 20])

@@ -11,6 +11,7 @@ Usage:
 --verify exits 0 when every hash matches, or 1 and names the bad files.
 A pin is a 40-character commit SHA, never a branch name.
 """
+
 import hashlib
 import re
 import subprocess
@@ -21,7 +22,11 @@ ROOT = Path(__file__).resolve().parent.parent
 BASE = ROOT / "standards" / "frappe" / "base"
 REPO = "frappe/frappe"
 # Upstream path -> name in base/. The ruff blocks come from pyproject.toml.
-COPIES = {".pre-commit-config.yaml": ".pre-commit-config.yaml", ".editorconfig": ".editorconfig", ".eslintrc": ".eslintrc"}
+COPIES = {
+    ".pre-commit-config.yaml": ".pre-commit-config.yaml",
+    ".editorconfig": ".editorconfig",
+    ".eslintrc": ".eslintrc",
+}
 ROW = re.compile(r"^\| (\S+) \| ([0-9a-f]{64}) \|$", re.M)
 
 
@@ -29,7 +34,9 @@ class GitHub:
     """Reads frappe files and dates through `gh api`."""
 
     def get_file(self, sha, path):
-        return gh_api(f"repos/{REPO}/contents/{path}?ref={sha}", "-H", "Accept: application/vnd.github.raw+json")
+        return gh_api(
+            f"repos/{REPO}/contents/{path}?ref={sha}", "-H", "Accept: application/vnd.github.raw+json"
+        )
 
     def get_date(self, sha):
         return gh_api(f"repos/{REPO}/commits/{sha}", "-q", ".commit.committer.date[:10]").strip()

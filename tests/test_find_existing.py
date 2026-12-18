@@ -9,9 +9,27 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "find-existing.py"
 RESULTS = [
-    {"fullName": "a/small", "stargazersCount": 12, "description": "small tool", "pushedAt": "2026-01-02T00:00:00Z", "url": "https://github.com/a/small"},
-    {"fullName": "b/big", "stargazersCount": 54000, "description": "big tool", "pushedAt": "2026-11-02T00:00:00Z", "url": "https://github.com/b/big"},
-    {"fullName": "c/mid", "stargazersCount": 900, "description": None, "pushedAt": "2025-05-05T00:00:00Z", "url": "https://github.com/c/mid"},
+    {
+        "fullName": "a/small",
+        "stargazersCount": 12,
+        "description": "small tool",
+        "pushedAt": "2026-01-02T00:00:00Z",
+        "url": "https://github.com/a/small",
+    },
+    {
+        "fullName": "b/big",
+        "stargazersCount": 54000,
+        "description": "big tool",
+        "pushedAt": "2026-11-02T00:00:00Z",
+        "url": "https://github.com/b/big",
+    },
+    {
+        "fullName": "c/mid",
+        "stargazersCount": 900,
+        "description": None,
+        "pushedAt": "2025-05-05T00:00:00Z",
+        "url": "https://github.com/c/mid",
+    },
 ]
 
 
@@ -27,7 +45,9 @@ class FindExistingTest(unittest.TestCase):
     def fake_gh(self, payload, code=0):
         data = Path(self.tmp.name) / "data.json"
         data.write_text(json.dumps(payload))
-        self.gh.write_text("#!/bin/sh\necho \"$@\" > '%s'\ncat '%s'\nexit %d\n" % (self.args_file, data, code))
+        self.gh.write_text(
+            "#!/bin/sh\necho \"$@\" > '%s'\ncat '%s'\nexit %d\n" % (self.args_file, data, code)
+        )
         self.gh.chmod(0o755)
 
     def run_script(self, *args):

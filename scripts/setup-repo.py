@@ -24,6 +24,7 @@ Prints one line for each step that changed something, then the check-env lines.
 Exits 0 when check-env.py is clean, 1 when it is not. Python 3.8, no
 third-party dependencies.
 """
+
 import importlib.util
 import json
 import os
@@ -35,15 +36,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import pin  # noqa: E402
+
 BASE = ROOT / "standards" / "frappe" / "base"
 CALLER = ROOT / "standards" / "workflows" / "pre-commit-caller.yml"
 REUSABLE = ".github/workflows/pre-commit-reusable.yml"
-LINT_FILES = [BASE / ".pre-commit-config.yaml", BASE / ".eslintrc", BASE / ".editorconfig", ROOT / "commitlint.config.js"]
+LINT_FILES = [
+    BASE / ".pre-commit-config.yaml",
+    BASE / ".eslintrc",
+    BASE / ".editorconfig",
+    ROOT / "commitlint.config.js",
+]
 
 
 def script(name, *args):
     """Run an ai-coding script. Returns (exit code, output lines)."""
-    result = subprocess.run([sys.executable, str(ROOT / "scripts" / name), *map(str, args)], capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / name), *map(str, args)], capture_output=True, text=True
+    )
     return result.returncode, (result.stdout + result.stderr).strip().splitlines()
 
 
@@ -101,7 +110,9 @@ def write_ruff(repo):
         major = precommit.env.require(repo, ["FRAPPE_MAJOR"])["FRAPPE_MAJOR"]
     except precommit.env.EnvError as error:
         return ["ruff rules not written: %s" % error]
-    ruff = precommit.ruff_sections((BASE / "ruff.toml").read_text(), precommit.load_overlay(ROOT, major).get("ruff", {}))
+    ruff = precommit.ruff_sections(
+        (BASE / "ruff.toml").read_text(), precommit.load_overlay(ROOT, major).get("ruff", {})
+    )
     path.write_text(precommit.merge_ruff(text, ruff))
     return ["added [tool.ruff] to pyproject.toml"]
 
@@ -113,7 +124,10 @@ def copy_lint_config(repo):
             shutil.copy(source, repo / source.name)
             if source.name == ".eslintrc":
                 add_namespace_global(repo / source.name, repo.name.replace("-", "_"))
-            lines.append("created %s from %s" % (source.name, source.parent.relative_to(ROOT) if source.parent != ROOT else "ai-coding"))
+            lines.append(
+                "created %s from %s"
+                % (source.name, source.parent.relative_to(ROOT) if source.parent != ROOT else "ai-coding")
+            )
     return lines + write_ruff(repo)
 
 
@@ -129,7 +143,10 @@ def copy_workflow(repo):
         return []
     sha = pin_sha()
     if not sha:
-        return ["pre-commit workflow not written: no commit of the ai-coding default branch has %s yet. Merge it, run git fetch in ai-coding, then run this script again" % REUSABLE]
+        return [
+            "pre-commit workflow not written: no commit of the ai-coding default branch has %s yet. Merge it, run git fetch in ai-coding, then run this script again"
+            % REUSABLE
+        ]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(CALLER.read_text().replace("@PIN@", "@" + sha))
     return ["created .github/workflows/pre-commit.yml, pinned to ai-coding %s" % sha[:7]]
@@ -144,17 +161,26 @@ def install_node(repo):
     nvm = Path(os.environ.get("NVM_DIR") or Path.home() / ".nvm") / "nvm.sh"
     if not nvm.is_file():
         return ["nvm is not installed: install it, then run this script again (node %s)" % wanted]
-    shell = lambda command: subprocess.run(["bash", "-c", '. "$1"; ' + command, "bash", str(nvm), wanted], capture_output=True, text=True)
+    shell = lambda command: subprocess.run(
+        ["bash", "-c", '. "$1"; ' + command, "bash", str(nvm), wanted], capture_output=True, text=True
+    )
     if shell('nvm which "$2"').returncode == 0:
         return []
     result = shell('nvm install "$2"')
     if result.returncode != 0:
-        return ["nvm install %s failed: %s" % (wanted, " ".join((result.stderr or result.stdout).strip().splitlines()[-1:]))]
+        return [
+            "nvm install %s failed: %s"
+            % (wanted, " ".join((result.stderr or result.stdout).strip().splitlines()[-1:]))
+        ]
     return ["installed node %s (.nvmrc)" % wanted]
 
 
 def install_hooks(repo):
-    hook = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-path", "hooks/pre-commit"], capture_output=True, text=True).stdout.strip()
+    hook = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--git-path", "hooks/pre-commit"],
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
     if hook and (repo / hook).exists():
         return []
     if not shutil.which("pre-commit"):
@@ -171,7 +197,11 @@ def sync_claude(repo):
 
 
 def main(argv):
-    args = [a for i, a in enumerate(argv[1:], 1) if not a.startswith("--") and argv[i - 1] not in ("--site", "--type")]
+    args = [
+        a
+        for i, a in enumerate(argv[1:], 1)
+        if not a.startswith("--") and argv[i - 1] not in ("--site", "--type")
+    ]
     if not args:
         print(__doc__.split("Steps")[0].strip())
         return 1
@@ -180,7 +210,13 @@ def main(argv):
     kind = argv[argv.index("--type") + 1] if "--type" in argv else (manifest_type(repo) or "frappe-app")
     steps = [(init_files, (repo, kind, site))]
     if kind == "frappe-app":
-        steps += [(make_env, (repo,)), (make_requirements_dev, (repo,)), (copy_lint_config, (repo,)), (copy_workflow, (repo,)), (install_node, (repo,))]
+        steps += [
+            (make_env, (repo,)),
+            (make_requirements_dev, (repo,)),
+            (copy_lint_config, (repo,)),
+            (copy_workflow, (repo,)),
+            (install_node, (repo,)),
+        ]
     steps += [(write_gitignore, (repo,)), (install_hooks, (repo,))]
     if kind == "frappe-app":
         steps += [(sync_claude, (repo,))]

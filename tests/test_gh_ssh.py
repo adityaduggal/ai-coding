@@ -79,7 +79,9 @@ class GhSshTest(unittest.TestCase):
 
     def test_the_cli_guide_names_the_exact_key_path_without_punctuation(self):
         self.fake_ssh(LOCKED, 255)
-        result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo), "--guide"], capture_output=True, text=True)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.repo), "--guide"], capture_output=True, text=True
+        )
         self.assertIn("ssh-add %s" % KEY, result.stdout)
 
     def test_key_of_strips_trailing_punctuation(self):
@@ -116,7 +118,9 @@ class GhSshTest(unittest.TestCase):
 
     def test_cli_guide_for_a_locked_key_says_ssh_add(self):
         self.fake_ssh(LOCKED, 255)
-        result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo), "--guide"], capture_output=True, text=True)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.repo), "--guide"], capture_output=True, text=True
+        )
         self.assertIn("ssh-add", result.stdout)
         self.assertNotIn("Generate a new SSH key", result.stdout)
 
@@ -157,7 +161,9 @@ class GhSshTest(unittest.TestCase):
 
     def test_cli_guide_prints_the_steps_with_the_problem(self):
         self.fake_ssh(DENIED, 255)
-        result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo), "--guide"], capture_output=True, text=True)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.repo), "--guide"], capture_output=True, text=True
+        )
         self.assertIn("gh auth login", result.stdout)
 
 

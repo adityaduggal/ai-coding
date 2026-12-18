@@ -24,7 +24,9 @@ class ModelsTest(unittest.TestCase):
                 if step.get("user_only") and "tier" not in step:
                     continue
                 for provider in providers:
-                    self.assertTrue(workflows.resolve(name, step["id"], provider), (name, step["id"], provider))
+                    self.assertTrue(
+                        workflows.resolve(name, step["id"], provider), (name, step["id"], provider)
+                    )
 
     def test_every_provider_has_three_tiers_and_how_to_read(self):
         for name, provider in workflows.load_models().items():

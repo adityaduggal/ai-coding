@@ -21,7 +21,9 @@ class SessionCheckTest(unittest.TestCase):
 
     def run_hook(self):
         env = dict(os.environ, HOME=str(self.home), CLAUDE_PROJECT_DIR=str(self.home))
-        return subprocess.run([sys.executable, str(SCRIPT), "--hook"], input="{}", capture_output=True, text=True, env=env)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), "--hook"], input="{}", capture_output=True, text=True, env=env
+        )
 
     def test_missing_global_settings_are_reported_in_the_session_context(self):
         result = self.run_hook()
@@ -32,12 +34,22 @@ class SessionCheckTest(unittest.TestCase):
         self.assertIn("before any other command", context["additionalContext"])
 
     def test_synced_global_settings_print_nothing(self):
-        subprocess.run([sys.executable, str(ROOT / "scripts" / "sync-settings.py"), "--global"], env=dict(os.environ, HOME=str(self.home)), check=True, capture_output=True)
+        subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "sync-settings.py"), "--global"],
+            env=dict(os.environ, HOME=str(self.home)),
+            check=True,
+            capture_output=True,
+        )
         result = self.run_hook()
         self.assertEqual((result.returncode, result.stdout), (0, ""))
 
     def test_disabled_caveman_is_reported(self):
-        subprocess.run([sys.executable, str(ROOT / "scripts" / "sync-settings.py"), "--global"], env=dict(os.environ, HOME=str(self.home)), check=True, capture_output=True)
+        subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "sync-settings.py"), "--global"],
+            env=dict(os.environ, HOME=str(self.home)),
+            check=True,
+            capture_output=True,
+        )
         path = self.home / ".claude" / "settings.json"
         data = json.loads(path.read_text())
         data["enabledPlugins"] = {"caveman@caveman": False}

@@ -6,6 +6,7 @@
 
 The list is standards/gitignore.txt. Lines outside the block stay. A second run changes nothing.
 """
+
 import sys
 from pathlib import Path
 

@@ -8,6 +8,7 @@ The style is the `indent` key of ai-coding.json (docs/specs/indent-style.md).
 This is the pre-commit hook `indent-format`. Exit 1 when a file mixes tabs and
 spaces, or ruff fails. Python 3.8.
 """
+
 import sys
 from pathlib import Path
 

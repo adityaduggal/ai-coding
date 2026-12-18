@@ -19,6 +19,7 @@ Usage:
 
 Python 3.8, no third-party dependencies.
 """
+
 import json
 import os
 import subprocess
@@ -30,7 +31,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def drift(args):
     """True when a sync script run with --check reports a difference."""
-    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "sync-settings.py"), *args, "--check"], capture_output=True, text=True, timeout=15)
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "sync-settings.py"), *args, "--check"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
     return result.returncode == 1
 
 
@@ -43,9 +49,15 @@ def dependent_paths():
 def missing(project):
     lines = []
     if drift(["--global"]):
-        lines.append("Global Claude settings are missing managed entries: `python3 %s/scripts/sync-settings.py --global`" % ROOT)
+        lines.append(
+            "Global Claude settings are missing managed entries: `python3 %s/scripts/sync-settings.py --global`"
+            % ROOT
+        )
     if project and project.resolve() not in dependent_paths() and drift([str(project)]):
-        lines.append("Project Claude settings are missing managed entries: `python3 %s/scripts/sync-settings.py %s`" % (ROOT, project))
+        lines.append(
+            "Project Claude settings are missing managed entries: `python3 %s/scripts/sync-settings.py %s`"
+            % (ROOT, project)
+        )
     return lines
 
 

@@ -8,9 +8,7 @@ SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "sync-agent-files.
 
 
 def run(root, *args):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), str(root), *args], capture_output=True, text=True
-    )
+    return subprocess.run([sys.executable, str(SCRIPT), str(root), *args], capture_output=True, text=True)
 
 
 class SyncAgentFilesTest(unittest.TestCase):

@@ -60,7 +60,9 @@ class BranchCheckTest(unittest.TestCase):
 
     def run_check(self):
         env = dict(os.environ, WORKTREE_CHECK_GH=str(self.gh), GH_REPO="owner/demo")
-        return subprocess.run([sys.executable, str(SCRIPT)], cwd=self.repo, capture_output=True, text=True, env=env)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT)], cwd=self.repo, capture_output=True, text=True, env=env
+        )
 
     def test_no_other_branch_is_clean(self):
         result = self.run_check()
@@ -140,7 +142,10 @@ class BranchCheckTest(unittest.TestCase):
         result = self.run_check()
         self.assertIn(f"python3 scripts/worktree-check.py {wt}", result.stdout)
         self.assertIn(f"git worktree remove {wt}", result.stdout)
-        check, end, remove = (result.stdout.index(s) for s in (f"worktree-check.py {wt}", "end the Claude session", f"git worktree remove {wt}"))
+        check, end, remove = (
+            result.stdout.index(s)
+            for s in (f"worktree-check.py {wt}", "end the Claude session", f"git worktree remove {wt}")
+        )
         self.assertLess(check, end)
         self.assertLess(end, remove)
 
@@ -152,7 +157,9 @@ class BranchCheckTest(unittest.TestCase):
 
     def test_stale_remote_ref_gets_no_delete_command(self):
         head = self.branch("feat/8-s")
-        git(self.repo, "update-ref", "refs/remotes/origin/feat/8-s", head)  # stale: the remote has no such branch
+        git(
+            self.repo, "update-ref", "refs/remotes/origin/feat/8-s", head
+        )  # stale: the remote has no such branch
         self.set_prs("feat/8-s", [{"number": 13, "state": "MERGED", "headRefOid": head}])
         result = self.run_check()
         self.assertNotIn("--delete", result.stdout)
@@ -199,7 +206,9 @@ class BranchCheckTest(unittest.TestCase):
         self.assertIn("git branch -D worktree-demo", self.run_check().stdout)
 
     def park(self, parked):
-        (self.repo / "ai-coding.json").write_text(json.dumps({"base_branch": "main", "parked_branches": parked}))
+        (self.repo / "ai-coding.json").write_text(
+            json.dumps({"base_branch": "main", "parked_branches": parked})
+        )
 
     def test_parked_branch_with_commits_does_not_block(self):
         self.branch("docs/roadmap")

@@ -125,9 +125,13 @@ class IndentFormatTest(unittest.TestCase):
         self.manifest(type="tooling", indent="space")
         self.write("a.py", TAB_FILE)
         self.write("m.py", MIXED_FILE)
-        ok = subprocess.run([sys.executable, str(SCRIPT), "a.py"], cwd=self.repo, capture_output=True, text=True)
+        ok = subprocess.run(
+            [sys.executable, str(SCRIPT), "a.py"], cwd=self.repo, capture_output=True, text=True
+        )
         self.assertEqual(ok.returncode, 0, ok.stderr)
-        bad = subprocess.run([sys.executable, str(SCRIPT), "m.py"], cwd=self.repo, capture_output=True, text=True)
+        bad = subprocess.run(
+            [sys.executable, str(SCRIPT), "m.py"], cwd=self.repo, capture_output=True, text=True
+        )
         self.assertEqual(bad.returncode, 1)
         self.assertIn("m.py", bad.stdout + bad.stderr)
 

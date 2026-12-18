@@ -30,7 +30,9 @@ class EnvGateTest(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k not in VALUES and k != "BENCH_PATH"}
         return subprocess.run(
             [sys.executable, str(SCRIPT), "--check-edit", str(path), "--cwd", str(self.repo)],
-            capture_output=True, text=True, env=env,
+            capture_output=True,
+            text=True,
+            env=env,
         )
 
     def test_no_env_file_denies_code_edits(self):

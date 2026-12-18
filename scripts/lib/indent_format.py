@@ -9,6 +9,7 @@ Without the key, a frappe-app uses per-file and any other repo uses space.
 A file that mixes tabs and spaces is reported and not changed: the right style
 is the user's call. See docs/specs/indent-style.md. Python 3.8.
 """
+
 import io
 import json
 import shutil
@@ -89,7 +90,10 @@ def check_mixed(name, text):
     style, lines = detect_style(text)
     if style != "mixed":
         return []
-    return ["%s: tabs and spaces are mixed (tab on line %d, spaces on line %d). Use one style in a file; convert it by hand or set `indent` in ai-coding.json and run the hook again" % (name, lines["tab"], lines["space"])]
+    return [
+        "%s: tabs and spaces are mixed (tab on line %d, spaces on line %d). Use one style in a file; convert it by hand or set `indent` in ai-coding.json and run the hook again"
+        % (name, lines["tab"], lines["space"])
+    ]
 
 
 def style_for(mode, text):
@@ -122,7 +126,13 @@ def main(argv, cwd=None):
     for style, names in groups.items():
         if not names:
             continue
-        command = ruff + ["format", "--force-exclude", "--config", "format.indent-style = '%s'" % style, *names]
+        command = ruff + [
+            "format",
+            "--force-exclude",
+            "--config",
+            "format.indent-style = '%s'" % style,
+            *names,
+        ]
         result = subprocess.run(command, cwd=cwd, capture_output=True, text=True)
         if result.returncode != 0:
             print((result.stdout + result.stderr).strip())

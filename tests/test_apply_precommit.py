@@ -8,7 +8,9 @@ spec = importlib.util.spec_from_file_location("apply_precommit", ROOT / "scripts
 apply = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(apply)
 
-PYPROJECT = '[build-system]\nrequires = ["flit"]\n\n[tool.black]\nline-length = 99\n\n[tool.ruff]\nline-length = 1\n'
+PYPROJECT = (
+    '[build-system]\nrequires = ["flit"]\n\n[tool.black]\nline-length = 99\n\n[tool.ruff]\nline-length = 1\n'
+)
 
 
 def make_app(tmp, major="13"):
@@ -106,7 +108,11 @@ class IndentHookTest(unittest.TestCase):
     def test_an_existing_pin_in_the_app_is_kept(self):
         with tempfile.TemporaryDirectory() as tmp:
             app = make_app(tmp)
-            (app / ".pre-commit-config.yaml").write_text("repos:\n  - repo: https://github.com/adityaduggal/ai-coding\n    rev: " + "b" * 40 + "\n    hooks:\n      - id: indent-format\n")
+            (app / ".pre-commit-config.yaml").write_text(
+                "repos:\n  - repo: https://github.com/adityaduggal/ai-coding\n    rev: "
+                + "b" * 40
+                + "\n    hooks:\n      - id: indent-format\n"
+            )
             text = apply.build(app)[".pre-commit-config.yaml"]
         self.assertIn("rev: " + "b" * 40, text)
         self.assertNotIn("rev: " + self.PIN, text)

@@ -1,4 +1,5 @@
 """Read the frontmatter of a markdown file. Standard library only, no YAML parser."""
+
 import re
 
 

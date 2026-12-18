@@ -12,6 +12,8 @@ from envfixture import VALUES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "env-prompt.py"
+
+
 class EnvPromptTest(unittest.TestCase):
     """UserPromptSubmit hook: a failing env is stated on every prompt, optional hints once per session."""
 
@@ -34,8 +36,17 @@ class EnvPromptTest(unittest.TestCase):
         env["ENV_PROMPT_STATE"] = str(self.state)
         env["ENV_PROMPT_GH"] = self.gh
         env["GH_SSH_CMD"] = str(self.ssh)
-        payload = json.dumps({"cwd": str(cwd or self.repo), "session_id": session, "hook_event_name": "UserPromptSubmit", "prompt": "hi"})
-        result = subprocess.run([sys.executable, str(SCRIPT)], input=payload, capture_output=True, text=True, env=env)
+        payload = json.dumps(
+            {
+                "cwd": str(cwd or self.repo),
+                "session_id": session,
+                "hook_event_name": "UserPromptSubmit",
+                "prompt": "hi",
+            }
+        )
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT)], input=payload, capture_output=True, text=True, env=env
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         if not result.stdout:
             return ""
@@ -64,7 +75,9 @@ class EnvPromptTest(unittest.TestCase):
         (repo / "scripts").mkdir(parents=True)
         (repo / "scripts" / "guard.py").write_text("")
         (repo / ".pre-commit-config.yaml").write_text(envfixture.PRE_COMMIT)
-        (repo / "ai-coding.json").write_text(json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]}))
+        (repo / "ai-coding.json").write_text(
+            json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]})
+        )
         envfixture.git(repo, "init", "-q")
         envfixture.write_gitignore(repo)
         hook = repo / ".git" / "hooks" / "pre-commit"
@@ -84,10 +97,16 @@ class EnvPromptTest(unittest.TestCase):
 
     def test_detached_head_is_no_failure_for_a_prompt(self):
         repo = self.make_tooling_repo("docs/1-x")
-        envfixture.git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
+        envfixture.git(
+            repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"
+        )
         envfixture.git(repo, "checkout", "-q", "--detach")
         self.assertNotIn("Do not change code", self.hook(cwd=repo))
-        result = subprocess.run([sys.executable, str(ROOT / "scripts" / "check-env.py"), str(repo)], capture_output=True, text=True)
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "check-env.py"), str(repo)],
+            capture_output=True,
+            text=True,
+        )
         self.assertIn("(detached HEAD) has no issue number", result.stdout)
 
     def test_good_env_says_no_failure(self):
@@ -137,7 +156,7 @@ class EnvPromptTest(unittest.TestCase):
 
     def fake_gh(self, stderr, code, auto_delete="true", extensions="poi\tseachicken/gh-poi\tv1"):
         Path(self.gh).write_text(
-            "#!/bin/sh\ncase \"$*\" in\n"
+            '#!/bin/sh\ncase "$*" in\n'
             "*--jq*) echo '%s';;\n"
             "*\"extension list\"*) printf '%s\\n';;\n"
             "*) echo '%s' >&2; exit %d;;\nesac\n" % (auto_delete, extensions, stderr, code)
@@ -207,7 +226,9 @@ class EnvPromptTest(unittest.TestCase):
         self.assertEqual(self.hook(cwd=self.tmp.name), "")
 
     def test_bad_input_fails_open(self):
-        result = subprocess.run([sys.executable, str(SCRIPT)], input="not json", capture_output=True, text=True)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT)], input="not json", capture_output=True, text=True
+        )
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")
 

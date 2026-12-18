@@ -32,6 +32,7 @@ Usage:
 --hook   for SessionStart: print one line about what changed (stdout goes into the
          session context, so it must stay short), nothing when nothing changed. Exit 0.
 """
+
 import importlib.util
 import json
 import os
@@ -41,7 +42,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import layers  # noqa: E402
-
 
 
 def git_output(cwd, *args):
@@ -56,7 +56,7 @@ def checkouts(root):
     except (OSError, subprocess.CalledProcessError):
         return root, []
     main = (root / common).resolve().parent
-    trees = [Path(line[len("worktree "):]).resolve() for line in listed if line.startswith("worktree ")]
+    trees = [Path(line[len("worktree ") :]).resolve() for line in listed if line.startswith("worktree ")]
     return main, [tree for tree in trees if tree != main]
 
 
@@ -65,7 +65,9 @@ OWN_SKILLS = MAIN_CHECKOUT / "skills"
 
 
 def load_token_report():
-    spec = importlib.util.spec_from_file_location("token_report", Path(__file__).resolve().parent / "token-report.py")
+    spec = importlib.util.spec_from_file_location(
+        "token_report", Path(__file__).resolve().parent / "token-report.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -89,8 +91,15 @@ def desired_overrides(config, layer_names):
     wanted_skill = set(wanted_skills(config, layer_names))
     wanted_plugin = {p for layer in layer_names for p in config.get("plugins", {}).get(layer, [])}
     every_skill = {s for skills in config["layers"].values() for s in skills}
-    every_plugin = {p for plugins in config.get("plugins", {}).values() for p in plugins} | set(config.get("plugins_off_by_default", []))
-    return sorted(every_skill - wanted_skill), sorted(every_plugin - wanted_plugin), wanted_skill, wanted_plugin
+    every_plugin = {p for plugins in config.get("plugins", {}).values() for p in plugins} | set(
+        config.get("plugins_off_by_default", [])
+    )
+    return (
+        sorted(every_skill - wanted_skill),
+        sorted(every_plugin - wanted_plugin),
+        wanted_skill,
+        wanted_plugin,
+    )
 
 
 def plan_overrides(settings, skills_off, plugins_off, wanted_skill, wanted_plugin):
@@ -126,8 +135,14 @@ def tokens_saved(report, repo, skills_off, plugins_off):
     """Tokens of the descriptions that the overrides switch off, as token-report counts them."""
     total = 0
     for target in (Path.home() / ".claude" / "skills", repo / ".claude" / "skills"):
-        total += sum(report.description_tokens(target / s / "SKILL.md") for s in skills_off if (target / s / "SKILL.md").is_file())
-    installed = report.load_json(Path.home() / ".claude" / "plugins" / "installed_plugins.json").get("plugins", {})
+        total += sum(
+            report.description_tokens(target / s / "SKILL.md")
+            for s in skills_off
+            if (target / s / "SKILL.md").is_file()
+        )
+    installed = report.load_json(Path.home() / ".claude" / "plugins" / "installed_plugins.json").get(
+        "plugins", {}
+    )
     on = set(report.enabled_plugins(repo))
     for name in plugins_off:
         for install in installed.get(name, [])[:1]:
@@ -218,7 +233,9 @@ def sync_overrides(config, repo, layer_names, check):
         print(f"sync-skills: {path} is not valid JSON. Fix it by hand.")
         return [], 0
     new, changes = plan_overrides(settings, skills_off, plugins_off, wanted_skill, wanted_plugin)
-    saved = tokens_saved(load_token_report(), repo, skills_off, plugins_off) if changes else 0  # before the write: the write switches them off
+    saved = (
+        tokens_saved(load_token_report(), repo, skills_off, plugins_off) if changes else 0
+    )  # before the write: the write switches them off
     if changes and not check:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(new, indent=2) + "\n")
@@ -250,15 +267,21 @@ def main(argv):
         changes += override_changes
     if hook:
         if changes:
-            print(f"sync-skills: {len(changes)} skill and plugin changes for layers {', '.join(layer_names) or 'none'}; saves about {saved} tokens per message")
+            print(
+                f"sync-skills: {len(changes)} skill and plugin changes for layers {', '.join(layer_names) or 'none'}; saves about {saved} tokens per message"
+            )
         return 0
     if saved:
-        print(f"sync-skills: {'would save' if check else 'saves'} about {saved} tokens per message (estimate, chars / 4)")
+        print(
+            f"sync-skills: {'would save' if check else 'saves'} about {saved} tokens per message (estimate, chars / 4)"
+        )
     print(f"sync-skills: layers {', '.join(layer_names) or 'none'}")
     for change in changes:
         print(f"sync-skills: {'would ' if check else ''}{change}")
     for skill in missing:
-        print(f"sync-skills: skill {skill} is not in {store}. Install it with: npx skills add <source> --skill {skill}")
+        print(
+            f"sync-skills: skill {skill} is not in {store}. Install it with: npx skills add <source> --skill {skill}"
+        )
     return 1 if check and changes else 0
 
 

@@ -21,6 +21,7 @@ and SITE is the one you give: edit them, then commit the file.
 
 Python 3.8, no third-party dependencies.
 """
+
 import json
 import re
 import subprocess
@@ -86,7 +87,13 @@ def init(repo, kind, site=None):
         manifest["protected_branches"] = [base, base + "-hotfix"]
         manifest["requirements"] = {"prod": "requirements.txt", "dev": "requirements-dev.txt"}
         site = ask_site(site) if not (repo / ".env.example").exists() else site
-        values = dict(DEFAULTS, FRAPPE_MAJOR=found.group(1) if found else "13", GH_REPO=gh_repo, GIT_REMOTE=remote, BASE_BRANCH=base)
+        values = dict(
+            DEFAULTS,
+            FRAPPE_MAJOR=found.group(1) if found else "13",
+            GH_REPO=gh_repo,
+            GIT_REMOTE=remote,
+            BASE_BRANCH=base,
+        )
         if site:
             values["SITE"] = site
         order = [k for k, _ in DEFAULTS] + ["GH_REPO", "GIT_REMOTE", "BASE_BRANCH"]
@@ -138,7 +145,11 @@ def sync(repo, check):
 
 
 def main(argv):
-    args = [a for i, a in enumerate(argv[1:], 1) if not a.startswith("--") and argv[i - 1] not in ("--type", "--site")]
+    args = [
+        a
+        for i, a in enumerate(argv[1:], 1)
+        if not a.startswith("--") and argv[i - 1] not in ("--type", "--site")
+    ]
     repo = Path(args[0] if args else ".").resolve()
     if "--init" in argv:
         kind = argv[argv.index("--type") + 1] if "--type" in argv else "frappe-app"

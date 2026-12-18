@@ -31,12 +31,28 @@ class CommitlintConfigTest(unittest.TestCase):
 
     def run_hook(self, message):
         # The hook has pass_filenames: false. It reads <git dir>/COMMIT_EDITMSG.
-        git_dir = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        git_dir = subprocess.run(
+            ["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True
+        ).stdout.strip()
         path = Path(git_dir) / "COMMIT_EDITMSG"
         saved = path.read_text() if path.is_file() else None
         path.write_text(message)
         try:
-            return subprocess.run(["pre-commit", "run", "commitlint", "--hook-stage", "commit-msg", "--commit-msg-filename", str(path)], cwd=ROOT, capture_output=True, text=True, timeout=300)
+            return subprocess.run(
+                [
+                    "pre-commit",
+                    "run",
+                    "commitlint",
+                    "--hook-stage",
+                    "commit-msg",
+                    "--commit-msg-filename",
+                    str(path),
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
         finally:
             if saved is None:
                 path.unlink(missing_ok=True)

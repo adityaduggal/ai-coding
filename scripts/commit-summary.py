@@ -12,6 +12,7 @@ Prints the groups Changed, Added, Deleted and Renamed with line counts, and
 a last line that says what to tell the user. Exits 1 when nothing is staged.
 Python 3.8, no third-party dependencies.
 """
+
 import subprocess
 import sys
 
@@ -46,7 +47,9 @@ def main(argv):
             groups["R"].append("%s -> %s" % (parts[1], parts[2]))
         else:
             added, removed = numbers.get(parts[1], ("0", "0"))
-            groups.setdefault(letter, []).append("%s (+%s -%s)" % (parts[1], added, removed) if letter != "D" else parts[1])
+            groups.setdefault(letter, []).append(
+                "%s (+%s -%s)" % (parts[1], added, removed) if letter != "D" else parts[1]
+            )
     for letter, title in GROUPS:
         if groups.get(letter):
             print("%s (%d):" % (title, len(groups[letter])))

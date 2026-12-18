@@ -35,6 +35,7 @@ The remote is the one the branch tracks, else the base branch's one
 (scripts/lib/remotes.py). Set WORKTREE_CHECK_GH to use another gh binary (for
 tests), GIT_REMOTE to force a remote name. Python 3.8, no third-party dependencies.
 """
+
 import importlib.util
 import json
 import os
@@ -109,7 +110,9 @@ def base_repo(check, main_path):
 
 def run_check(check, path):
     """Lines that worktree-check.py prints for the worktree, and the lock reason."""
-    result = subprocess.run([sys.executable, str(HERE / "worktree-check.py"), path], capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, str(HERE / "worktree-check.py"), path], capture_output=True, text=True
+    )
     return result.stdout.strip().splitlines(), check.lock_reason(path)
 
 
@@ -120,7 +123,12 @@ def test_modules(changed, tree, app):
         match = "test_%s.py" % path.stem
         for test in (path, path.parent / match, path.parent / "tests" / match):
             name = test.as_posix()
-            if name in tree and name.startswith(app + "/") and test.suffix == ".py" and test.name.startswith("test_"):
+            if (
+                name in tree
+                and name.startswith(app + "/")
+                and test.suffix == ".py"
+                and test.name.startswith("test_")
+            ):
                 found.add(name)
     return sorted(found)
 
@@ -191,14 +199,18 @@ def test_commands(branch):
     modules = test_modules(changed, tree, app)
     for name in modules:
         module = name[: -len(".py")].replace("/", ".")
-        print("%s run-tests --app %s --module %s --skip-before-tests --skip-test-records" % (bench, app, module))
+        print(
+            "%s run-tests --app %s --module %s --skip-before-tests --skip-test-records" % (bench, app, module)
+        )
     if not modules:
         print("# No test module for the changed files.")
     print("git -C %s switch %s" % (main_path, base))
     for step in steps:
         print(step)
     if bench + " migrate" in steps:
-        print("# The site DB keeps the branch's schema and Patch Log rows: delete a branch patch's Patch Log row before you test an edited patch again.")
+        print(
+            "# The site DB keeps the branch's schema and Patch Log rows: delete a branch patch's Patch Log row before you test an edited patch again."
+        )
     return 0
 
 
@@ -221,7 +233,12 @@ def main(argv):
     remote = os.environ.get("GIT_REMOTE") or remotes.remote_of(main_path, branch, base_of(main_path))
     if path and Path(path).resolve() == Path(main_path).resolve():
         path = None
-    open_prs = [(repo, pr) for repo in check.github_repos(main_path) for pr in check.pull_requests(repo, branch) if pr["state"] == "OPEN"]
+    open_prs = [
+        (repo, pr)
+        for repo in check.github_repos(main_path)
+        for pr in check.pull_requests(repo, branch)
+        if pr["state"] == "OPEN"
+    ]
     gh = os.environ.get("WORKTREE_CHECK_GH", "gh")
     # the repo with the PR is the base repo: in a fork setup it is not the remote of the branch
     settings = repo_settings(gh, open_prs[0][0] if open_prs else base_repo(check, main_path))
@@ -245,7 +262,9 @@ def main(argv):
     else:
         print("# No open pull request for %s: create one first, then merge it on GitHub." % branch)
     has_poi = poi.installed(gh)
-    print("# Run the next commands after GitHub shows the PR merged and the session that owns the worktree has ended")
+    print(
+        "# Run the next commands after GitHub shows the PR merged and the session that owns the worktree has ended"
+    )
     if auto:
         print("# (--auto may wait for checks).")
     if path:
@@ -261,7 +280,9 @@ def main(argv):
         print("git branch -D %s" % branch)
     if git("ls-remote", "--exit-code", "--heads", remote, branch).returncode == 0:
         if settings.get("delete_branch_on_merge") is not True:
-            print("git push %s --delete %s   # only if GitHub did not delete it at the merge" % (remote, branch))
+            print(
+                "git push %s --delete %s   # only if GitHub did not delete it at the merge" % (remote, branch)
+            )
     print("git fetch --prune && git pull")
     return 0
 

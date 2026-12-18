@@ -22,6 +22,7 @@ body). Exits 0, 1 when the PR is not merged, 2 when gh fails or no PR is given.
 Set AFTER_MERGE_GH to use another gh binary (for tests).
 Python 3.8, no third-party dependencies.
 """
+
 import importlib.util
 import json
 import os
@@ -41,7 +42,9 @@ REFERENCE = re.compile(r"(?<![\w/])#(\d+)\b")
 def gh_json(*args):
     """Parsed JSON from gh, or None when gh fails."""
     try:
-        result = subprocess.run([os.environ.get("AFTER_MERGE_GH", "gh"), *args], capture_output=True, text=True, timeout=60)
+        result = subprocess.run(
+            [os.environ.get("AFTER_MERGE_GH", "gh"), *args], capture_output=True, text=True, timeout=60
+        )
         return json.loads(result.stdout) if result.returncode == 0 else None
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return None
@@ -59,7 +62,10 @@ def load_finish_commands():
 def print_cleanup(branch):
     """Commands to remove the merged branch and its worktree. Prints only."""
     finish = load_finish_commands()
-    has_branch = bool(branch) and finish.git("rev-parse", "--verify", "--quiet", "refs/heads/" + branch).returncode == 0
+    has_branch = (
+        bool(branch)
+        and finish.git("rev-parse", "--verify", "--quiet", "refs/heads/" + branch).returncode == 0
+    )
     path = finish.worktree_of(branch) if has_branch else None
     main_path = finish.main_checkout()
     if path and Path(path).resolve() == Path(main_path).resolve():
@@ -81,7 +87,10 @@ def print_cleanup(branch):
             print("git worktree remove %s" % path)
         if has_branch:
             print("git branch -D %s" % branch)
-        print("# one step instead: %s, then gh poi (merged branches and their clean, unlocked worktrees)" % poi.INSTALL)
+        print(
+            "# one step instead: %s, then gh poi (merged branches and their clean, unlocked worktrees)"
+            % poi.INSTALL
+        )
     print("git fetch --prune && git pull")
 
 
@@ -96,7 +105,13 @@ def is_epic(issue):
 def describe(issue, kind):
     tasks = len(OPEN_TASK.findall(issue.get("body") or ""))
     notes = [kind] + (["epic"] if is_epic(issue) else [])
-    return "  #%d %s (%s)  %s  open tasks: %d" % (issue["number"], issue["state"].lower(), ", ".join(notes), issue["title"], tasks)
+    return "  #%d %s (%s)  %s  open tasks: %d" % (
+        issue["number"],
+        issue["state"].lower(),
+        ", ".join(notes),
+        issue["title"],
+        tasks,
+    )
 
 
 def main(argv):
@@ -104,16 +119,27 @@ def main(argv):
         print("usage: after-merge.py <pr number>")
         return 2
     number = int(argv[1])
-    pr = gh_json("pr", "view", str(number), "--json", "number,title,body,state,mergedAt,mergeCommit,url,closingIssuesReferences,headRefName")
+    pr = gh_json(
+        "pr",
+        "view",
+        str(number),
+        "--json",
+        "number,title,body,state,mergedAt,mergeCommit,url,closingIssuesReferences,headRefName",
+    )
     if pr is None:
         print("gh could not read PR #%d: is gh logged in, and is the number right?" % number)
         return 2
     if pr["state"] != "MERGED":
-        print("PR #%d is not merged (%s): update the issues after the user merges it" % (number, pr["state"].lower()))
+        print(
+            "PR #%d is not merged (%s): update the issues after the user merges it"
+            % (number, pr["state"].lower())
+        )
         return 1
     text = "%s\n%s" % (pr["title"], pr.get("body") or "")
     closing = [ref["number"] for ref in pr.get("closingIssuesReferences") or []]
-    numbers = closing + [int(n) for n in REFERENCE.findall(text) if int(n) not in closing and int(n) != number]
+    numbers = closing + [
+        int(n) for n in REFERENCE.findall(text) if int(n) not in closing and int(n) != number
+    ]
     issues = {}
     for n in numbers:
         found = get_issue(n)
@@ -134,10 +160,17 @@ def main(argv):
     for found, kind in list(issues.values()) + list(epics.values()):
         print(describe(found, kind))
     print("Update now:")
-    print("- On each issue: gh issue comment N --body \"Merged in PR #%d: <what is done, what is left>\". Tick the finished tasks in the body. Close the issue when all its tasks are done." % number)
-    print("- On each epic: tick the sub-issue this PR finished, and comment the progress. Keep the epic open until all its sub-issues are done.")
+    print(
+        '- On each issue: gh issue comment N --body "Merged in PR #%d: <what is done, what is left>". Tick the finished tasks in the body. Close the issue when all its tasks are done.'
+        % number
+    )
+    print(
+        "- On each epic: tick the sub-issue this PR finished, and comment the progress. Keep the epic open until all its sub-issues are done."
+    )
     print_cleanup(pr.get("headRefName"))
-    print("Then ask the user to run /clear: a new issue rarely needs this context, and a long context costs tokens on every message.")
+    print(
+        "Then ask the user to run /clear: a new issue rarely needs this context, and a long context costs tokens on every message."
+    )
     return 0
 
 

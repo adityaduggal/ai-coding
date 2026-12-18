@@ -34,7 +34,10 @@ class CrossRepoTest(unittest.TestCase):
     def guard(self, mode, text, cwd):
         env = {k: v for k, v in os.environ.items() if k not in VALUES and k != "BENCH_PATH"}
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), mode, text, "--cwd", str(cwd)], capture_output=True, text=True, env=env
+            [sys.executable, str(SCRIPT), mode, text, "--cwd", str(cwd)],
+            capture_output=True,
+            text=True,
+            env=env,
         )
         return result.returncode, result.stdout
 
@@ -129,7 +132,9 @@ class CrossRepoTest(unittest.TestCase):
         (repo / "scripts").mkdir(parents=True)
         (repo / "scripts" / "guard.py").write_text("")
         (repo / ".pre-commit-config.yaml").write_text(envfixture.PRE_COMMIT)
-        (repo / "ai-coding.json").write_text(json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]}))
+        (repo / "ai-coding.json").write_text(
+            json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]})
+        )
         git(repo, "init", "-q")
         envfixture.write_gitignore(repo)
         hook = repo / ".git" / "hooks" / "pre-commit"

@@ -3,6 +3,7 @@
 Python 3.8, no third-party dependencies. The process environment wins over
 the file, so a shell can override one value for one run.
 """
+
 import os
 import re
 import subprocess
@@ -26,7 +27,9 @@ def env_file(repo):
     try:
         common = subprocess.run(
             ["git", "-C", str(repo), "rev-parse", "--git-common-dir"],
-            capture_output=True, text=True, check=True,
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return None

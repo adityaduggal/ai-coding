@@ -12,7 +12,14 @@ sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import layers  # noqa: E402
 
 SCRIPT = ROOT / "scripts" / "sync-skills.py"
-CONFIG = {"types": {"frappe-app": {"detect_any": ["*/hooks.py"], "version": {"env": "FRAPPE_MAJOR", "branch_pattern": "^version-(\\d+)"}}}}
+CONFIG = {
+    "types": {
+        "frappe-app": {
+            "detect_any": ["*/hooks.py"],
+            "version": {"env": "FRAPPE_MAJOR", "branch_pattern": "^version-(\\d+)"},
+        }
+    }
+}
 
 
 def git(cwd, *args):
@@ -101,7 +108,9 @@ class SyncSkillsTest(unittest.TestCase):
         self.assertFalse((self.repo / ".claude" / "skills" / "code-style").exists())
         exclude = (self.repo / ".git" / "info" / "exclude").read_text()
         self.assertIn("/.claude/skills/frappe-app-dev", exclude)
-        status = subprocess.run(["git", "status", "--porcelain"], cwd=self.repo, capture_output=True, text=True).stdout
+        status = subprocess.run(
+            ["git", "status", "--porcelain"], cwd=self.repo, capture_output=True, text=True
+        ).stdout
         self.assertNotIn(".claude", status)
 
     def test_check_reports_then_passes(self):
@@ -124,7 +133,9 @@ class SyncSkillsTest(unittest.TestCase):
         for target in (".claude", ".agents"):
             link = self.repo / target / "skills" / "frappe-app-rules"
             self.assertEqual(link.resolve(), self.ai / "skills" / "frappe-app-rules")
-        self.assertIn("/.claude/skills/frappe-app-rules", (self.repo / ".git" / "info" / "exclude").read_text())
+        self.assertIn(
+            "/.claude/skills/frappe-app-rules", (self.repo / ".git" / "info" / "exclude").read_text()
+        )
         self.assertEqual(self.run_sync(str(self.repo), "--check").returncode, 0)
 
     def test_link_into_the_skills_folder_of_ai_coding_is_removed_outside_its_layer(self):
@@ -195,7 +206,13 @@ class SyncSkillsTest(unittest.TestCase):
     def test_overrides_keep_other_keys_and_entries(self):
         (self.repo / ".claude").mkdir()
         (self.repo / ".claude" / "settings.local.json").write_text(
-            json.dumps({"permissions": {"allow": ["Bash(ls)"]}, "skillOverrides": {"mine": "off", "frappe-app-dev": "off"}, "enabledPlugins": {"mine@x": True}})
+            json.dumps(
+                {
+                    "permissions": {"allow": ["Bash(ls)"]},
+                    "skillOverrides": {"mine": "off", "frappe-app-dev": "off"},
+                    "enabledPlugins": {"mine@x": True},
+                }
+            )
         )
         self.run_sync(str(self.repo))
         settings = self.settings()
@@ -215,12 +232,18 @@ class SyncSkillsTest(unittest.TestCase):
     def test_output_reports_the_tokens_saved_for_an_enabled_plugin(self):
         plugin = self.home / "plugins" / "fd"
         (plugin / "skills" / "s").mkdir(parents=True)
-        (plugin / "skills" / "s" / "SKILL.md").write_text("---\nname: s\ndescription: " + "x" * 400 + "\n---\n")
+        (plugin / "skills" / "s" / "SKILL.md").write_text(
+            "---\nname: s\ndescription: " + "x" * 400 + "\n---\n"
+        )
         (self.home / ".claude" / "plugins").mkdir(parents=True)
         (self.home / ".claude" / "plugins" / "installed_plugins.json").write_text(
-            json.dumps({"plugins": {"frontend-design@claude-plugins-official": [{"installPath": str(plugin)}]}})
+            json.dumps(
+                {"plugins": {"frontend-design@claude-plugins-official": [{"installPath": str(plugin)}]}}
+            )
         )
-        (self.home / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"frontend-design@claude-plugins-official": True}}))
+        (self.home / ".claude" / "settings.json").write_text(
+            json.dumps({"enabledPlugins": {"frontend-design@claude-plugins-official": True}})
+        )
         result = self.run_sync(str(self.repo))
         self.assertIn("saves about 101 tokens", result.stdout)
 

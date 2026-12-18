@@ -46,7 +46,9 @@ class WorktreeCheckTest(unittest.TestCase):
 
     def run_check(self):
         env = dict(os.environ, WORKTREE_CHECK_GH=str(self.fake_gh))
-        return subprocess.run([sys.executable, str(SCRIPT), str(self.wt)], capture_output=True, text=True, env=env)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.wt)], capture_output=True, text=True, env=env
+        )
 
     def test_merged_pr_at_head_is_safe(self):
         self.set_prs([{"number": 7, "state": "MERGED", "headRefOid": self.head}])
@@ -85,7 +87,14 @@ class WorktreeCheckTest(unittest.TestCase):
 
     def test_locked_worktree_is_not_safe(self):
         self.set_prs([{"number": 7, "state": "MERGED", "headRefOid": self.head}])
-        git(self.repo, "worktree", "lock", "--reason", "claude session feat/1-x (pid 4242 start 1)", str(self.wt))
+        git(
+            self.repo,
+            "worktree",
+            "lock",
+            "--reason",
+            "claude session feat/1-x (pid 4242 start 1)",
+            str(self.wt),
+        )
         result = self.run_check()
         self.assertEqual(result.returncode, 1)
         self.assertIn("locked", result.stdout)
@@ -113,7 +122,9 @@ class WorktreeCheckTest(unittest.TestCase):
     def test_main_checkout_is_not_a_worktree(self):
         self.set_prs([{"number": 7, "state": "MERGED", "headRefOid": self.head}])
         env = dict(os.environ, WORKTREE_CHECK_GH=str(self.fake_gh))
-        result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env
+        )
         self.assertEqual(result.returncode, 1)
         self.assertIn("main checkout", result.stdout)
 

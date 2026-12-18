@@ -40,7 +40,9 @@ class CheckEnvTest(unittest.TestCase):
 
     def run_check(self):
         env = {k: v for k, v in os.environ.items() if k not in VALUES and k != "BENCH_PATH"}
-        return subprocess.run([sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env
+        )
 
     def assert_one_failure(self, word):
         result = self.run_check()
@@ -194,7 +196,9 @@ class CheckEnvTest(unittest.TestCase):
         (fake / "pre-commit").chmod(0o755)
         env = {k: v for k, v in os.environ.items() if k not in VALUES and k != "BENCH_PATH"}
         env["PATH"] = str(fake) + os.pathsep + env["PATH"]
-        result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env
+        )
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("commitlint: the hook fails", result.stdout)
         self.assertIn("Cannot find package x", result.stdout)
@@ -203,7 +207,9 @@ class CheckEnvTest(unittest.TestCase):
 
     def test_linter_hooks_that_cannot_be_installed_are_a_failure(self):
         env = self.fake_pre_commit("echo 'An error has occurred: InvalidConfigError'\nexit 1\n")
-        result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env
+        )
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("linters: pre-commit install-hooks fails", result.stdout)
         self.assertIn("InvalidConfigError", result.stdout)
@@ -212,7 +218,9 @@ class CheckEnvTest(unittest.TestCase):
         (self.repo / ".pre-commit-config.yaml").write_text("repos: []\n")
         envfixture.write_gitignore(self.repo)
         env = self.fake_pre_commit("exit 1\n")
-        result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env
+        )
         self.assertEqual(result.stdout, "")
 
     # requirements for prod and dev
@@ -241,7 +249,9 @@ class ToolingRepoTest(unittest.TestCase):
         for args in (("init", "-q"), ("config", "user.email", "t@example.com"), ("config", "user.name", "t")):
             git(self.repo, *args)
         envfixture.write_gitignore(self.repo)
-        (self.repo / "ai-coding.json").write_text(json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]}))
+        (self.repo / "ai-coding.json").write_text(
+            json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]})
+        )
         (self.repo / ".pre-commit-config.yaml").write_text("repos: []\n")
         hook = self.repo / ".git" / "hooks" / "pre-commit"
         hook.write_text("#!/bin/sh\n")

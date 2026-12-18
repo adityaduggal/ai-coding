@@ -26,6 +26,7 @@ Usage:
 --repo-only  count only files in the repo (for CI, where there is no home setup)
 --max N      exit 1 when the total is over N tokens
 """
+
 import argparse
 import json
 import math
@@ -109,10 +110,15 @@ def plugin_tokens(install_path, flagged=None):
 def report(repo, repo_only, flagged):
     components = {
         "agent files": agent_files(repo, repo_only),
-        "skills": skills([repo / ".claude" / "skills"] + ([] if repo_only else [Path.home() / ".claude" / "skills"]), flagged),
+        "skills": skills(
+            [repo / ".claude" / "skills"] + ([] if repo_only else [Path.home() / ".claude" / "skills"]),
+            flagged,
+        ),
     }
     if not repo_only:
-        installed = load_json(Path.home() / ".claude" / "plugins" / "installed_plugins.json").get("plugins", {})
+        installed = load_json(Path.home() / ".claude" / "plugins" / "installed_plugins.json").get(
+            "plugins", {}
+        )
         for name in enabled_plugins(repo):
             for install in installed.get(name, [])[:1]:
                 components[f"plugin {name}"] = plugin_tokens(install["installPath"], flagged)
@@ -120,7 +126,9 @@ def report(repo, repo_only, flagged):
 
 
 def main(argv):
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("repo", nargs="?", default=".")
     parser.add_argument("--repo-only", action="store_true")
     parser.add_argument("--max", type=int)
@@ -133,7 +141,12 @@ def main(argv):
     over = args.max is not None and total > args.max
 
     if args.json:
-        print(json.dumps({"components": components, "total": total, "max": args.max, "long_descriptions": flagged}, indent=1))
+        print(
+            json.dumps(
+                {"components": components, "total": total, "max": args.max, "long_descriptions": flagged},
+                indent=1,
+            )
+        )
     else:
         for name, count in sorted(components.items(), key=lambda kv: -kv[1]):
             print(f"{count:>7}  {name}")

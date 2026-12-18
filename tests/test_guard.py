@@ -26,7 +26,9 @@ def git(cwd, *args):
 def run(*args, stdin=None, cwd=None):
     env = dict(os.environ)
     env.pop("FRAPPE_MAJOR", None)
-    return subprocess.run([sys.executable, str(SCRIPT), *args], input=stdin, capture_output=True, text=True, cwd=cwd, env=env)
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args], input=stdin, capture_output=True, text=True, cwd=cwd, env=env
+    )
 
 
 class SegmentsTest(unittest.TestCase):
@@ -69,7 +71,12 @@ class RepoTest(unittest.TestCase):
         self.assertEqual(run("--check", "git push", "--cwd", str(self.plain)).returncode, 0)
 
     def test_no_commit_or_local_merge_on_a_protected_branch(self):
-        for command in ("git commit -m x", "git -C . commit -m x", "git merge feat/1-x", "git merge --no-ff feat/1-x"):
+        for command in (
+            "git commit -m x",
+            "git -C . commit -m x",
+            "git merge feat/1-x",
+            "git merge --no-ff feat/1-x",
+        ):
             self.assertEqual(run("--check", command, "--cwd", str(self.app)).returncode, 2, command)
             self.assertEqual(run("--check", command, "--cwd", str(self.plain)).returncode, 0, command)
 
@@ -77,13 +84,21 @@ class RepoTest(unittest.TestCase):
         self.assertEqual(run("--check", "git log --grep commit", "--cwd", str(self.app)).returncode, 0)
 
     def test_a_pr_is_always_created_as_a_draft(self):
-        for command in ("gh pr create --title x --body y", "gh pr create", "gh pr create --base master --head feat/1-x"):
+        for command in (
+            "gh pr create --title x --body y",
+            "gh pr create",
+            "gh pr create --base master --head feat/1-x",
+        ):
             self.assertEqual(run("--check", command, "--cwd", str(self.plain)).returncode, 2, command)
         for command in ("gh pr view 5", "gh pr list"):
             self.assertEqual(run("--check", command, "--cwd", str(self.plain)).returncode, 0, command)
 
     def test_creating_a_draft_pr_asks_the_follow_up_question_first(self):
-        for command in ("gh pr create --draft --title x", "gh pr create --title x --draft", "gh pr create -d --title x"):
+        for command in (
+            "gh pr create --draft --title x",
+            "gh pr create --title x --draft",
+            "gh pr create -d --title x",
+        ):
             result = run("--check", command, "--cwd", str(self.plain))
             self.assertEqual(result.returncode, 1, command)
             self.assertIn("anything else", result.stdout)
@@ -106,23 +121,38 @@ class RepoTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("worktree-remove-unmerged", result.stdout)
 
-    @unittest.skipUnless(os.environ.get("GITLEAKS_BIN") or shutil.which("gitleaks"), "gitleaks is not installed")
+    @unittest.skipUnless(
+        os.environ.get("GITLEAKS_BIN") or shutil.which("gitleaks"), "gitleaks is not installed"
+    )
     def test_pii_in_issue_body_and_body_file(self):
         pan = "".join(["Z", "Z", "Z", "P", "Z", "9", "9", "9", "9", "Z"])
-        self.assertEqual(run("--check", f"gh issue create --title t --body 'pan {pan}'", "--cwd", str(self.plain)).returncode, 2)
+        self.assertEqual(
+            run(
+                "--check", f"gh issue create --title t --body 'pan {pan}'", "--cwd", str(self.plain)
+            ).returncode,
+            2,
+        )
         body = self.plain / "body.md"
         body.write_text(f"pan {pan}\n")
-        self.assertEqual(run("--check", "gh pr comment 5 --body-file body.md", "--cwd", str(self.plain)).returncode, 2)
-        self.assertEqual(run("--check", "gh issue create --title t --body clean", "--cwd", str(self.plain)).returncode, 0)
+        self.assertEqual(
+            run("--check", "gh pr comment 5 --body-file body.md", "--cwd", str(self.plain)).returncode, 2
+        )
+        self.assertEqual(
+            run("--check", "gh issue create --title t --body clean", "--cwd", str(self.plain)).returncode, 0
+        )
 
     def test_hook_output_format(self):
-        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push origin master"}, "cwd": str(self.plain)})
+        payload = json.dumps(
+            {"tool_name": "Bash", "tool_input": {"command": "git push origin master"}, "cwd": str(self.plain)}
+        )
         out = json.loads(run(stdin=payload).stdout)["hookSpecificOutput"]
         self.assertEqual(out["permissionDecision"], "deny")
         self.assertEqual(out["hookEventName"], "PreToolUse")
 
     def test_hook_allow_prints_nothing(self):
-        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status"}, "cwd": str(self.plain)})
+        payload = json.dumps(
+            {"tool_name": "Bash", "tool_input": {"command": "git status"}, "cwd": str(self.plain)}
+        )
         result = run(stdin=payload)
         self.assertEqual((result.returncode, result.stdout), (0, ""))
 
@@ -151,7 +181,9 @@ class OncePerSessionTest(unittest.TestCase):
             payload["session_id"] = session
         env = dict(os.environ, TMPDIR=self.tmp.name)
         env.pop("FRAPPE_MAJOR", None)
-        return subprocess.run([sys.executable, str(SCRIPT)], input=json.dumps(payload), capture_output=True, text=True, env=env).stdout
+        return subprocess.run(
+            [sys.executable, str(SCRIPT)], input=json.dumps(payload), capture_output=True, text=True, env=env
+        ).stdout
 
     def test_asks_on_the_first_skill_edit_of_a_session_only(self):
         out = json.loads(self.hook("s1"))["hookSpecificOutput"]
@@ -177,7 +209,9 @@ class TempWriteOnProtectedBranchTest(unittest.TestCase):
         git(self.repo, "symbolic-ref", "HEAD", "refs/heads/master")
         (self.repo / "scripts").mkdir()
         (self.repo / "scripts" / "guard.py").write_text("")  # marks the tooling layer
-        (self.repo / "ai-coding.json").write_text(json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]}))
+        (self.repo / "ai-coding.json").write_text(
+            json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]})
+        )
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -196,7 +230,7 @@ class TempWriteOnProtectedBranchTest(unittest.TestCase):
                 self.assertEqual(self.check(command), 0, command)
 
     def test_write_into_the_repo_stays_denied(self):
-        for command in ('echo x > notes.py', 'o=notes.py; echo x > "$o"', 'echo x > "$UNKNOWN_VAR"'):
+        for command in ("echo x > notes.py", 'o=notes.py; echo x > "$o"', 'echo x > "$UNKNOWN_VAR"'):
             self.assertEqual(self.check(command), 2, command)
 
 
@@ -214,7 +248,12 @@ class BranchStopTest(unittest.TestCase):
         base = Path(self.tmp.name)
         self.repo = base / "repo"
         self.repo.mkdir()
-        for args in (("init", "-q"), ("symbolic-ref", "HEAD", "refs/heads/main"), ("config", "user.email", "t@example.com"), ("config", "user.name", "t")):
+        for args in (
+            ("init", "-q"),
+            ("symbolic-ref", "HEAD", "refs/heads/main"),
+            ("config", "user.email", "t@example.com"),
+            ("config", "user.name", "t"),
+        ):
             git(self.repo, *args)
         (self.repo / "a.txt").write_text("a\n")
         git(self.repo, "add", "a.txt")
@@ -222,7 +261,9 @@ class BranchStopTest(unittest.TestCase):
         self.gh = base / "gh"
         self.gh.write_text("#!/bin/sh\necho '[]'\n")
         self.gh.chmod(0o755)
-        self.env = unittest.mock.patch.dict(os.environ, {"WORKTREE_CHECK_GH": str(self.gh), "GH_REPO": "owner/demo"})
+        self.env = unittest.mock.patch.dict(
+            os.environ, {"WORKTREE_CHECK_GH": str(self.gh), "GH_REPO": "owner/demo"}
+        )
         self.env.start()
 
     def tearDown(self):
@@ -237,7 +278,11 @@ class BranchStopTest(unittest.TestCase):
 
     def test_new_branch_is_denied_while_an_old_branch_has_no_pr(self):
         git(self.repo, "branch", "feat/1-old")
-        for command in ("git checkout -b feat/2-x", "git switch -c feat/2-x", f"git worktree add {self.repo}/../w"):
+        for command in (
+            "git checkout -b feat/2-x",
+            "git switch -c feat/2-x",
+            f"git worktree add {self.repo}/../w",
+        ):
             result = self.check(command)
             self.assertEqual(result.returncode, 2, command)
             self.assertIn("old-branches-unfinished", result.stdout)

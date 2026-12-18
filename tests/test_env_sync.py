@@ -25,7 +25,9 @@ class EnvSyncTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_sync(self, *args):
-        return subprocess.run([sys.executable, str(SCRIPT), str(self.repo), *args], capture_output=True, text=True)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.repo), *args], capture_output=True, text=True
+        )
 
     def test_creates_env_from_the_example_and_ignores_it(self):
         (self.repo / ".env.example").write_text(EXAMPLE)
@@ -82,7 +84,19 @@ class EnvSyncTest(unittest.TestCase):
         self.assertEqual(values["GIT_REMOTE"], "upstream")
         self.assertEqual(values["BASE_BRANCH"], "version-14")
         self.assertEqual(values["FRAPPE_MAJOR"], "14")
-        self.assertEqual(set(values), {"BENCH_PATH", "SITE", "FRAPPE_MAJOR", "PYTHON_VERSION", "NODE_VERSION", "GH_REPO", "GIT_REMOTE", "BASE_BRANCH"})
+        self.assertEqual(
+            set(values),
+            {
+                "BENCH_PATH",
+                "SITE",
+                "FRAPPE_MAJOR",
+                "PYTHON_VERSION",
+                "NODE_VERSION",
+                "GH_REPO",
+                "GIT_REMOTE",
+                "BASE_BRANCH",
+            },
+        )
 
     def test_init_writes_the_manifest(self):
         git(self.repo, "remote", "add", "upstream", "https://github.com/owner/app.git")
@@ -91,7 +105,9 @@ class EnvSyncTest(unittest.TestCase):
         self.assertEqual(manifest["type"], "frappe-app")
         self.assertEqual(manifest["base_branch"], "version-14")
         self.assertEqual(manifest["protected_branches"], ["version-14", "version-14-hotfix"])
-        self.assertEqual(manifest["requirements"], {"prod": "requirements.txt", "dev": "requirements-dev.txt"})
+        self.assertEqual(
+            manifest["requirements"], {"prod": "requirements.txt", "dev": "requirements-dev.txt"}
+        )
         self.assertEqual(manifest["parked_branches"], {})
 
     def test_init_keeps_existing_files_and_writes_the_missing_one(self):

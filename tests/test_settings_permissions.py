@@ -5,6 +5,7 @@ also spaces and slashes. A deny or ask rule fires when any subcommand matches
 (https://code.claude.com/docs/en/permissions). This test uses the same glob
 rule on each simple command, so a rule that stops matching its case fails here.
 """
+
 import json
 import re
 import unittest
@@ -32,15 +33,29 @@ class GlobalPermissionsTest(unittest.TestCase):
         return fires(rules("global", "ask", "Bash"), command)
 
     def test_force_push_is_denied_in_every_position(self):
-        for command in ("git push --force origin x", "git push -f", "git push origin x --force-with-lease", "git push origin x -f", "git -C /r push origin x --force"):
+        for command in (
+            "git push --force origin x",
+            "git push -f",
+            "git push origin x --force-with-lease",
+            "git push origin x -f",
+            "git -C /r push origin x --force",
+        ):
             self.assertTrue(self.deny(command), command)
 
     def test_normal_push_and_commit_are_not_denied(self):
-        for command in ("git push origin feat/1-x", "git push -u origin docs/x", "git commit -m 'no --force here'"):
+        for command in (
+            "git push origin feat/1-x",
+            "git push -u origin docs/x",
+            "git commit -m 'no --force here'",
+        ):
             self.assertFalse(self.deny(command), command)
 
     def test_force_worktree_remove_is_denied(self):
-        for command in ("git worktree remove --force /w", "git worktree remove /w --force", "git worktree remove -f -f /w"):
+        for command in (
+            "git worktree remove --force /w",
+            "git worktree remove /w --force",
+            "git worktree remove -f -f /w",
+        ):
             self.assertTrue(self.deny(command), command)
         self.assertFalse(self.deny("git worktree remove /w"))
 
@@ -51,7 +66,12 @@ class GlobalPermissionsTest(unittest.TestCase):
             self.assertFalse(self.deny(command), command)
 
     def test_risky_commands_ask(self):
-        for command in ("git reset --hard HEAD~1", "git -C /r reset --hard", "git branch -D feat/x", "gh pr merge 52 --squash"):
+        for command in (
+            "git reset --hard HEAD~1",
+            "git -C /r reset --hard",
+            "git branch -D feat/x",
+            "gh pr merge 52 --squash",
+        ):
             self.assertTrue(self.ask(command), command)
         for command in ("git reset HEAD file.py", "git branch -a", "gh pr view 52"):
             self.assertFalse(self.ask(command), command)
@@ -62,7 +82,12 @@ class FrappeAppPermissionsTest(unittest.TestCase):
         return fires(rules("frappe-app", "deny", "Bash"), command)
 
     def test_commit_and_issue_commands_do_not_prompt(self):
-        for command in ("git commit -m x", "git -C /r commit -m x", "gh issue create --title t", "gh issue comment 5 --body b"):
+        for command in (
+            "git commit -m x",
+            "git -C /r commit -m x",
+            "gh issue create --title t",
+            "gh issue comment 5 --body b",
+        ):
             self.assertTrue(fires(rules("frappe-app", "allow", "Bash"), command), command)
             self.assertFalse(fires(rules("frappe-app", "ask", "Bash"), command), command)
 
@@ -71,14 +96,26 @@ class FrappeAppPermissionsTest(unittest.TestCase):
             self.assertTrue(fires(rules("frappe-app", "ask", "Bash"), command), command)
 
     def test_bench_commands_the_user_runs_are_denied(self):
-        for command in ("bench --site dev migrate", "bench backup", "bench --site s run-tests --module m", "bench drop-site x", "bench update", "bench setup requirements"):
+        for command in (
+            "bench --site dev migrate",
+            "bench backup",
+            "bench --site s run-tests --module m",
+            "bench drop-site x",
+            "bench update",
+            "bench setup requirements",
+        ):
             self.assertTrue(self.deny(command), command)
 
     def test_bench_force_is_denied(self):
         self.assertTrue(self.deny("bench --site s install-app x --force"))
 
     def test_other_bench_commands_are_not_denied(self):
-        for command in ("bench --site s mariadb", "bench --site s console", "bench version", "bench --site s execute frappe.utils.update_x"):
+        for command in (
+            "bench --site s mariadb",
+            "bench --site s console",
+            "bench version",
+            "bench --site s execute frappe.utils.update_x",
+        ):
             self.assertFalse(self.deny(command), command)
 
     def test_core_edit_is_denied(self):

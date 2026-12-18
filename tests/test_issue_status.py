@@ -23,7 +23,12 @@ class IssueStatusTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self.tmp.name) / "repo"
         self.repo.mkdir()
-        for args in (("init", "-q"), ("symbolic-ref", "HEAD", "refs/heads/main"), ("config", "user.email", "t@e.c"), ("config", "user.name", "t")):
+        for args in (
+            ("init", "-q"),
+            ("symbolic-ref", "HEAD", "refs/heads/main"),
+            ("config", "user.email", "t@e.c"),
+            ("config", "user.name", "t"),
+        ):
             git(self.repo, *args)
         self.gh = Path(self.tmp.name) / "gh"
         self.gh.write_text(FAKE_GH)
@@ -38,7 +43,9 @@ class IssueStatusTest(unittest.TestCase):
 
     def run_script(self, *args):
         env = dict(os.environ, ISSUE_STATUS_GH=str(self.gh))
-        return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True, env=env)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True, env=env
+        )
 
     def test_issue_without_commits_may_start(self):
         result = self.run_script("7")

@@ -3,6 +3,7 @@
 Reads standards/workflows.yml and standards/models.yml. Needs PyYAML.
 Python 3.8.
 """
+
 from pathlib import Path
 
 import yaml

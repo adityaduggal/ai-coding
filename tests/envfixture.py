@@ -1,4 +1,5 @@
 """A fake frappe app repo and bench, shared by the env check tests."""
+
 import json
 import subprocess
 import sys
@@ -8,8 +9,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib
 import gitignore  # noqa: E402
 
 VALUES = {
-    "SITE": "dev.local", "FRAPPE_MAJOR": "13", "PYTHON_VERSION": "3.8", "NODE_VERSION": "14.21",
-    "GH_REPO": "owner/app", "GIT_REMOTE": "upstream", "BASE_BRANCH": "version-13",
+    "SITE": "dev.local",
+    "FRAPPE_MAJOR": "13",
+    "PYTHON_VERSION": "3.8",
+    "NODE_VERSION": "14.21",
+    "GH_REPO": "owner/app",
+    "GIT_REMOTE": "upstream",
+    "BASE_BRANCH": "version-13",
 }
 MANIFEST = {
     "type": "frappe-app",
@@ -17,6 +23,8 @@ MANIFEST = {
     "protected_branches": ["version-13", "version-13-hotfix"],
     "requirements": {"prod": "requirements.txt", "dev": "requirements-dev.txt"},
 }
+
+
 def write_gitignore(repo):
     (Path(repo) / ".gitignore").write_text(gitignore.block())
 
@@ -24,7 +32,8 @@ def write_gitignore(repo):
 def pre_commit_config(*ids):
     """A .pre-commit-config.yaml that the real pre-commit accepts and installs offline."""
     return "repos:\n  - repo: local\n    hooks:\n" + "".join(
-        "      - id: %s\n        name: %s\n        entry: 'true'\n        language: system\n" % (i, i) for i in ids
+        "      - id: %s\n        name: %s\n        entry: 'true'\n        language: system\n" % (i, i)
+        for i in ids
     )
 
 
@@ -50,7 +59,9 @@ def build(base):
     (repo / "pkg").mkdir(parents=True)
     (repo / "pkg" / "hooks.py").write_text("")
     for args in (
-        ("init", "-q"), ("config", "user.email", "t@example.com"), ("config", "user.name", "t"),
+        ("init", "-q"),
+        ("config", "user.email", "t@example.com"),
+        ("config", "user.name", "t"),
         ("remote", "add", "upstream", "git@github.com:owner/app.git"),
     ):
         git(repo, *args)

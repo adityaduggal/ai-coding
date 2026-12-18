@@ -9,6 +9,7 @@ and exits 0 when it works, or when the repo has no SSH GitHub remote.
 --guide also prints the first-time setup steps (docs/developer/env-check.md).
 Python 3.8, no third-party dependencies.
 """
+
 import sys
 from pathlib import Path
 

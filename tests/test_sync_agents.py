@@ -23,7 +23,11 @@ class SyncAgentsTest(unittest.TestCase):
 
     def test_writes_one_agent_for_each_tier_with_the_model_from_models_yml(self):
         self.assertEqual(self.run_script().returncode, 0)
-        for tier, model in (("large", "claude-opus-5-5"), ("mid", "claude-sonnet-5-5"), ("small", "claude-haiku-5-5")):
+        for tier, model in (
+            ("large", "claude-opus-5-5"),
+            ("mid", "claude-sonnet-5-5"),
+            ("small", "claude-haiku-5-5"),
+        ):
             text = (self.dir / ("ai-%s.md" % tier)).read_text()
             self.assertIn("name: ai-%s\n" % tier, text)
             self.assertIn("model: %s\n" % model, text)

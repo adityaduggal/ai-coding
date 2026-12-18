@@ -5,8 +5,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 VARIABLES = [
-    "BENCH_PATH", "SITE", "FRAPPE_MAJOR", "PYTHON_VERSION",
-    "NODE_VERSION", "GH_REPO", "GIT_REMOTE", "BASE_BRANCH",
+    "BENCH_PATH",
+    "SITE",
+    "FRAPPE_MAJOR",
+    "PYTHON_VERSION",
+    "NODE_VERSION",
+    "GH_REPO",
+    "GIT_REMOTE",
+    "BASE_BRANCH",
 ]
 
 

@@ -29,7 +29,19 @@ class OpenDraftsGuardTest(unittest.TestCase):
         self.gh.write_text("#!/bin/sh\necho '%s'\n" % drafts_json)
         self.gh.chmod(0o755)
         env = dict(os.environ, PR_PREVIEW_GH=str(self.gh))
-        return subprocess.run([sys.executable, str(SCRIPT), "--check", "gh pr create --draft --title x", "--cwd", str(self.repo)], capture_output=True, text=True, env=env)
+        return subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--check",
+                "gh pr create --draft --title x",
+                "--cwd",
+                str(self.repo),
+            ],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
 
     def test_open_draft_gives_the_choice_message(self):
         result = self.guard('[{"number": 9, "title": "t", "headRefName": "feat/4-o"}]')

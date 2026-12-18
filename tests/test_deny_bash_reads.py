@@ -24,7 +24,16 @@ class DenyBashReadsTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stderr), (0, ""), command)
 
     def test_plain_reads_are_denied(self):
-        for command in ["cat a.txt", "head -20 a.txt", "tail -n 5 a.txt", "sed -n '1,20p' a.txt", "grep -rn foo src", "rg foo", "ls -la", "find . -name '*.py'"]:
+        for command in [
+            "cat a.txt",
+            "head -20 a.txt",
+            "tail -n 5 a.txt",
+            "sed -n '1,20p' a.txt",
+            "grep -rn foo src",
+            "rg foo",
+            "ls -la",
+            "find . -name '*.py'",
+        ]:
             self.assertDenied(command)
 
     def test_deny_message_names_bounded_grep_for_sessions_without_grep_tool(self):

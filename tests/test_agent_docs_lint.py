@@ -8,9 +8,7 @@ SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "agent-docs-lint.p
 
 
 def run(root, *args):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), str(root), *args], capture_output=True, text=True
-    )
+    return subprocess.run([sys.executable, str(SCRIPT), str(root), *args], capture_output=True, text=True)
 
 
 class AgentDocsLintTest(unittest.TestCase):
@@ -94,7 +92,7 @@ class SkillRulesTest(unittest.TestCase):
         for raw in (
             "description: >-\n  Builds things.\n  Use when you build.\n",
             "description: >\n  Use this skill whenever you build.\n",
-            "description: \"Use when you build: things.\"\n",
+            'description: "Use when you build: things."\n',
             "description: Builds things.\n  Use when you build.\n",
         ):
             with self.subTest(raw=raw):

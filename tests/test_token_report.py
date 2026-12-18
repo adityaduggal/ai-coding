@@ -11,7 +11,9 @@ SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "token-report.py"
 
 def skill(path, name, description, extra=""):
     path.mkdir(parents=True, exist_ok=True)
-    (path / "SKILL.md").write_text(f"---\nname: {name}\ndescription: {description}\n{extra}---\n\n" + "body " * 500)
+    (path / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: {description}\n{extra}---\n\n" + "body " * 500
+    )
 
 
 class TokenReportTest(unittest.TestCase):
@@ -31,7 +33,10 @@ class TokenReportTest(unittest.TestCase):
     def run_report(self, *args):
         env = dict(os.environ, HOME=str(self.home))
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), str(self.repo), "--json", *args], capture_output=True, text=True, env=env
+            [sys.executable, str(SCRIPT), str(self.repo), "--json", *args],
+            capture_output=True,
+            text=True,
+            env=env,
         )
         return result, (json.loads(result.stdout) if result.stdout.startswith("{") else None)
 
@@ -46,7 +51,9 @@ class TokenReportTest(unittest.TestCase):
         self.assertGreater(data["components"]["skills"], 10)
 
     def test_user_invoked_skill_counts_zero(self):
-        skill(self.repo / ".claude" / "skills" / "heavy", "heavy", "d" * 40, "disable-model-invocation: true\n")
+        skill(
+            self.repo / ".claude" / "skills" / "heavy", "heavy", "d" * 40, "disable-model-invocation: true\n"
+        )
         _, data = self.run_report("--repo-only")
         self.assertEqual(data["components"]["skills"], 0)
 
@@ -75,7 +82,9 @@ class TokenReportTest(unittest.TestCase):
                 }
             )
         )
-        (self.home / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"on@m": True, "off@m": True}}))
+        (self.home / ".claude" / "settings.json").write_text(
+            json.dumps({"enabledPlugins": {"on@m": True, "off@m": True}})
+        )
         (self.repo / ".claude").mkdir()
         (self.repo / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"off@m": False}}))
         _, data = self.run_report()

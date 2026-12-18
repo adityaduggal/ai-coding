@@ -27,7 +27,9 @@ class LinterGateTest(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k not in VALUES and k != "BENCH_PATH"}
         return subprocess.run(
             [sys.executable, str(SCRIPT), "--check-edit", str(self.repo / name), "--cwd", str(self.repo)],
-            capture_output=True, text=True, env=env,
+            capture_output=True,
+            text=True,
+            env=env,
         )
 
     def assert_allowed(self, name):
@@ -80,13 +82,33 @@ class LinterGateTest(unittest.TestCase):
         self.assert_denied("pkg/a.py")
 
     def test_exempt_files_are_editable(self):
-        for name in (".env", ".env.example", ".gitignore", ".nvmrc", "requirements.txt", "requirements-dev.txt", "LICENSE", ".eslintrc", ".eslintrc.json", ".prettierrc", "eslint.config.js"):
+        for name in (
+            ".env",
+            ".env.example",
+            ".gitignore",
+            ".nvmrc",
+            "requirements.txt",
+            "requirements-dev.txt",
+            "LICENSE",
+            ".eslintrc",
+            ".eslintrc.json",
+            ".prettierrc",
+            "eslint.config.js",
+        ):
             self.assert_allowed(name)
 
     def test_paths_outside_the_repo_are_not_gated(self):
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--check-edit", str(Path(self.tmp.name) / "x.html"), "--cwd", str(self.repo)],
-            capture_output=True, text=True,
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--check-edit",
+                str(Path(self.tmp.name) / "x.html"),
+                "--cwd",
+                str(self.repo),
+            ],
+            capture_output=True,
+            text=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout)
 

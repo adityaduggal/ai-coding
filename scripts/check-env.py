@@ -9,6 +9,7 @@ Usage:
 Prints one line per failure and exits 1. Prints nothing and exits 0 when
 every value matches. Python 3.8, no third-party dependencies.
 """
+
 import fnmatch
 import json
 import os
@@ -23,11 +24,19 @@ import env  # noqa: E402
 import gitignore  # noqa: E402
 
 REQUIRED = [
-    "BENCH_PATH", "SITE", "FRAPPE_MAJOR", "PYTHON_VERSION",
-    "NODE_VERSION", "GH_REPO", "GIT_REMOTE", "BASE_BRANCH",
+    "BENCH_PATH",
+    "SITE",
+    "FRAPPE_MAJOR",
+    "PYTHON_VERSION",
+    "NODE_VERSION",
+    "GH_REPO",
+    "GIT_REMOTE",
+    "BASE_BRANCH",
 ]
 TYPES = ("frappe-app", "tooling")
-ISSUE_BRANCH = re.compile(r"^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)/\d+-[a-z0-9][a-z0-9-]*$")
+ISSUE_BRANCH = re.compile(
+    r"^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)/\d+-[a-z0-9][a-z0-9-]*$"
+)
 KEY = re.compile(r"^\s*(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=", re.M)
 
 
@@ -62,7 +71,9 @@ def check_frappe_major(values, repo):
     if not found:
         return ["FRAPPE_MAJOR: cannot read frappe.__version__ in the bench"]
     if found.group(1) != values["FRAPPE_MAJOR"]:
-        return ["FRAPPE_MAJOR: .env says %s, the bench has frappe %s" % (values["FRAPPE_MAJOR"], found.group(1))]
+        return [
+            "FRAPPE_MAJOR: .env says %s, the bench has frappe %s" % (values["FRAPPE_MAJOR"], found.group(1))
+        ]
     return []
 
 
@@ -77,7 +88,10 @@ def check_python_version(values, repo):
     if not found:
         return ["PYTHON_VERSION: cannot run %s/env/bin/python --version" % values["BENCH_PATH"]]
     if not same_prefix(values["PYTHON_VERSION"], found.group(1)):
-        return ["PYTHON_VERSION: .env says %s, the bench python is %s" % (values["PYTHON_VERSION"], found.group(1))]
+        return [
+            "PYTHON_VERSION: .env says %s, the bench python is %s"
+            % (values["PYTHON_VERSION"], found.group(1))
+        ]
     return []
 
 
@@ -118,8 +132,13 @@ def check_base_branch(values, repo):
 
 
 CHECKS = [
-    check_site, check_frappe_major, check_python_version, check_node_version,
-    check_git_remote, check_gh_repo, check_base_branch,
+    check_site,
+    check_frappe_major,
+    check_python_version,
+    check_node_version,
+    check_git_remote,
+    check_gh_repo,
+    check_base_branch,
 ]
 # A wrong BENCH_PATH is reported once. The checks that read the bench are skipped.
 CHECKS_WITHOUT_BENCH = [check_node_version, check_git_remote, check_gh_repo, check_base_branch]
@@ -146,8 +165,13 @@ def read_manifest(repo):
     if "indent" in manifest and manifest["indent"] not in ("tab", "space", "per-file"):
         return None, "ai-coding.json: indent must be tab, space or per-file (docs/specs/indent-style.md)"
     requirements = manifest.get("requirements")
-    if kind == "frappe-app" and not (isinstance(requirements, dict) and requirements.get("prod") and requirements.get("dev")):
-        return None, "ai-coding.json: requirements needs a prod file and a dev file, for example requirements.txt and requirements-dev.txt"
+    if kind == "frappe-app" and not (
+        isinstance(requirements, dict) and requirements.get("prod") and requirements.get("dev")
+    ):
+        return (
+            None,
+            "ai-coding.json: requirements needs a prod file and a dev file, for example requirements.txt and requirements-dev.txt",
+        )
     return manifest, None
 
 
@@ -163,9 +187,15 @@ def check_branch(manifest, repo, allow_detached=False):
     if allow_detached and not branch:
         return []
     if any(fnmatch.fnmatch(branch, pattern) for pattern in manifest["protected_branches"]):
-        return ["branch %s is protected: make a gh issue, then branch <type>/<issue#>-<slug> from %s" % (branch, manifest["base_branch"])]
+        return [
+            "branch %s is protected: make a gh issue, then branch <type>/<issue#>-<slug> from %s"
+            % (branch, manifest["base_branch"])
+        ]
     if not ISSUE_BRANCH.match(branch):
-        return ["branch %s has no issue number: make a gh issue first, then branch <type>/<issue#>-<slug> (standards/GIT-STANDARDS.md)" % (branch or "(detached HEAD)")]
+        return [
+            "branch %s has no issue number: make a gh issue first, then branch <type>/<issue#>-<slug> (standards/GIT-STANDARDS.md)"
+            % (branch or "(detached HEAD)")
+        ]
     return []
 
 
@@ -175,7 +205,9 @@ def check_pre_commit(manifest, repo):
     path = run(["git", "rev-parse", "--git-path", "hooks/pre-commit"], repo)
     if path is None or not (Path(repo) / path).exists():
         if run(["git", "config", "--get", "core.hooksPath"], repo):
-            return ["pre-commit hook is not installed: core.hooksPath is set, so pre-commit install refuses to run. Run git config --local --unset-all core.hooksPath, then pre-commit install"]
+            return [
+                "pre-commit hook is not installed: core.hooksPath is set, so pre-commit install refuses to run. Run git config --local --unset-all core.hooksPath, then pre-commit install"
+            ]
         return ["pre-commit hook is not installed: run pre-commit install"]
     return []
 
@@ -186,14 +218,28 @@ def check_commitlint(manifest, repo):
     if not config.is_file() or "id: commitlint" not in config.read_text():
         return []
     # The hook reads <git dir>/COMMIT_EDITMSG and ignores --commit-msg-filename.
-    git_dir = subprocess.run(["git", "-C", str(repo), "rev-parse", "--absolute-git-dir"], capture_output=True, text=True).stdout.strip()
+    git_dir = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--absolute-git-dir"], capture_output=True, text=True
+    ).stdout.strip()
     message = Path(git_dir) / "COMMIT_EDITMSG"
     saved = message.read_text() if message.is_file() else None
     message.write_text("feat: env check (#1)\n")
     try:
         result = subprocess.run(
-            ["pre-commit", "run", "commitlint", "--hook-stage", "commit-msg", "--commit-msg-filename", str(message)],
-            cwd=repo, capture_output=True, text=True, timeout=120)
+            [
+                "pre-commit",
+                "run",
+                "commitlint",
+                "--hook-stage",
+                "commit-msg",
+                "--commit-msg-filename",
+                str(message),
+            ],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
     except (OSError, subprocess.TimeoutExpired) as error:
         return ["commitlint: cannot run the hook (%s): fix node and pre-commit" % error]
     finally:
@@ -205,7 +251,10 @@ def check_commitlint(manifest, repo):
         return []
     lines = [l.strip() for l in (result.stdout + result.stderr).splitlines() if "error" in l.lower()]
     detail = lines[0] if lines else "exit %d" % result.returncode
-    return ["commitlint: the hook fails on a valid message (%s). Fix it, then run pre-commit clean (docs/developer/env-check.md)" % detail]
+    return [
+        "commitlint: the hook fails on a valid message (%s). Fix it, then run pre-commit clean (docs/developer/env-check.md)"
+        % detail
+    ]
 
 
 def check_linters(manifest, repo):
@@ -219,14 +268,21 @@ def check_linters(manifest, repo):
     if not any(re.search(r"\bid:\s*%s\s*$" % re.escape(hook), text, re.M) for hook in ids):
         return []
     try:
-        result = subprocess.run(["pre-commit", "install-hooks"], cwd=repo, capture_output=True, text=True, timeout=120)
+        result = subprocess.run(
+            ["pre-commit", "install-hooks"], cwd=repo, capture_output=True, text=True, timeout=120
+        )
     except (OSError, subprocess.TimeoutExpired) as error:
         return ["linters: cannot run pre-commit install-hooks (%s): fix pre-commit, then run it" % error]
     if result.returncode == 0:
         return []
     lines = [l.strip() for l in (result.stdout + result.stderr).splitlines() if l.strip()]
-    detail = next((l for l in lines if "error" in l.lower()), lines[0] if lines else "exit %d" % result.returncode)
-    return ["linters: pre-commit install-hooks fails (%s). Fix .pre-commit-config.yaml or the network, then run pre-commit install-hooks" % detail]
+    detail = next(
+        (l for l in lines if "error" in l.lower()), lines[0] if lines else "exit %d" % result.returncode
+    )
+    return [
+        "linters: pre-commit install-hooks fails (%s). Fix .pre-commit-config.yaml or the network, then run pre-commit install-hooks"
+        % detail
+    ]
 
 
 def check_requirements(manifest, repo):
@@ -240,7 +296,10 @@ def check_requirements(manifest, repo):
 
 def check_manifest_base(values, manifest):
     if values["BASE_BRANCH"] != manifest["base_branch"]:
-        return ["BASE_BRANCH: .env says %s, ai-coding.json says %s" % (values["BASE_BRANCH"], manifest["base_branch"])]
+        return [
+            "BASE_BRANCH: .env says %s, ai-coding.json says %s"
+            % (values["BASE_BRANCH"], manifest["base_branch"])
+        ]
     return []
 
 
@@ -266,7 +325,13 @@ def failures(repo, allow_detached=False):
     manifest, error = read_manifest(repo)
     if error:
         return [error]
-    lines = check_branch(manifest, repo, allow_detached) + check_pre_commit(manifest, repo) + check_commitlint(manifest, repo) + check_linters(manifest, repo) + gitignore.failures(repo)
+    lines = (
+        check_branch(manifest, repo, allow_detached)
+        + check_pre_commit(manifest, repo)
+        + check_commitlint(manifest, repo)
+        + check_linters(manifest, repo)
+        + gitignore.failures(repo)
+    )
     if manifest["type"] == "frappe-app":
         lines += check_requirements(manifest, repo) + env_failures(repo, manifest)
     return lines

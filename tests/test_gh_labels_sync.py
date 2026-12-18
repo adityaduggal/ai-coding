@@ -29,9 +29,12 @@ def existing_names():
     names = []
     for chunk in EXISTING.replace("\n", " ").split("|"):
         names.append(chunk)
-    return " ".join(names).replace("good first issue", "good_first_issue").replace(
-        "help wanted", "help_wanted"
-    ).split()
+    return (
+        " ".join(names)
+        .replace("good first issue", "good_first_issue")
+        .replace("help wanted", "help_wanted")
+        .split()
+    )
 
 
 class LabelsSyncTest(unittest.TestCase):

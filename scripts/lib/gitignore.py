@@ -2,6 +2,7 @@
 
 The list is standards/gitignore.txt. Python 3.8, no third-party dependencies.
 """
+
 import subprocess
 from pathlib import Path
 
@@ -28,7 +29,8 @@ def tracked(repo):
     """Files in the git index that the list says to ignore."""
     result = subprocess.run(
         ["git", "-C", str(repo), "ls-files", "-ci", "--exclude-from=" + str(LIST)],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     return result.stdout.split("\n")[:-1] if result.returncode == 0 else []
 
@@ -39,7 +41,12 @@ def failures(repo):
     text = path.read_text() if path.is_file() else ""
     lines = []
     if apply(text) != text:
-        lines.append("gitignore: managed block missing or stale: run python3 %s/scripts/sync-gitignore.py %s" % (ROOT, repo))
+        lines.append(
+            "gitignore: managed block missing or stale: run python3 %s/scripts/sync-gitignore.py %s"
+            % (ROOT, repo)
+        )
     for name in tracked(repo):
-        lines.append("gitignore: %s is tracked, and must never be committed: run git rm --cached %s" % (name, name))
+        lines.append(
+            "gitignore: %s is tracked, and must never be committed: run git rm --cached %s" % (name, name)
+        )
     return lines

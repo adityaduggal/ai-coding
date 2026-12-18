@@ -3,6 +3,7 @@
 The rules live in standards/layers.json, so a new repo type or version source
 needs no code change. Python 3.8, no third-party dependencies.
 """
+
 import json
 import re
 import subprocess
@@ -23,7 +24,10 @@ read_env = env.load
 def current_branch(repo):
     try:
         return subprocess.run(
-            ["git", "-C", str(repo), "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True, check=True
+            ["git", "-C", str(repo), "symbolic-ref", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return ""
@@ -35,7 +39,12 @@ def detect_version(repo, rule, env):
     pattern = rule.get("branch_pattern")
     if pattern:
         # CI checks out a detached HEAD, so also try the PR base and the pushed branch.
-        for branch in (current_branch(repo), env.get("BASE_BRANCH", ""), env.get("GITHUB_BASE_REF", ""), env.get("GITHUB_REF_NAME", "")):
+        for branch in (
+            current_branch(repo),
+            env.get("BASE_BRANCH", ""),
+            env.get("GITHUB_BASE_REF", ""),
+            env.get("GITHUB_REF_NAME", ""),
+        ):
             match = re.match(pattern, branch)
             if match:
                 return match.group(1)

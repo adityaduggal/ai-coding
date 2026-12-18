@@ -22,6 +22,7 @@ Usage:
 
 Python 3.8, no third-party dependencies.
 """
+
 import argparse
 import importlib.util
 import json
@@ -100,7 +101,9 @@ def audit(root):
             total[key][0] += stats[key][0]
             total[key][1] += stats[key][1]
         total["reply"] += stats["reply"]
-        sessions.append({"session": path.stem, "reply_tokens": stats["reply"], "bash_read_tokens": stats["read"][1]})
+        sessions.append(
+            {"session": path.stem, "reply_tokens": stats["reply"], "bash_read_tokens": stats["read"][1]}
+        )
     total["sessions"] = len(sessions)
     return total, sessions
 
@@ -117,7 +120,11 @@ def main(argv):
         print(json.dumps({"total": total, "top_sessions": top}, indent=2))
         return 0
     print("sessions: %d" % total["sessions"])
-    for key, label in (("read", "Bash read/search/list calls"), ("other", "Bash other calls"), ("Read", "Read tool calls")):
+    for key, label in (
+        ("read", "Bash read/search/list calls"),
+        ("other", "Bash other calls"),
+        ("Read", "Read tool calls"),
+    ):
         print("%-30s %6d calls %10d tokens" % (label, *total[key]))
     print("%-30s %6s       %10d tokens" % ("reply text", "", total["reply"]))
     print("largest replies:")

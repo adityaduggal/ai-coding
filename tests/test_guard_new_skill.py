@@ -20,7 +20,11 @@ class NewSkillTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def edit(self, path):
-        return subprocess.run([sys.executable, str(SCRIPT), "--check-edit", str(path), "--cwd", str(self.repo)], capture_output=True, text=True)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), "--check-edit", str(path), "--cwd", str(self.repo)],
+            capture_output=True,
+            text=True,
+        )
 
     def test_new_skill_file_asks_and_names_the_search_script(self):
         result = self.edit(self.repo / "skills" / "new-one" / "SKILL.md")

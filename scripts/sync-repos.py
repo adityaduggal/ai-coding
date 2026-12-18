@@ -25,6 +25,7 @@ Usage:
 Exits 1 when a repo could not be updated. The hook always exits 0 and prints
 nothing when there is nothing to say. Python 3.8, no third-party dependencies.
 """
+
 import importlib.util
 import json
 import os
@@ -80,12 +81,26 @@ def sync_branch(name, path, base, remote, check):
     if behind == 0:
         return [], False, False
     if ahead:
-        return ["%s: local %s has diverged from %s (ahead %d, behind %d): not pulled" % (name, base, remote, ahead, behind)], True, False
+        return (
+            [
+                "%s: local %s has diverged from %s (ahead %d, behind %d): not pulled"
+                % (name, base, remote, ahead, behind)
+            ],
+            True,
+            False,
+        )
     current = git(path, "branch", "--show-current").stdout.strip()
     if current == base:
         exclude = [":(exclude).claude/settings.json"] if sync_settings.auto_applied(path) else []
         if git(path, "status", "--porcelain", "--untracked-files=no", "--", ".", *exclude).stdout.strip():
-            return ["%s: %s is %s behind %s; not pulled: uncommitted changes" % (name, base, commits(behind), remote)], True, False
+            return (
+                [
+                    "%s: %s is %s behind %s; not pulled: uncommitted changes"
+                    % (name, base, commits(behind), remote)
+                ],
+                True,
+                False,
+            )
         if check:
             return ["%s: would pull %s into %s" % (name, commits(behind), base)], False, False
         merged = git(path, "merge", "--ff-only", "-q", "FETCH_HEAD")
@@ -96,12 +111,28 @@ def sync_branch(name, path, base, remote, check):
         return ["%s: would update local %s (%s behind)" % (name, base, commits(behind))], False, False
     moved = git(path, "fetch", "-q", remote, "%s:%s" % (base, base))
     if moved.returncode != 0:
-        return ["%s: %s is %s behind %s; not updated: %s" % (name, base, commits(behind), remote, first_line(moved))], True, False
-    return ["%s: updated local %s (%s). Branch %s was not touched." % (name, base, commits(behind), current or "(detached)")], False, False
+        return (
+            [
+                "%s: %s is %s behind %s; not updated: %s"
+                % (name, base, commits(behind), remote, first_line(moved))
+            ],
+            True,
+            False,
+        )
+    return (
+        [
+            "%s: updated local %s (%s). Branch %s was not touched."
+            % (name, base, commits(behind), current or "(detached)")
+        ],
+        False,
+        False,
+    )
 
 
 def run_script(script, *args):
-    return subprocess.run([sys.executable, str(ROOT / "scripts" / script), *args], capture_output=True, text=True)
+    return subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / script), *args], capture_output=True, text=True
+    )
 
 
 def drift_lines(name, path):
@@ -120,7 +151,10 @@ def settings_lines(targets, check):
             lines.append("%s: settings not synced: %s" % (name, first_line(result)))
         lines += ["%s: %s" % (name, line.replace("sync-settings: ", "")) for line in changed]
         if target != "--global" and sync_settings.auto_applied(target):
-            lines.append("%s: %s/.claude/settings.json was updated by the sync and is not committed: commit it" % (name, target))
+            lines.append(
+                "%s: %s/.claude/settings.json was updated by the sync and is not committed: commit it"
+                % (name, target)
+            )
     return lines
 
 
@@ -175,8 +209,15 @@ def main(argv):
             print("sync-repos: error, skipped: %s" % error, file=sys.stderr)
             return 0
         if lines:
-            text = "Session start sync (ai-coding rules, scripts/sync-repos.py). Tell the user what was pulled and what needs their action:\n" + "\n".join("- " + line for line in lines)
-            print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}))
+            text = (
+                "Session start sync (ai-coding rules, scripts/sync-repos.py). Tell the user what was pulled and what needs their action:\n"
+                + "\n".join("- " + line for line in lines)
+            )
+            print(
+                json.dumps(
+                    {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}
+                )
+            )
         return 0
     lines, problems = sync_all("--check" in argv)
     for line in lines:

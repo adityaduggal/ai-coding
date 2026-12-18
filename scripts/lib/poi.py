@@ -3,6 +3,7 @@
 `gh poi` deletes the local branches whose pull request is merged, and their
 clean, unlocked worktrees (v0.18). Python 3.8, no third-party dependencies.
 """
+
 import subprocess
 
 INSTALL = "gh extension install seachicken/gh-poi"
@@ -23,5 +24,11 @@ def clean_command(check, path):
     A dirty worktree is not removed, by git or by gh poi. check is worktree-check.py."""
     if not check.auto_applied(path):
         return None
-    tracked = subprocess.run(["git", "-C", str(path), "ls-files", "--error-unmatch", ".claude/settings.json"], capture_output=True)
-    return "git -C %s checkout -- .claude/settings.json" % path if tracked.returncode == 0 else "rm %s/.claude/settings.json" % path
+    tracked = subprocess.run(
+        ["git", "-C", str(path), "ls-files", "--error-unmatch", ".claude/settings.json"], capture_output=True
+    )
+    return (
+        "git -C %s checkout -- .claude/settings.json" % path
+        if tracked.returncode == 0
+        else "rm %s/.claude/settings.json" % path
+    )

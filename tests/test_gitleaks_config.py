@@ -3,6 +3,7 @@
 Skipped when gitleaks is not installed (set GITLEAKS_BIN to use another path).
 Every ID is built at runtime, so no ID-like text is committed.
 """
+
 import os
 import shutil
 import subprocess
@@ -23,7 +24,12 @@ def digits(sep=" "):
 
 
 def leaks(text):
-    result = subprocess.run([BINARY, "stdin", "--config", str(CONFIG), "--no-banner", "--redact", "--log-level", "error"], input=text, capture_output=True, text=True)
+    result = subprocess.run(
+        [BINARY, "stdin", "--config", str(CONFIG), "--no-banner", "--redact", "--log-level", "error"],
+        input=text,
+        capture_output=True,
+        text=True,
+    )
     return result.returncode == 1
 
 
@@ -48,7 +54,14 @@ class GitleaksConfigTest(unittest.TestCase):
             self.assertTrue(leaks(text), text)
 
     def test_skips_text_that_is_not_an_id(self):
-        for text in ("order " + "1" * 12, "account 12345", "SHA ab12cd34", "ABCDE12345", "version 13.0.1", "ifsc code is required"):
+        for text in (
+            "order " + "1" * 12,
+            "account 12345",
+            "SHA ab12cd34",
+            "ABCDE12345",
+            "version 13.0.1",
+            "ifsc code is required",
+        ):
             self.assertFalse(leaks(text), text)
 
     def test_inline_allow_comment_skips_the_line(self):

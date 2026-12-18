@@ -4,6 +4,7 @@ Used by scripts/gh-ssh-check.py and the session hook scripts/env-prompt.py.
 Only a repo with an SSH GitHub remote is checked. Python 3.8, no dependencies.
 Set GH_SSH_CMD to use another ssh binary (for tests).
 """
+
 import os
 import re
 import subprocess
@@ -32,8 +33,16 @@ def diagnose(repo):
     if not uses_ssh(repo):
         return None
     command = [
-        os.environ.get("GH_SSH_CMD", "ssh"), "-v", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
-        "-o", "StrictHostKeyChecking=accept-new", "-T", "git@github.com",
+        os.environ.get("GH_SSH_CMD", "ssh"),
+        "-v",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=5",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        "-T",
+        "git@github.com",
     ]
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=20)
@@ -48,7 +57,10 @@ def diagnose(repo):
     key = offered.group(1) if offered else ""
     if "Permission denied" in text:
         if "Server accepts key" in text:
-            return "locked", "GitHub accepts the key %s, but it has a passphrase and is not loaded in ssh-agent" % key
+            return (
+                "locked",
+                "GitHub accepts the key %s, but it has a passphrase and is not loaded in ssh-agent" % key,
+            )
         if offered:
             return "not-on-account", "GitHub refused the key %s: it is not on your account" % key
         return "no-key", "no SSH key is set up for this machine (nothing was offered to GitHub)"
@@ -86,8 +98,9 @@ def guide(kind="no-key", key=""):
     if kind == "locked":
         sock = os.environ.get("SSH_AUTH_SOCK")
         load = (
-            "SSH_AUTH_SOCK=%s ssh-add %s" % (sock, key) if sock
-            else "eval \"$(ssh-agent -s)\" && ssh-add %s" % key
+            "SSH_AUTH_SOCK=%s ssh-add %s" % (sock, key)
+            if sock
+            else 'eval "$(ssh-agent -s)" && ssh-add %s' % key
         )
         return (
             "GitHub SSH: the key is on the account but locked. %s"
@@ -96,7 +109,7 @@ def guide(kind="no-key", key=""):
             "1. In a separate terminal (a normal WSL shell, not the Claude Code prompt) run: `%s`  "
             "It asks for the key passphrase once and loads the key into the agent that this session uses. "
             "(No agent in this session? The command starts one, but then start Claude Code from that same shell.)\n"
-            "2. `! ssh -T git@github.com`  Expect \"Hi <user>! You've successfully authenticated\".\n"
+            '2. `! ssh -T git@github.com`  Expect "Hi <user>! You\'ve successfully authenticated".\n'
             "3. `! python3 %s`  Prints nothing when SSH works.\n"
             "The agent forgets the key when WSL restarts: run step 1 again then." % (HAND_HOLD, load, CHECK)
         )
@@ -105,18 +118,18 @@ def guide(kind="no-key", key=""):
             "GitHub SSH: GitHub refused the key, so it is not on the account. %s"
             "1. `! gh auth refresh -h github.com -s admin:public_key`  Gives gh the scope to add a key. "
             "Opens a device-code page.\n"
-            "2. `! gh ssh-key add %s.pub --title \"<machine name>\"`  Uploads the public key.\n"
-            "3. `! ssh -T git@github.com`  Expect \"Hi <user>! You've successfully authenticated\".\n"
+            '2. `! gh ssh-key add %s.pub --title "<machine name>"`  Uploads the public key.\n'
+            '3. `! ssh -T git@github.com`  Expect "Hi <user>! You\'ve successfully authenticated".\n'
             "4. `! python3 %s`  Prints nothing when SSH works." % (HAND_HOLD, key, CHECK)
         )
     return (
         "GitHub SSH is not set up. %s"
         "Docs: %s\n"
-        "1. `! gh auth login -h github.com -p ssh`  Choose \"Generate a new SSH key\" and \"Login with a web browser\". "
+        '1. `! gh auth login -h github.com -p ssh`  Choose "Generate a new SSH key" and "Login with a web browser". '
         "gh makes the key and uploads it to the account. Use an empty passphrase on WSL, "
         "because no ssh-askpass is available in this session. A key with a passphrase must be loaded "
         "with `ssh-add <key>` first.\n"
-        "2. `! ssh -T git@github.com`  Expect \"Hi <user>! You've successfully authenticated\". "
+        '2. `! ssh -T git@github.com`  Expect "Hi <user>! You\'ve successfully authenticated". '
         "Answer yes if it asks to trust the host key.\n"
         "3. If step 2 times out, port 22 is blocked. Add this to ~/.ssh/config, then run step 2 again:\n"
         "   Host github.com\n     HostName ssh.github.com\n     Port 443\n     User git\n"

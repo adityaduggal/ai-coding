@@ -17,6 +17,7 @@ A backup is written to <file>.bak before the first change, unless git
 tracks the file. --check prints
 what would change and exits 1, without writing.
 """
+
 import json
 import os
 import shutil
@@ -40,7 +41,9 @@ def hook_commands(item):
 def same_command(a, b):
     """Treat /home/u/x and $HOME/x as the same command, so an old absolute path is replaced."""
     home = os.path.expanduser("~")
-    norm = lambda cmds: tuple(c.replace('"$HOME', '"' + home).replace("$HOME", home).replace('"', "") for c in cmds)
+    norm = lambda cmds: tuple(
+        c.replace('"$HOME', '"' + home).replace("$HOME", home).replace('"', "") for c in cmds
+    )
     return a is not None and b is not None and norm(a) == norm(b)
 
 
@@ -48,7 +51,9 @@ def merge_list(current, managed):
     result = list(current)
     for item in managed:
         key = hook_commands(item)
-        match = next((i for i, old in enumerate(result) if key and same_command(hook_commands(old), key)), None)
+        match = next(
+            (i for i, old in enumerate(result) if key and same_command(hook_commands(old), key)), None
+        )
         if match is not None:
             result[match] = item
         elif item not in result:
@@ -83,10 +88,16 @@ def layer_settings(names, section="layers"):
 def prune(current, retired):
     """Remove the retired list items. A retired hook entry matches by its commands."""
     if isinstance(current, dict) and isinstance(retired, dict):
-        return {key: prune(value, retired[key]) if key in retired else value for key, value in current.items()}
+        return {
+            key: prune(value, retired[key]) if key in retired else value for key, value in current.items()
+        }
     if isinstance(current, list) and isinstance(retired, list):
         keys = [hook_commands(item) for item in retired]
-        return [item for item in current if item not in retired and not any(key and same_command(hook_commands(item), key) for key in keys)]
+        return [
+            item
+            for item in current
+            if item not in retired and not any(key and same_command(hook_commands(item), key) for key in keys)
+        ]
     return current
 
 
@@ -106,7 +117,10 @@ def repo_layers(repo):
 def auto_applied(repo):
     """True when .claude/settings.json differs from HEAD only by what this script writes."""
     path = Path(repo) / ".claude" / "settings.json"
-    if not git(repo, "status", "--porcelain", "--", ".claude/settings.json").stdout.strip() or not path.is_file():
+    if (
+        not git(repo, "status", "--porcelain", "--", ".claude/settings.json").stdout.strip()
+        or not path.is_file()
+    ):
         return False
     head = git(repo, "show", "HEAD:.claude/settings.json")
     try:
@@ -117,7 +131,10 @@ def auto_applied(repo):
 
 
 def tracked(target):
-    return target.parent.is_dir() and git(target.parent, "ls-files", "--error-unmatch", target.name).returncode == 0
+    return (
+        target.parent.is_dir()
+        and git(target.parent, "ls-files", "--error-unmatch", target.name).returncode == 0
+    )
 
 
 def sync(target, names, check):

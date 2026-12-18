@@ -64,10 +64,17 @@ class EnvLoaderTest(unittest.TestCase):
     def test_linked_worktree_uses_the_main_checkout_env(self):
         main = self.repo / "main"
         main.mkdir()
-        for args in (["init", "-q"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"], ["commit", "-q", "--allow-empty", "-m", "i"]):
+        for args in (
+            ["init", "-q"],
+            ["config", "user.email", "t@example.com"],
+            ["config", "user.name", "t"],
+            ["commit", "-q", "--allow-empty", "-m", "i"],
+        ):
             subprocess.run(["git", *args], cwd=main, check=True, capture_output=True)
         linked = self.repo / "linked"
-        subprocess.run(["git", "worktree", "add", "-q", str(linked)], cwd=main, check=True, capture_output=True)
+        subprocess.run(
+            ["git", "worktree", "add", "-q", str(linked)], cwd=main, check=True, capture_output=True
+        )
         (main / ".env").write_text("SITE=from-main\n")
         os.environ.pop("SITE", None)
         self.assertEqual(env.env_file(linked), main / ".env")
@@ -84,7 +91,9 @@ class EnvLoaderTest(unittest.TestCase):
         clean = {k: v for k, v in os.environ.items() if k not in ("SITE", "BASE_BRANCH")}
         return subprocess.run(
             ["bash", "-c", f'. "{ENV_SH}" "{self.repo}" {names} && echo "$SITE"'],
-            capture_output=True, text=True, env=clean,
+            capture_output=True,
+            text=True,
+            env=clean,
         )
 
     def test_shell_loader_exports_values(self):

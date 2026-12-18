@@ -34,6 +34,7 @@ script prints those commands and the install command.
 
 Set WORKTREE_CHECK_GH to use another gh binary (for tests).
 """
+
 import importlib.util
 import json
 import os
@@ -61,12 +62,19 @@ def main(argv):
     worktrees = worktree_paths(repo)
     parked = manifest(repo).get("parked_branches") or {}
     has_poi = poi.installed(os.environ.get("WORKTREE_CHECK_GH", "gh"))
-    results = [(branch, "parked", f"parked ({parked[branch]})", []) if branch in parked else (branch, *advice(repo, branch, repos, worktrees, has_poi)) for branch in old_branches(repo)]
+    results = [
+        (branch, "parked", f"parked ({parked[branch]})", [])
+        if branch in parked
+        else (branch, *advice(repo, branch, repos, worktrees, has_poi))
+        for branch in old_branches(repo)
+    ]
     current = wc.git(repo, "branch", "--show-current")
     results = [r for r in results if not (r[0] == current and r[1] == "empty")]  # new work, nothing to finish
     results += remote_only_results(repo, repos, parked)
     for name in gone(repo, parked):
-        print(f"branch-check: warning: parked branch {name} is gone. Remove it from parked_branches in ai-coding.json.")
+        print(
+            f"branch-check: warning: parked branch {name} is gone. Remove it from parked_branches in ai-coding.json."
+        )
     for branch, _, problem, commands in results:
         print(f"{branch}: {problem}")
         for command in commands:
@@ -94,16 +102,32 @@ def advice(repo, branch, repos, worktrees, has_poi):
     if not prs:
         own = own_commits(repo, branch)
         if own == []:
-            return "empty", "no pull request and no commits of its own", cleanup(branch, worktrees, remotes_with(repo, branch))
+            return (
+                "empty",
+                "no pull request and no commits of its own",
+                cleanup(branch, worktrees, remotes_with(repo, branch)),
+            )
         return "stuck", "no pull request", pr_commands(repo, branch, own)
     open_prs = [pr for pr in prs if pr["state"] == "OPEN"]
     if open_prs:
         return "open", f"pull request #{open_prs[0]['number']} is open", ["# merge it on GitHub"]
     if not merged:
-        return "stuck", f"pull request #{prs[0]['number']} was closed without a merge", ["# decide: reopen it or delete the branch"]
+        return (
+            "stuck",
+            f"pull request #{prs[0]['number']} was closed without a merge",
+            ["# decide: reopen it or delete the branch"],
+        )
     if head not in {pr["headRefOid"] for pr in merged}:
-        return "stuck", "it has commits after the merge", pr_commands(repo, branch, own_commits(repo, branch, {pr["headRefOid"] for pr in merged}))
-    return "merged", f"pull request #{merged[0]['number']} is merged", cleanup(branch, worktrees, remotes_with(repo, branch), has_poi)
+        return (
+            "stuck",
+            "it has commits after the merge",
+            pr_commands(repo, branch, own_commits(repo, branch, {pr["headRefOid"] for pr in merged})),
+        )
+    return (
+        "merged",
+        f"pull request #{merged[0]['number']} is merged",
+        cleanup(branch, worktrees, remotes_with(repo, branch), has_poi),
+    )
 
 
 def manifest(repo):
@@ -115,7 +139,11 @@ def manifest(repo):
 def gone(repo, parked):
     """Parked branch names with no local branch and no <remote>/<name> ref."""
     remote = remote_lookup.remote_of(repo, "", manifest(repo).get("base_branch", ""))
-    refs = set(wc.git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads", f"refs/remotes/{remote}").split())
+    refs = set(
+        wc.git(
+            repo, "for-each-ref", "--format=%(refname:short)", "refs/heads", f"refs/remotes/{remote}"
+        ).split()
+    )
     return [name for name in parked if name not in refs and f"{remote}/{name}" not in refs]
 
 
@@ -124,7 +152,12 @@ def base_ref(repo):
     base = manifest(repo).get("base_branch")
     names = [base] if base else ["master", "main"]
     for ref in [ref for name in names for ref in (f"{remote_lookup.remote_of(repo, '', name)}/{name}", name)]:
-        if subprocess.run(["git", "-C", str(repo), "rev-parse", "--verify", "-q", ref], capture_output=True).returncode == 0:
+        if (
+            subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", "--verify", "-q", ref], capture_output=True
+            ).returncode
+            == 0
+        ):
             return ref
     return None
 
@@ -137,7 +170,14 @@ def own_commits(repo, branch, merged_heads=()):
     ref = base_ref(repo)
     if ref is None:
         return None
-    known = [h for h in merged_heads if subprocess.run(["git", "-C", str(repo), "cat-file", "-e", f"{h}^{{commit}}"], capture_output=True).returncode == 0]
+    known = [
+        h
+        for h in merged_heads
+        if subprocess.run(
+            ["git", "-C", str(repo), "cat-file", "-e", f"{h}^{{commit}}"], capture_output=True
+        ).returncode
+        == 0
+    ]
     exclude = [f"^{head}" for head in known]
     return wc.git(repo, "log", "--oneline", f"{ref}..{branch}", *exclude).splitlines()
 
@@ -145,7 +185,11 @@ def own_commits(repo, branch, merged_heads=()):
 def pr_commands(repo, branch, own):
     commands = [f"# not in the base branch: {line}" for line in own or []]
     remote = remote_lookup.remote_of(repo, branch, manifest(repo).get("base_branch", ""))
-    return commands + [f"git push -u {remote} {branch}", f"gh pr create --draft --head {branch}", "# or delete the branch if you do not need these commits"]
+    return commands + [
+        f"git push -u {remote} {branch}",
+        f"gh pr create --draft --head {branch}",
+        "# or delete the branch if you do not need these commits",
+    ]
 
 
 def cleanup(branch, worktrees, remotes, has_poi=False):
@@ -172,7 +216,9 @@ def remote_only_results(repo, repos, parked):
     """Remote branches with no local branch whose pull request is merged: delete them. Parked branches are skipped."""
     local = set(wc.git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads").split())
     results = []
-    for ref in wc.git(repo, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/remotes").splitlines():
+    for ref in wc.git(
+        repo, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/remotes"
+    ).splitlines():
         short, head = ref.split()
         remote, _, branch = short.partition("/")
         if not branch or branch == "HEAD" or branch in local or branch in parked or LONG_LIVED.match(branch):
@@ -181,7 +227,14 @@ def remote_only_results(repo, repos, parked):
         if not merged or head not in {pr["headRefOid"] for pr in merged}:
             continue
         if remote in remotes_with(repo, branch):
-            results.append((f"{short} (remote only)", "merged", f"pull request #{merged[0]['number']} is merged", [f"git push {remote} --delete {branch}"]))
+            results.append(
+                (
+                    f"{short} (remote only)",
+                    "merged",
+                    f"pull request #{merged[0]['number']} is merged",
+                    [f"git push {remote} --delete {branch}"],
+                )
+            )
     return results
 
 

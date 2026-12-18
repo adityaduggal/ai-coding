@@ -25,6 +25,7 @@ tools that have no Claude Code hooks.
 If the guard itself fails, it allows the action and prints the error on
 stderr, so a bug cannot lock the agent out.
 """
+
 import fnmatch
 import importlib.util
 import json
@@ -129,12 +130,16 @@ def segment_text(seg):
 
 
 def current_branch(cwd):
-    out = subprocess.run(["git", "-C", str(cwd), "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True)
+    out = subprocess.run(
+        ["git", "-C", str(cwd), "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True
+    )
     return out.stdout.strip()
 
 
 def repo_root(cwd):
-    out = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    out = subprocess.run(
+        ["git", "-C", str(cwd), "rev-parse", "--show-toplevel"], capture_output=True, text=True
+    )
     return Path(out.stdout.strip()) if out.returncode == 0 else Path(cwd)
 
 
@@ -148,7 +153,9 @@ def nearest_dir(path):
 
 def repo_of(path):
     """Root of the git repo that holds a path, or None when it is in no repo."""
-    out = subprocess.run(["git", "-C", str(nearest_dir(path)), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    out = subprocess.run(
+        ["git", "-C", str(nearest_dir(path)), "rev-parse", "--show-toplevel"], capture_output=True, text=True
+    )
     return Path(out.stdout.strip()) if out.returncode == 0 else None
 
 
@@ -178,7 +185,9 @@ def check_worktree_merged(seg, cwd):
     if not paths:
         return True
     path = (Path(cwd) / os.path.expanduser(paths[0])).resolve()
-    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "worktree-check.py"), str(path)], capture_output=True)
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "worktree-check.py"), str(path)], capture_output=True
+    )
     return result.returncode != 0
 
 
@@ -208,13 +217,26 @@ def check_no_pii(seg, cwd):
             path = Path(cwd) / os.path.expanduser(seg[seg.index(flag) + 1])
             if path.is_file():
                 texts.append(path.read_text(errors="replace"))
-    command = [binary, "stdin", "--config", str(ROOT / ".gitleaks.toml"), "--no-banner", "--redact", "--log-level", "error"]
-    return any(subprocess.run(command, input=text, capture_output=True, text=True).returncode == 1 for text in texts)
+    command = [
+        binary,
+        "stdin",
+        "--config",
+        str(ROOT / ".gitleaks.toml"),
+        "--no-banner",
+        "--redact",
+        "--log-level",
+        "error",
+    ]
+    return any(
+        subprocess.run(command, input=text, capture_output=True, text=True).returncode == 1 for text in texts
+    )
 
 
 def check_old_branches(seg, cwd):
     """Fire when branch-check.py finds an unfinished branch. If it cannot run, do not fire."""
-    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "branch-check.py"), str(cwd)], capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "branch-check.py"), str(cwd)], capture_output=True, text=True
+    )
     return result.returncode == 1
 
 
@@ -227,7 +249,20 @@ def check_open_drafts(seg, cwd):
 
 
 GIT_OPTION_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
-VALUE_FLAGS = {"-m", "-F", "-C", "-c", "--message", "--file", "--reuse-message", "--reedit-message", "--author", "--date", "--fixup", "--squash"}
+VALUE_FLAGS = {
+    "-m",
+    "-F",
+    "-C",
+    "-c",
+    "--message",
+    "--file",
+    "--reuse-message",
+    "--reedit-message",
+    "--author",
+    "--date",
+    "--fixup",
+    "--squash",
+}
 HOOKED = {"commit", "merge", "push", "am", "rebase"}
 
 
@@ -240,7 +275,7 @@ def git_subcommand(seg):
         elif seg[i].startswith("-"):
             i += 1
         else:
-            return seg[i], seg[i + 1:]
+            return seg[i], seg[i + 1 :]
     return None, []
 
 
@@ -316,7 +351,11 @@ def git_dir_option(seg, cwd):
 def bash_write_targets(seg, written):
     """Files that a segment writes: redirect targets, sed -i files and tee files."""
     targets = list(written)
-    if seg and seg[0] == "sed" and any(t == "--in-place" or re.match(r"^-[a-zA-Z]*i", t) for t in seg[1:] if t.startswith("-")):
+    if (
+        seg
+        and seg[0] == "sed"
+        and any(t == "--in-place" or re.match(r"^-[a-zA-Z]*i", t) for t in seg[1:] if t.startswith("-"))
+    ):
         files, scripted, skip = [], False, False
         for token in seg[1:]:
             if skip:
@@ -331,7 +370,9 @@ def bash_write_targets(seg, written):
     return [t for t in targets if not t.startswith("/dev/")]
 
 
-ASSIGNMENT = re.compile(r"""(?:^|[;&|\n]\s*)([A-Za-z_]\w*)=(\$\(\s*mktemp(?:\s+-\w+)*\s*\)|"[^"$()`]*(?:\$\{?\w+\}?[^"$()`]*)*"|[^\s;&|()`'"]*)""")
+ASSIGNMENT = re.compile(
+    r"""(?:^|[;&|\n]\s*)([A-Za-z_]\w*)=(\$\(\s*mktemp(?:\s+-\w+)*\s*\)|"[^"$()`]*(?:\$\{?\w+\}?[^"$()`]*)*"|[^\s;&|()`'"]*)"""
+)
 VARIABLE = re.compile(r"\$\{(\w+)\}|\$(\w+)")
 
 
@@ -359,7 +400,9 @@ def check_command(command, cwd):
     """
     hits, here, found = [], Path(cwd), variables(command)
     for raw in segments(command, keep_env=True):
-        hits += [rule for rule in load_rules(layers_of(here)) if rule.get("raw") and rule_fires(rule, raw, here)]
+        hits += [
+            rule for rule in load_rules(layers_of(here)) if rule.get("raw") and rule_fires(rule, raw, here)
+        ]
     for seg, written in parse(command):
         if seg and seg[0] == "cd" and len(seg) > 1:
             here = (here / os.path.expanduser(seg[1])).resolve()
@@ -380,7 +423,9 @@ def edit_env_failures(path, cwd):
     target = (Path(cwd) / target).resolve()
     if root != target and root not in target.parents:
         return []
-    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "check-env.py"), str(root)], capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "check-env.py"), str(root)], capture_output=True, text=True
+    )
     if result.returncode != 1:
         return []
     setup = "run python3 %s %s [--site SITE] to set the repo up" % (ROOT / "scripts" / "setup-repo.py", root)
@@ -399,13 +444,19 @@ def edit_linter_failures(path, cwd):
     ids = config["extensions"].get(target.suffix.lower())
     where = "%s files" % target.suffix if target.suffix else "file %s" % target.name
     if ids is None:
-        return ["no linter is defined for %s. Do not edit it: add a linter hook to .pre-commit-config.yaml and its extension to standards/linters.json" % where]
+        return [
+            "no linter is defined for %s. Do not edit it: add a linter hook to .pre-commit-config.yaml and its extension to standards/linters.json"
+            % where
+        ]
     if "builtin" in ids:
         return []
     precommit = root / ".pre-commit-config.yaml"
     text = precommit.read_text() if precommit.is_file() else ""
     if not any(re.search(r"\bid:\s*%s\s*$" % re.escape(hook), text, re.M) for hook in ids):
-        return ["no linter is defined for %s: .pre-commit-config.yaml needs a hook with id %s" % (where, " or ".join(ids))]
+        return [
+            "no linter is defined for %s: .pre-commit-config.yaml needs a hook with id %s"
+            % (where, " or ".join(ids))
+        ]
     return []
 
 
@@ -415,7 +466,11 @@ def edit_new_file(path, cwd):
     return [] if target.exists() else ["new file"]
 
 
-EDIT_CHECKS = {"env-check": edit_env_failures, "linter-defined": edit_linter_failures, "new-file": edit_new_file}
+EDIT_CHECKS = {
+    "env-check": edit_env_failures,
+    "linter-defined": edit_linter_failures,
+    "new-file": edit_new_file,
+}
 
 
 def edit_hits(path, cwd, only=None):
@@ -450,7 +505,11 @@ def first_in_session(hits, session):
         return hits
     store = Path(tempfile.gettempdir()) / "ai-coding-guard"
     name = re.sub(r"[^A-Za-z0-9_-]", "_", session)
-    markers = {r["id"]: store / f"{name}.{r['id']}" for r in hits if r.get("once_per_session") and r["action"] == "ask"}
+    markers = {
+        r["id"]: store / f"{name}.{r['id']}"
+        for r in hits
+        if r.get("once_per_session") and r["action"] == "ask"
+    }
     hits = [r for r in hits if r["id"] not in markers or not markers[r["id"]].exists()]
     if decide(hits)[0] == "ask":
         store.mkdir(exist_ok=True)
@@ -475,11 +534,16 @@ def run_tests():
                     if rule.get("tool") == "edit":
                         hit = bool(re.search(rule["path"], case))
                     else:
-                        hit = any(re.search(rule["match"], segment_text(seg)) for seg in segments(case, keep_env=bool(rule.get("raw"))))
+                        hit = any(
+                            re.search(rule["match"], segment_text(seg))
+                            for seg in segments(case, keep_env=bool(rule.get("raw")))
+                        )
                     if hit != (expect != "allow"):
                         failures.append(f"{layer}/{rule['id']}: expected {expect} for {case!r}")
                     if expect in ("deny", "ask") and expect != rule["action"]:
-                        failures.append(f"{layer}/{rule['id']}: test says {expect}, rule action is {rule['action']}")
+                        failures.append(
+                            f"{layer}/{rule['id']}: test says {expect}, rule action is {rule['action']}"
+                        )
     for failure in failures:
         print(f"guard: FAIL {failure}")
     print(f"guard: {count - len(failures)}/{count} tests passed")
@@ -498,7 +562,17 @@ def hook():
     else:
         return 0
     if action != "allow":
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": action, "permissionDecisionReason": reason}}))
+        print(
+            json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PreToolUse",
+                        "permissionDecision": action,
+                        "permissionDecisionReason": reason,
+                    }
+                }
+            )
+        )
     return 0
 
 

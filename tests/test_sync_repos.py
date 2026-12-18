@@ -22,7 +22,12 @@ class SyncReposTest(unittest.TestCase):
         self.config = self.base / "repos.json"
         # global settings already in sync, so only the repo under test speaks
         env = dict(os.environ, CLAUDE_CONFIG_DIR=str(self.base / "claude"))
-        subprocess.run([sys.executable, str(ROOT / "scripts" / "sync-settings.py"), "--global"], env=env, check=True, capture_output=True)
+        subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "sync-settings.py"), "--global"],
+            env=env,
+            check=True,
+            capture_output=True,
+        )
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -33,7 +38,11 @@ class SyncReposTest(unittest.TestCase):
         clone = self.base / name
         subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
         subprocess.run(["git", "clone", "-q", str(remote), str(clone)], check=True, capture_output=True)
-        for args in (("config", "user.email", "t@example.com"), ("config", "user.name", "t"), ("checkout", "-q", "-b", BASE)):
+        for args in (
+            ("config", "user.email", "t@example.com"),
+            ("config", "user.name", "t"),
+            ("checkout", "-q", "-b", BASE),
+        ):
             git(clone, *args)
         (clone / "a.txt").write_text("1\n")
         if dependent:
@@ -50,8 +59,16 @@ class SyncReposTest(unittest.TestCase):
     def push_upstream_commit(self, clone, name="two"):
         """Another clone pushes a commit to the remote."""
         other = self.base / ("other-" + clone.name)
-        subprocess.run(["git", "clone", "-q", str(self.base / (clone.name + ".git")), str(other)], check=True, capture_output=True)
-        for args in (("config", "user.email", "t@example.com"), ("config", "user.name", "t"), ("checkout", "-q", BASE)):
+        subprocess.run(
+            ["git", "clone", "-q", str(self.base / (clone.name + ".git")), str(other)],
+            check=True,
+            capture_output=True,
+        )
+        for args in (
+            ("config", "user.email", "t@example.com"),
+            ("config", "user.name", "t"),
+            ("checkout", "-q", BASE),
+        ):
             git(other, *args)
         (other / (name + ".txt")).write_text("x\n")
         git(other, "add", ".")
@@ -59,8 +76,15 @@ class SyncReposTest(unittest.TestCase):
         git(other, "push", "-q", "origin", BASE)
 
     def run_sync(self, *args, stdin=None):
-        env = dict(os.environ, SYNC_REPOS_CONFIG=str(self.config), GH_SSH_CMD="/nonexistent", CLAUDE_CONFIG_DIR=str(self.base / "claude"))
-        return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=env, input=stdin)
+        env = dict(
+            os.environ,
+            SYNC_REPOS_CONFIG=str(self.config),
+            GH_SSH_CMD="/nonexistent",
+            CLAUDE_CONFIG_DIR=str(self.base / "claude"),
+        )
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=env, input=stdin
+        )
 
     def test_clean_repo_on_base_is_fast_forwarded(self):
         clone = self.make("ai-coding")
@@ -153,7 +177,9 @@ class SyncReposTest(unittest.TestCase):
         """An app clone with old settings committed, pushed to the remote."""
         clone = self.make("rigpl-erpnext", dependent=True)
         (clone / ".claude").mkdir()
-        (clone / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"ask": ["Bash(git commit *)", "Bash(mine *)"]}}))
+        (clone / ".claude" / "settings.json").write_text(
+            json.dumps({"permissions": {"ask": ["Bash(git commit *)", "Bash(mine *)"]}})
+        )
         git(clone, "add", ".claude")
         git(clone, "commit", "-q", "-m", "settings")
         git(clone, "push", "-q", "origin", BASE)

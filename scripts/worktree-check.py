@@ -21,6 +21,7 @@ Usage:
 Prints "safe to remove" and exits 0, or prints one line per problem and
 exits 1. Set WORKTREE_CHECK_GH to use another gh binary (for tests).
 """
+
 import importlib.util
 import json
 import os
@@ -31,11 +32,15 @@ from pathlib import Path
 
 
 def git(path, *args):
-    return subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(
+        ["git", "-C", str(path), *args], capture_output=True, text=True, check=True
+    ).stdout.strip()
 
 
 def auto_applied(path):
-    spec = importlib.util.spec_from_file_location("sync_settings", Path(__file__).resolve().parent / "sync-settings.py")
+    spec = importlib.util.spec_from_file_location(
+        "sync_settings", Path(__file__).resolve().parent / "sync-settings.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.auto_applied(path)
@@ -57,7 +62,19 @@ def github_repos(path):
 def pull_requests(repo, branch):
     gh = os.environ.get("WORKTREE_CHECK_GH", "gh")
     out = subprocess.run(
-        [gh, "pr", "list", "-R", repo, "--head", branch, "--state", "all", "--json", "number,state,headRefOid"],
+        [
+            gh,
+            "pr",
+            "list",
+            "-R",
+            repo,
+            "--head",
+            branch,
+            "--state",
+            "all",
+            "--json",
+            "number,state,headRefOid",
+        ],
         capture_output=True,
         text=True,
         check=True,

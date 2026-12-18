@@ -31,7 +31,8 @@ class SetupRepoTest(unittest.TestCase):
         (self.repo / "requirements.txt").write_text("frappe\n")
         git(self.repo, "init", "-q")
         for args in (
-            ("config", "user.email", "t@example.com"), ("config", "user.name", "t"),
+            ("config", "user.email", "t@example.com"),
+            ("config", "user.name", "t"),
             ("remote", "add", "upstream", "git@github.com:owner/app.git"),
         ):
             git(self.repo, *args)
@@ -51,7 +52,9 @@ class SetupRepoTest(unittest.TestCase):
         return env
 
     def run_script(self, script, *args):
-        return subprocess.run([sys.executable, str(script), *map(str, args)], capture_output=True, text=True, env=self.env())
+        return subprocess.run(
+            [sys.executable, str(script), *map(str, args)], capture_output=True, text=True, env=self.env()
+        )
 
     def test_init_takes_site_and_writes_nvmrc(self):
         result = self.run_script(SYNC, self.repo, "--init", "--site", "dev-rb-v12")
@@ -109,7 +112,9 @@ class SetupRepoTest(unittest.TestCase):
         nvm = Path(self.tmp.name) / "nvm"
         nvm.mkdir()
         # fake nvm: `which` succeeds after `install` ran
-        (nvm / "nvm.sh").write_text('nvm() { if [ "$1" = which ]; then [ -f "$NVM_DIR/done" ]; else touch "$NVM_DIR/done"; fi; }\n')
+        (nvm / "nvm.sh").write_text(
+            'nvm() { if [ "$1" = which ]; then [ -f "$NVM_DIR/done" ]; else touch "$NVM_DIR/done"; fi; }\n'
+        )
         (self.repo / ".nvmrc").write_text("14.21\n")
         spec = importlib.util.spec_from_file_location("setup_repo", SETUP)
         module = importlib.util.module_from_spec(spec)
@@ -175,15 +180,20 @@ class SetupRepoTest(unittest.TestCase):
         git(root, "add", ".")
         git(root, "commit", "-q", "-m", "workflow")
         git(root, "update-ref", "refs/remotes/origin/master", "HEAD")
-        head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        head = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True
+        ).stdout.strip()
         self.assertEqual(setup.pin_sha(root), head)
 
     def test_guard_allows_setup_files_and_names_the_command(self):
         def guard(path):
             return subprocess.run(
                 [sys.executable, str(GUARD), "--check-edit", str(self.repo / path), "--cwd", str(self.repo)],
-                capture_output=True, text=True, env=self.env(),
+                capture_output=True,
+                text=True,
+                env=self.env(),
             )
+
         for name in (".nvmrc", ".pre-commit-config.yaml", "requirements-dev.txt", "ai-coding.json"):
             self.assertEqual(guard(name).returncode, 0, name)
         denied = guard("pkg/a.py")

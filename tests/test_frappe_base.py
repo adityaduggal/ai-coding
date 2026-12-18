@@ -5,7 +5,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = ROOT / "standards" / "frappe" / "base"
-spec = importlib.util.spec_from_file_location("update_frappe_base", ROOT / "scripts" / "update-frappe-base.py")
+spec = importlib.util.spec_from_file_location(
+    "update_frappe_base", ROOT / "scripts" / "update-frappe-base.py"
+)
 updater = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(updater)
 
@@ -47,7 +49,9 @@ class UpdaterTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             updater.update(Path(tmp), SHA, FakeFrappe())
             names = {p.name for p in Path(tmp).iterdir()}
-            self.assertEqual(names, {".pre-commit-config.yaml", "ruff.toml", ".editorconfig", ".eslintrc", "SOURCE.md"})
+            self.assertEqual(
+                names, {".pre-commit-config.yaml", "ruff.toml", ".editorconfig", ".eslintrc", "SOURCE.md"}
+            )
             self.assertEqual(updater.verify(Path(tmp)), [])
 
     def test_verify_finds_a_hand_edit(self):
@@ -71,7 +75,13 @@ class CommittedBaseTest(unittest.TestCase):
 
     def test_config_lists_the_five_repos(self):
         text = (BASE / ".pre-commit-config.yaml").read_text()
-        for repo in ("pre-commit-hooks", "ruff-pre-commit", "mirrors-prettier", "mirrors-eslint", "commitlint-pre-commit-hook"):
+        for repo in (
+            "pre-commit-hooks",
+            "ruff-pre-commit",
+            "mirrors-prettier",
+            "mirrors-eslint",
+            "commitlint-pre-commit-hook",
+        ):
             self.assertIn(f"/{repo}", text)
 
     def test_ruff_keeps_tab_indent(self):

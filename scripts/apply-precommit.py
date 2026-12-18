@@ -11,6 +11,7 @@ Files written: .pre-commit-config.yaml, .editorconfig, .eslintrc, .gitleaks.toml
 and the [tool.ruff*] sections of pyproject.toml. Output depends only on base,
 overlay and .env, so a second run changes nothing.
 """
+
 import json
 import re
 import sys
@@ -66,7 +67,9 @@ def build(app, root=ROOT, pin=LOOKUP):
     files = {name: (BASE / name).read_text() for name in COPIED}
     files[".gitleaks.toml"] = (root / ".gitleaks.toml").read_text()
     files[".pre-commit-config.yaml"] = precommit(
-        (BASE / ".pre-commit-config.yaml").read_text(), values["BASE_BRANCH"], overlay.get("precommit", {}),
+        (BASE / ".pre-commit-config.yaml").read_text(),
+        values["BASE_BRANCH"],
+        overlay.get("precommit", {}),
         hook_rev(app, root) if pin is LOOKUP else pin,
     )
     ruff = ruff_sections((BASE / "ruff.toml").read_text(), overlay.get("ruff", {}))
@@ -120,7 +123,12 @@ def ruff_sections(text, overlay):
     extra = [code for code in overlay.get("extend-ignore", []) if f'"{code}"' not in text]
     if extra:
         lines = "".join(f'    "{code}", # overlay\n' for code in extra)
-        text = re.sub(r"(?m)^(ignore = \[\n(?:    .*\n)*?)(\]\n)", lambda m: m.group(1) + lines + m.group(2), text, count=1)
+        text = re.sub(
+            r"(?m)^(ignore = \[\n(?:    .*\n)*?)(\]\n)",
+            lambda m: m.group(1) + lines + m.group(2),
+            text,
+            count=1,
+        )
     return text
 
 
@@ -133,7 +141,9 @@ def merge_ruff(pyproject, ruff):
 
 
 def differing(app, files):
-    return [name for name, text in files.items() if not (app / name).is_file() or (app / name).read_text() != text]
+    return [
+        name for name, text in files.items() if not (app / name).is_file() or (app / name).read_text() != text
+    ]
 
 
 def main(argv):

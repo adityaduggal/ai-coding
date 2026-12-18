@@ -13,6 +13,7 @@ it twice gives the same result: it updates the ruleset with the same name.
 Env: RULESET_FILE  ruleset template, default standards/ruleset.json next to this script.
 Python 3.8, no third-party dependencies.
 """
+
 import json
 import os
 import subprocess

@@ -25,6 +25,7 @@ Usage:
 Exits 0 when all checks hold and 1 when one fails. No third-party dependencies,
 Python 3.8 or later.
 """
+
 import argparse
 import re
 import sys
@@ -78,7 +79,9 @@ def skill_failures(skill, max_lines):
 
 
 def main(argv):
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--max-lines", type=int, default=80)
     parser.add_argument("--max-chars", type=int)
@@ -118,7 +121,9 @@ def main(argv):
     for failure in failures:
         print(f"agent-docs-lint: {failure}")
     if failures:
-        print("Fix each line. Over a size cap: move content to rules/, standards/ or docs/ and leave a pointer.")
+        print(
+            "Fix each line. Over a size cap: move content to rules/, standards/ or docs/ and leave a pointer."
+        )
         return 1
     print("agent-docs-lint: OK")
     return 0

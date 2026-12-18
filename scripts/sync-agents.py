@@ -18,6 +18,7 @@ Usage:
 
 Set SYNC_AGENTS_DIR to use another directory (for tests). Needs PyYAML, Python 3.8.
 """
+
 import os
 import sys
 from pathlib import Path
@@ -47,12 +48,19 @@ def target_dir():
 
 def wanted():
     """File name to content, for the three tiers."""
-    return {"ai-%s.md" % tier: TEMPLATE.format(tier=tier, model=workflows.model_for_tier(tier, PROVIDER)) for tier in TIERS}
+    return {
+        "ai-%s.md" % tier: TEMPLATE.format(tier=tier, model=workflows.model_for_tier(tier, PROVIDER))
+        for tier in TIERS
+    }
 
 
 def stale(directory):
     """Names of the files that are missing or differ."""
-    return [name for name, text in wanted().items() if not (directory / name).is_file() or (directory / name).read_text() != text]
+    return [
+        name
+        for name, text in wanted().items()
+        if not (directory / name).is_file() or (directory / name).read_text() != text
+    ]
 
 
 def main(argv):

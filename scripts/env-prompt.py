@@ -18,6 +18,7 @@ which every repo type gets. Silent when all is well.
 If the hook itself fails, it prints nothing and exits 0.
 Python 3.8, no third-party dependencies. See docs/developer/env-check.md.
 """
+
 import hashlib
 import importlib.util
 import json
@@ -60,12 +61,19 @@ def sync_failures(repo):
     """Settings, skills and agent docs checks that ai-coding controls. The user fixes them before work."""
     lines = []
     if script_drifts("sync-settings.py", repo):
-        lines.append("Claude settings differ from standards/claude-settings.json: `%s`" % script_line("sync-settings.py", repo))
+        lines.append(
+            "Claude settings differ from standards/claude-settings.json: `%s`"
+            % script_line("sync-settings.py", repo)
+        )
     if script_drifts("sync-skills.py", repo):
         lines.append("skills are not linked for this repo: `%s`" % script_line("sync-skills.py", repo))
     lint = run([sys.executable, str(ROOT / "scripts" / "agent-docs-lint.py"), str(repo)])
     if lint and lint.returncode == 1:
-        lines += ["agent docs: " + line for line in lint.stdout.strip().splitlines() if line.strip() and "warning (vendored)" not in line]
+        lines += [
+            "agent docs: " + line
+            for line in lint.stdout.strip().splitlines()
+            if line.strip() and "warning (vendored)" not in line
+        ]
     return lines
 
 
@@ -95,7 +103,10 @@ def cleanup_hints(repo):
     hints = []
     setting = run([gh, "api", "repos/%s" % slug, "--jq", ".delete_branch_on_merge"])
     if setting and setting.returncode == 0 and setting.stdout.strip() == "false":
-        hints.append("merged branches are not deleted on GitHub: `gh api -X PATCH repos/%s -F delete_branch_on_merge=true`" % slug)
+        hints.append(
+            "merged branches are not deleted on GitHub: `gh api -X PATCH repos/%s -F delete_branch_on_merge=true`"
+            % slug
+        )
     return hints + poi_hints()
 
 
@@ -106,7 +117,9 @@ def poi_hints():
         return []
     extensions = run([gh, "extension", "list"])
     if extensions and extensions.returncode == 0 and "gh-poi" not in extensions.stdout:
-        return ["gh poi (deletes local branches whose PR is merged, never the others) is not installed: `gh extension install seachicken/gh-poi`"]
+        return [
+            "gh poi (deletes local branches whose PR is merged, never the others) is not installed: `gh extension install seachicken/gh-poi`"
+        ]
     return []
 
 
@@ -150,7 +163,13 @@ def setup_steps(repo):
         "4. `%s`  links the skills for this repo.\n"
         "5. `pre-commit install`\n"
         "6. `%s`  prints nothing when all is right."
-        % (script("env-sync.py", "--init"), script("env-sync.py"), script("sync-settings.py"), script("sync-skills.py"), script("check-env.py"))
+        % (
+            script("env-sync.py", "--init"),
+            script("env-sync.py"),
+            script("sync-settings.py"),
+            script("sync-skills.py"),
+            script("check-env.py"),
+        )
     )
 
 
@@ -166,14 +185,19 @@ def message(repo, session):
             parts.append(setup_steps(repo))
     fix_first = sync_failures(repo)
     if fix_first:
-        parts.append("Fix before work (ai-coding controls these). Give the user the commands:\n" + "\n".join("- " + line for line in fix_first))
+        parts.append(
+            "Fix before work (ai-coding controls these). Give the user the commands:\n"
+            + "\n".join("- " + line for line in fix_first)
+        )
     if first_time(session, repo):
         ssh = ghssh.diagnose(repo)
         if ssh:
             parts.append("GitHub SSH problem: %s.\n%s" % (ssh[1], ghssh.guide(ssh[0], ghssh.key_of(ssh[1]))))
         hints = optional_hints(repo)
         if hints:
-            parts.append("Optional, for the user to run if wanted:\n" + "\n".join("- " + hint for hint in hints))
+            parts.append(
+                "Optional, for the user to run if wanted:\n" + "\n".join("- " + hint for hint in hints)
+            )
     return "\n\n".join(parts)
 
 
@@ -185,11 +209,19 @@ def main():
     repo = Path(out.stdout.strip())
     if not {"frappe-app", "tooling"} & set(layers.resolve(repo)):
         hints = poi_hints() if first_time(data.get("session_id", ""), repo) else []
-        text = "Optional, for the user to run if wanted:\n" + "\n".join("- " + hint for hint in hints) if hints else ""
+        text = (
+            "Optional, for the user to run if wanted:\n" + "\n".join("- " + hint for hint in hints)
+            if hints
+            else ""
+        )
     else:
         text = message(repo, data.get("session_id", ""))
     if text:
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}))
+        print(
+            json.dumps(
+                {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}
+            )
+        )
     return 0
 
 

@@ -1,4 +1,5 @@
 """Run the shell of .github/workflows/open-pr.yml against a temp repo and a fake gh."""
+
 import os
 import subprocess
 import tempfile
@@ -32,7 +33,12 @@ class OpenPrWorkflowTest(unittest.TestCase):
         base = Path(self.tmp.name)
         self.repo = base / "repo"
         self.repo.mkdir()
-        for args in (("init", "-q"), ("symbolic-ref", "HEAD", "refs/heads/main"), ("config", "user.email", "t@e.c"), ("config", "user.name", "t")):
+        for args in (
+            ("init", "-q"),
+            ("symbolic-ref", "HEAD", "refs/heads/main"),
+            ("config", "user.email", "t@e.c"),
+            ("config", "user.name", "t"),
+        ):
             git(self.repo, *args)
         (self.repo / ".github").mkdir()
         (self.repo / ".github" / "pull_request_template.md").write_text(TEMPLATE)
@@ -62,7 +68,9 @@ class OpenPrWorkflowTest(unittest.TestCase):
             PATH=f"{Path(self.tmp.name) / 'bin'}:{os.environ['PATH']}",
             GHLOG=str(self.log), RUNNER_TEMP=self.tmp.name, BRANCH=branch, BASE="main", PRS=prs, DRAFTS=drafts, GITHUB_ACTOR="me",
         )  # fmt: skip
-        result = subprocess.run(["bash", "-e", str(self.script)], cwd=self.repo, env=env, capture_output=True, text=True)
+        result = subprocess.run(
+            ["bash", "-e", str(self.script)], cwd=self.repo, env=env, capture_output=True, text=True
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         return self.log.read_text()
 

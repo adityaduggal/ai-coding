@@ -56,13 +56,16 @@ class FinishCommandsTest(unittest.TestCase):
             "'api repos/%s') %s ;;\n"
             "api*) echo '%s' ;;\n"
             "*'-R %s '*) cat %s ;;\n"
-            "*) echo '[]' ;;\nesac\n" % (base / "ext", base_repo, view, json.dumps(other), base_repo, base / "prs.json")
+            "*) echo '[]' ;;\nesac\n"
+            % (base / "ext", base_repo, view, json.dumps(other), base_repo, base / "prs.json")
         )
         self.fake_gh.chmod(0o755)
 
     def run_script(self, branch="feat/1-x"):
         env = dict(os.environ, WORKTREE_CHECK_GH=str(self.fake_gh))
-        return subprocess.run([sys.executable, str(SCRIPT), branch], cwd=self.wt, capture_output=True, text=True, env=env)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), branch], cwd=self.wt, capture_output=True, text=True, env=env
+        )
 
     def commands(self, out):
         return [line for line in out.splitlines() if line and not line.startswith("#")]
@@ -89,7 +92,15 @@ class FinishCommandsTest(unittest.TestCase):
 
     def test_test_mode_prints_the_local_test_commands(self):
         folder = "demo/demo/doctype/item_x/"
-        self.app_branch([folder + "item_x.json", folder + "item_x.py", folder + "test_item_x.py", "demo/public/js/a.js", "demo/demo/report/sales_y/sales_y.js"])
+        self.app_branch(
+            [
+                folder + "item_x.json",
+                folder + "item_x.py",
+                folder + "test_item_x.py",
+                "demo/public/js/a.js",
+                "demo/demo/report/sales_y/sales_y.js",
+            ]
+        )
         result = self.run_test_mode()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
@@ -126,7 +137,12 @@ class FinishCommandsTest(unittest.TestCase):
         self.assertIn("--module demo.tests.test_api ", self.run_test_mode().stdout)
 
     def test_test_mode_migrates_for_hooks_fixtures_and_app_json(self):
-        for name in ("demo/hooks.py", "demo/fixtures/role.csv", "fixtures/role.json", "demo/demo/custom/item.json"):
+        for name in (
+            "demo/hooks.py",
+            "demo/fixtures/role.csv",
+            "fixtures/role.json",
+            "demo/demo/custom/item.json",
+        ):
             with self.subTest(name=name):
                 self.tearDown()
                 self.setUp()
@@ -193,7 +209,12 @@ class FinishCommandsTest(unittest.TestCase):
         out = self.run_script().stdout
         self.assertEqual(
             self.commands(out),
-            ["cd %s" % self.repo, "gh pr ready 7 && gh pr merge 7 --squash --auto", "gh poi", "git fetch --prune && git pull"],
+            [
+                "cd %s" % self.repo,
+                "gh pr ready 7 && gh pr merge 7 --squash --auto",
+                "gh poi",
+                "git fetch --prune && git pull",
+            ],
         )
 
     def test_the_next_commands_wait_for_the_merge_and_the_session(self):
@@ -207,7 +228,14 @@ class FinishCommandsTest(unittest.TestCase):
 
     def test_with_gh_poi_the_lock_notice_stays(self):
         self.set_gh(poi=True)
-        git(self.repo, "worktree", "lock", "--reason", "claude session feat/1-x (pid 4242 start 1)", str(self.wt))
+        git(
+            self.repo,
+            "worktree",
+            "lock",
+            "--reason",
+            "claude session feat/1-x (pid 4242 start 1)",
+            str(self.wt),
+        )
         self.assertIn("git worktree unlock %s" % self.wt, self.run_script().stdout)
 
     def test_remote_delete_only_when_github_keeps_the_branch(self):
@@ -255,7 +283,11 @@ class FinishCommandsTest(unittest.TestCase):
         (self.wt / "hooks.py").write_text("")
         git(self.wt, "add", "hooks.py")
         git(self.wt, "commit", "-q", "-m", "app")
-        subprocess.run([sys.executable, str(SCRIPT.parent / "sync-settings.py"), str(self.wt)], check=True, capture_output=True)
+        subprocess.run(
+            [sys.executable, str(SCRIPT.parent / "sync-settings.py"), str(self.wt)],
+            check=True,
+            capture_output=True,
+        )
         out = self.run_script().stdout
         self.assertLess(out.index("rm %s/.claude/settings.json" % self.wt), out.index("git worktree remove"))
         self.assertNotIn("uncommitted", out)
@@ -268,7 +300,14 @@ class FinishCommandsTest(unittest.TestCase):
         self.assertNotIn("--delete", result.stdout)
 
     def test_locked_worktree_prints_pid_and_unlock(self):
-        git(self.repo, "worktree", "lock", "--reason", "claude session feat/1-x (pid 4242 start 1)", str(self.wt))
+        git(
+            self.repo,
+            "worktree",
+            "lock",
+            "--reason",
+            "claude session feat/1-x (pid 4242 start 1)",
+            str(self.wt),
+        )
         result = self.run_script()
         self.assertIn("pid 4242", result.stdout)
         self.assertIn("git worktree unlock %s" % self.wt, result.stdout)

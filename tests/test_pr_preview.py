@@ -8,7 +8,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "pr-preview.py"
-ISSUE = {"number": 5, "title": "Add the thing", "state": "OPEN", "body": "- [x] done\n- [ ] left one\n- [ ] left two"}
+ISSUE = {
+    "number": 5,
+    "title": "Add the thing",
+    "state": "OPEN",
+    "body": "- [x] done\n- [ ] left one\n- [ ] left two",
+}
 
 
 def git(cwd, *args):
@@ -21,9 +26,16 @@ class PrPreviewTest(unittest.TestCase):
         base = Path(self.tmp.name)
         self.repo = base / "repo"
         self.repo.mkdir()
-        for args in (("init", "-q"), ("config", "user.email", "t@example.com"), ("config", "user.name", "t"), ("symbolic-ref", "HEAD", "refs/heads/master")):
+        for args in (
+            ("init", "-q"),
+            ("config", "user.email", "t@example.com"),
+            ("config", "user.name", "t"),
+            ("symbolic-ref", "HEAD", "refs/heads/master"),
+        ):
             git(self.repo, *args)
-        (self.repo / "ai-coding.json").write_text(json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]}))
+        (self.repo / "ai-coding.json").write_text(
+            json.dumps({"type": "tooling", "base_branch": "master", "protected_branches": ["master"]})
+        )
         (self.repo / "keep.py").write_text("one\ntwo\n")
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-q", "-m", "init")
@@ -40,7 +52,10 @@ class PrPreviewTest(unittest.TestCase):
         self.drafts = Path(self.tmp.name) / "drafts.json"
         if not self.drafts.exists():
             self.drafts.write_text("[]")
-        self.gh.write_text("#!/bin/sh\nif [ \"$1\" = pr ]; then cat '%s'; exit 0; fi\ncat '%s'\nexit %d\n" % (self.drafts, data, code))
+        self.gh.write_text(
+            "#!/bin/sh\nif [ \"$1\" = pr ]; then cat '%s'; exit 0; fi\ncat '%s'\nexit %d\n"
+            % (self.drafts, data, code)
+        )
         self.gh.chmod(0o755)
 
     def commit(self, name, text, message):
@@ -51,7 +66,9 @@ class PrPreviewTest(unittest.TestCase):
 
     def preview(self):
         env = dict(os.environ, PR_PREVIEW_GH=str(self.gh))
-        return subprocess.run([sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env
+        )
 
     def test_lists_commits_and_files_against_the_base(self):
         self.commit("new.py", "x\n", "feat: add new (#5)")
@@ -105,7 +122,14 @@ class PrPreviewTest(unittest.TestCase):
 
     def test_open_draft_prs_are_offered_for_adding_the_work(self):
         self.commit("new.py", "x\n", "feat: add new (#5)")
-        self.drafts.write_text(json.dumps([{"number": 9, "title": "feat: other (#4)", "headRefName": "feat/4-other"}, {"number": 10, "title": "own", "headRefName": "feat/5-thing"}]))
+        self.drafts.write_text(
+            json.dumps(
+                [
+                    {"number": 9, "title": "feat: other (#4)", "headRefName": "feat/4-other"},
+                    {"number": 10, "title": "own", "headRefName": "feat/5-thing"},
+                ]
+            )
+        )
         out = self.preview().stdout
         self.assertIn("#9 feat: other (#4) (branch feat/4-other)", out)
         self.assertNotIn("#10 own", out)

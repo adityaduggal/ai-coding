@@ -18,6 +18,7 @@ branch name). Exits 1 when the branch has no commit that the base does not have.
 Set PR_PREVIEW_GH to use another gh binary (for tests).
 Python 3.8, no third-party dependencies.
 """
+
 import json
 import os
 import re
@@ -59,19 +60,52 @@ def issue_lines(repo, branch):
         return ["Issue: the branch name has no issue number (make a gh issue first, rules/gh-workflow.md)"]
     number = found.group(1)
     try:
-        result = subprocess.run([os.environ.get("PR_PREVIEW_GH", "gh"), "issue", "view", number, "--json", "number,title,state,body"], cwd=repo, capture_output=True, text=True, timeout=30)
+        result = subprocess.run(
+            [
+                os.environ.get("PR_PREVIEW_GH", "gh"),
+                "issue",
+                "view",
+                number,
+                "--json",
+                "number,title,state,body",
+            ],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         issue = json.loads(result.stdout) if result.returncode == 0 else None
     except (OSError, ValueError, subprocess.TimeoutExpired):
         issue = None
     if not issue:
         return ["Issue #%s: could not read it with gh" % number]
-    return ["Issue #%s: %s (%s), open tasks: %d" % (number, issue["title"], issue["state"].lower(), len(OPEN_TASK.findall(issue.get("body") or "")))]
+    return [
+        "Issue #%s: %s (%s), open tasks: %d"
+        % (number, issue["title"], issue["state"].lower(), len(OPEN_TASK.findall(issue.get("body") or "")))
+    ]
 
 
 def draft_lines(repo, branch):
     """Open draft PRs of the user, other than this branch. One PR can close several issues: offer to add to one."""
     try:
-        result = subprocess.run([os.environ.get("PR_PREVIEW_GH", "gh"), "pr", "list", "--state", "open", "--draft", "--author", "@me", "--json", "number,title,headRefName"], cwd=repo, capture_output=True, text=True, timeout=30)
+        result = subprocess.run(
+            [
+                os.environ.get("PR_PREVIEW_GH", "gh"),
+                "pr",
+                "list",
+                "--state",
+                "open",
+                "--draft",
+                "--author",
+                "@me",
+                "--json",
+                "number,title,headRefName",
+            ],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         drafts = json.loads(result.stdout) if result.returncode == 0 else []
     except (OSError, ValueError, subprocess.TimeoutExpired):
         drafts = []
@@ -80,9 +114,13 @@ def draft_lines(repo, branch):
         return []
     lines = ["Open draft PRs (one PR can close several issues, rules/gh-workflow.md step 5):"]
     lines += ["  #%s %s (branch %s)" % (d["number"], d["title"], d["headRefName"]) for d in drafts]
-    lines.append("To add this work to one of them instead of a new PR (the user decides), with its number N and branch B:")
+    lines.append(
+        "To add this work to one of them instead of a new PR (the user decides), with its number N and branch B:"
+    )
     lines.append("  git switch B && git cherry-pick <base>..%s && git push" % (branch or "<this branch>"))
-    lines.append("  gh pr edit N --body \"<old body>, closes #<this issue>\"   # one closing keyword for each issue")
+    lines.append(
+        '  gh pr edit N --body "<old body>, closes #<this issue>"   # one closing keyword for each issue'
+    )
     return lines
 
 
@@ -98,7 +136,10 @@ def main(argv):
     print("Commits (%d):" % len(commits))
     for line in commits:
         print("  " + line)
-    status = [line.split("\t") for line in git(repo, "diff", "--name-status", "-M", "%s...HEAD" % base).stdout.splitlines()]
+    status = [
+        line.split("\t")
+        for line in git(repo, "diff", "--name-status", "-M", "%s...HEAD" % base).stdout.splitlines()
+    ]
     groups = {letter: [] for letter, _ in GROUPS}
     paths = []
     for parts in status:
@@ -120,16 +161,30 @@ def main(argv):
         print("Push: the branch is not pushed yet")
     else:
         ahead = git(repo, "rev-list", "--count", "@{u}..HEAD").stdout.strip()
-        print("Push: %s commit(s) not pushed" % ahead if ahead != "0" else "Push: up to date with %s" % upstream.stdout.strip())
-    print("tests touched: %s, docs touched: %s" % ("yes" if any(TESTS.search(p) for p in paths) else "no", "yes" if any(DOCS.search(p) for p in paths) else "no"))
+        print(
+            "Push: %s commit(s) not pushed" % ahead
+            if ahead != "0"
+            else "Push: up to date with %s" % upstream.stdout.strip()
+        )
+    print(
+        "tests touched: %s, docs touched: %s"
+        % (
+            "yes" if any(TESTS.search(p) for p in paths) else "no",
+            "yes" if any(DOCS.search(p) for p in paths) else "no",
+        )
+    )
     for line in issue_lines(repo, branch):
         print(line)
     drafts = draft_lines(repo, branch)
     print("\n".join(drafts))
     if drafts:
-        print("Open draft PR(s) exist: do not create a new PR. Ask the user: add this work to one of them, or create a new PR? Create a new PR only after the user says so.")
+        print(
+            "Open draft PR(s) exist: do not create a new PR. Ask the user: add this work to one of them, or create a new PR? Create a new PR only after the user says so."
+        )
     else:
-        print("Ask the user: include anything else in this PR (other files, tests, docs, linked issues), or go ahead? Create the PR with gh pr create --draft after the answer.")
+        print(
+            "Ask the user: include anything else in this PR (other files, tests, docs, linked issues), or go ahead? Create the PR with gh pr create --draft after the answer."
+        )
     return 0
 
 

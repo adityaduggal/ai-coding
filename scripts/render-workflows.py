@@ -7,6 +7,7 @@ Usage:
 
 Needs PyYAML (pip install pyyaml). Python 3.8.
 """
+
 import sys
 from pathlib import Path
 
@@ -31,7 +32,9 @@ def render(data):
         for step in workflow["steps"]:
             skills = ", ".join(step.get("skills", [])) or "-"
             who = "user" if step.get("user_only") else "agent"
-            lines.append("| `%s` | %s | %s | %s | %s |" % (step["id"], step.get("tier", "-"), skills, who, step["do"]))
+            lines.append(
+                "| `%s` | %s | %s | %s | %s |" % (step["id"], step.get("tier", "-"), skills, who, step["do"])
+            )
         lines.append("")
     return "\n".join(lines)
 

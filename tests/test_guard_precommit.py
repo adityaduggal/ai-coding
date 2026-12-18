@@ -63,7 +63,9 @@ class PreCommitGuardTest(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k not in VALUES and k != "BENCH_PATH"}
         return subprocess.run(
             [sys.executable, str(SCRIPT), "--check", command, "--cwd", str(cwd or self.repo)],
-            capture_output=True, text=True, env=env,
+            capture_output=True,
+            text=True,
+            env=env,
         )
 
     def test_every_skip_form_is_denied(self):

@@ -16,6 +16,7 @@ do, from the git state of the working directory:
 
 Set NO_COLOR to print it without colors.
 """
+
 import json
 import os
 import subprocess
@@ -37,7 +38,9 @@ def kilo(tokens):
 
 
 def branch(cwd):
-    out = subprocess.run(["git", "-C", cwd, "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True)
+    out = subprocess.run(
+        ["git", "-C", cwd, "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True
+    )
     return out.stdout.strip()
 
 

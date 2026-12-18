@@ -13,6 +13,7 @@ Usage:
     sync-agent-files.py [repo root]           write the adapters
     sync-agent-files.py [repo root] --check   fail if an adapter is missing or stale
 """
+
 import sys
 from pathlib import Path
 
