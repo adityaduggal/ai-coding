@@ -19,8 +19,13 @@ package-dir = {"" = "scripts/lib"}
 py-modules = ["indent_format"]
 
 # ai-coding follows PEP 8: 4 spaces (docs/specs/indent-style.md).
+[tool.ruff]
+line-length = 110
+target-version = "py38"
+
 [tool.ruff.lint]
 select = ["E9", "F", "E101", "W191"]
 
 [tool.ruff.format]
+quote-style = "double"
 indent-style = "space"

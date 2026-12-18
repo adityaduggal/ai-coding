@@ -14,12 +14,13 @@ repos:
       - id: no-commit-to-branch
         args: ['--branch', 'master']
 
-  # Python: PEP 8, 4 spaces. The rules are in pyproject.toml: syntax errors, unused
-  # names, tabs in the indent (W191) and mixed indent (E101).
+  # Python: PEP 8, 4 spaces, line length 110. The rules are in pyproject.toml: syntax
+  # errors, unused names, tabs in the indent (W191) and mixed indent (E101).
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.14.10
     hooks:
       - id: ruff
+      - id: ruff-format
 
   - repo: https://github.com/alessandrojcm/commitlint-pre-commit-hook
     rev: v9.23.0
