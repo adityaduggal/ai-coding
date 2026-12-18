@@ -2,3 +2,5 @@
 # Use: git config blame.ignoreRevsFile .git-blame-ignore-revs
 # style: convert ai-coding Python to 4 spaces (#160)
 12eb4723778cc6fe4cf906c593bd1a04a30c51cf
+# style: ruff format ai-coding Python (#160)
+604e94aa837f916393bcc117395ec4f05ba8c995
