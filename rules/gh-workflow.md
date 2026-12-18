@@ -23,6 +23,7 @@ These rules apply to every repo that uses ai-coding, for humans and for all agen
 | The user knows what each commit holds | `scripts/commit-summary.py`, and the question in chat before each commit (step 3) |
 | Commit and PR title format | commitlint, in pre-commit and CI |
 | Draft PR after push | the `open-pr` workflow |
+| The agent leaves the worktree after the push (step 5) | the `Stop` hook `scripts/worktree-exit-check.py`: it blocks the stop once while the worktree is clean and pushed, and tells the agent to call `ExitWorktree` (`keep`). It is in the global settings layer, so it covers ai-coding, rigpl-erpnext and rohit-common. |
 | A PR is always created as a draft | guard rule `gh-pr-create-not-draft` |
 | The agent never marks a PR ready | guard rule `gh-pr-ready`, and the `gh pr ready` deny rule in `standards/claude-settings.json` |
 | No merge by the agent | the `gh pr merge` ask rule in `standards/claude-settings.json` |
