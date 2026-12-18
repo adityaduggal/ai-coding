@@ -1,0 +1,74 @@
+name: pre-commit (reusable)
+
+# One pre-commit check for every repo that ai-coding controls (docs/specs/indent-style.md).
+# A repo calls it from a workflow whose job id is `pre-commit`. GitHub then names the
+# check `pre-commit / run`, and branch protection requires that name
+# (docs/developer/branch-protection.md).
+#
+# It runs the hooks on the files changed in the push or pull request, so an old file
+# that nobody touches does not fail. Local hooks can be skipped with --no-verify;
+# this check cannot.
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        type: string
+        default: "3.12"
+      node-version:
+        description: Used when the repo has no .nvmrc
+        type: string
+        default: "22"
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+      - uses: actions/setup-node@v4
+        if: hashFiles('.nvmrc') != ''
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-node@v4
+        if: hashFiles('.nvmrc') == ''
+        with:
+          node-version: ${{ inputs.node-version }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+      - name: Install pre-commit
+        run: python3 -m pip install "pre-commit>=3,<5"
+      - name: Run the hooks on the changed files
+        env:
+          # no-commit-to-branch fails on a push to the base branch itself.
+          SKIP: no-commit-to-branch
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ ! -f .pre-commit-config.yaml ]; then
+            echo "::error::.pre-commit-config.yaml is missing. Every controlled repo needs it."
+            exit 1
+          fi
+          if [ "$EVENT" = pull_request ]; then
+            from="$PR_BASE"; to="$PR_HEAD"
+          else
+            from="$PUSH_BEFORE"; to="$GITHUB_SHA"
+            # A new branch has an all-zero before, and a force push can leave a before
+            # that this clone does not have. Start at the fork point instead.
+            if ! git cat-file -e "${from}^{commit}" 2>/dev/null; then
+              from=$(git merge-base "$to" "origin/$DEFAULT_BRANCH" 2>/dev/null || git rev-list --max-parents=0 "$to" | tail -1)
+            fi
+          fi
+          echo "pre-commit run --from-ref $from --to-ref $to"
+          pre-commit run --show-diff-on-failure --color=always --from-ref "$from" --to-ref "$to"
