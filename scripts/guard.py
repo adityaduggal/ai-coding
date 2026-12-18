@@ -77,10 +77,12 @@ def is_write_redirect(token):
 	return bool(token) and set(token) <= set("<>&|") and ">" in token
 
 
-def parse(command):
+def parse(command, keep_env=False):
 	"""Return (segment, redirect targets) for each simple command, prefixes removed.
 
-	The targets are the files the segment writes with >, >> or &>.
+	The targets are the files the segment writes with >, >> or &>. With keep_env
+	the prefixes (`env`, `sudo`) and the NAME=value words stay, so a rule can see
+	`SKIP=ruff git commit`.
 	"""
 	result, current, targets, state = [], [], [], None
 	for token in tokens(strip_heredocs(command)) + [";"]:
@@ -107,19 +109,19 @@ def parse(command):
 			current.append(token)
 	cleaned = []
 	for seg, written in result:
-		while seg and (seg[0] in PREFIXES or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", seg[0])):
+		while seg and not keep_env and (seg[0] in PREFIXES or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", seg[0])):
 			seg = seg[1:]
 		if seg and seg[0] in SHELLS and "-c" in seg[1:-1]:
-			cleaned += parse(seg[seg.index("-c") + 1])
+			cleaned += parse(seg[seg.index("-c") + 1], keep_env)
 			cleaned.append(([], written))
 			continue
 		cleaned.append((seg, written))
 	return cleaned
 
 
-def segments(command):
+def segments(command, keep_env=False):
 	"""Return each simple command as a token list, prefixes removed."""
-	return [seg for seg, _ in parse(command) if seg]
+	return [seg for seg, _ in parse(command, keep_env) if seg]
 
 
 def segment_text(seg):
@@ -224,7 +226,54 @@ def check_open_drafts(seg, cwd):
 	return bool(module.draft_lines(str(cwd), current_branch(cwd)))
 
 
+GIT_OPTION_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
+VALUE_FLAGS = {"-m", "-F", "-C", "-c", "--message", "--file", "--reuse-message", "--reedit-message", "--author", "--date", "--fixup", "--squash"}
+HOOKED = {"commit", "merge", "push", "am", "rebase"}
+
+
+def git_subcommand(seg):
+	"""(subcommand, arguments) of a git segment, or (None, [])."""
+	i = 1
+	while i < len(seg):
+		if seg[i] in GIT_OPTION_WITH_VALUE:
+			i += 2
+		elif seg[i].startswith("-"):
+			i += 1
+		else:
+			return seg[i], seg[i + 1:]
+	return None, []
+
+
+def check_skip_hooks(seg, cwd):
+	"""Fire on --no-verify, and on -n of git commit. The value of -m and similar flags is text, not a flag."""
+	sub, args = git_subcommand(seg)
+	if sub not in HOOKED:
+		return False
+	skip_next = False
+	for arg in args:
+		if skip_next:
+			skip_next = False
+		elif arg in VALUE_FLAGS:
+			skip_next = True
+		elif arg == "--no-verify" or (sub == "commit" and re.match(r"^-[a-zA-Z]*n[a-zA-Z]*$", arg)):
+			return True
+	return False
+
+
+def check_hook_installed(seg, cwd):
+	"""Fire when the repo has no pre-commit hook or no .pre-commit-config.yaml. If the check cannot run, do not fire."""
+	try:
+		spec = importlib.util.spec_from_file_location("check_env", ROOT / "scripts" / "check-env.py")
+		module = importlib.util.module_from_spec(spec)
+		spec.loader.exec_module(module)
+		return bool(module.check_pre_commit({}, repo_root(cwd)))
+	except Exception:
+		return False
+
+
 CHECKS = {
+	"skip-hooks": check_skip_hooks,
+	"hook-installed": check_hook_installed,
 	"open-drafts": check_open_drafts,
 	"old-branches": check_old_branches,
 	"worktree-merged": check_worktree_merged,
@@ -309,6 +358,8 @@ def check_command(command, cwd):
 	another repo is checked with that repo's layers and branch.
 	"""
 	hits, here, found = [], Path(cwd), variables(command)
+	for raw in segments(command, keep_env=True):
+		hits += [rule for rule in load_rules(layers_of(here)) if rule.get("raw") and rule_fires(rule, raw, here)]
 	for seg, written in parse(command):
 		if seg and seg[0] == "cd" and len(seg) > 1:
 			here = (here / os.path.expanduser(seg[1])).resolve()
@@ -316,7 +367,7 @@ def check_command(command, cwd):
 		target = git_dir_option(seg, here) if seg else here
 		rules = load_rules(layers_of(target))
 		if seg:
-			hits += [rule for rule in rules if rule_fires(rule, seg, target)]
+			hits += [rule for rule in rules if not rule.get("raw") and rule_fires(rule, seg, target)]
 		for path in bash_write_targets(seg, written):
 			hits += edit_hits(expand(path, found), here, only={"env-check", "linter-defined"})
 	return decide(hits)
@@ -424,7 +475,7 @@ def run_tests():
 					if rule.get("tool") == "edit":
 						hit = bool(re.search(rule["path"], case))
 					else:
-						hit = any(re.search(rule["match"], segment_text(seg)) for seg in segments(case))
+						hit = any(re.search(rule["match"], segment_text(seg)) for seg in segments(case, keep_env=bool(rule.get("raw"))))
 					if hit != (expect != "allow"):
 						failures.append(f"{layer}/{rule['id']}: expected {expect} for {case!r}")
 					if expect in ("deny", "ask") and expect != rule["action"]:
