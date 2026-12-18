@@ -1,6 +1,6 @@
 ---
 title: Indent style and pre-commit enforcement
-status: draft
+status: in-progress
 created: 2026-12-19
 updated: 2026-12-19
 ---
@@ -72,9 +72,16 @@ The apps pay for this once. No feature PR carries whitespace noise.
 
 ### ai-coding itself
 
-Convert now with the steps above: `indent` is `space`, and `pyproject.toml` and
-`.editorconfig` say 4 spaces. Scripts that write tab-indented text on purpose
-(for example the overlay in `apply-precommit.py`) must produce the same output.
+`.editorconfig` and `pyproject.toml` say 4 spaces, and the `ruff` hook enforces
+it with `W191` (tab in the indent) and `E101` (mixed indent). ai-coding does not
+use `ruff format`: 58 to 85 of its 87 files would change in more than indent
+(quotes, wrapping), so a formatter commit would not be whitespace only.
+
+The convert is a whitespace-only commit: leading tabs in code and docstrings
+became 4 spaces, and text inside other multi-line strings was left alone. The
+AST of every file is unchanged outside docstrings, and `git diff -w` is empty
+(one unused import in `tests/test_indent_format.py` is the exception, because
+the new ruff hook rejects it). The SHA is in `.git-blame-ignore-revs`.
 
 ### Enforcement (#159)
 
@@ -102,16 +109,21 @@ does. `setup-repo.py` copies the caller.
 
 #160, indent:
 
-- [ ] `indent` key in `ai-coding.json`, with the defaults above
-- [ ] `scripts/indent-format.py`, `.pre-commit-hooks.yaml` and tests
-- [ ] Frappe lint layer: `indent-format` in place of `ruff-format`, and `E101` no longer ignored
-- [ ] `skills/frappe-app-rules` rule 7 and `rules/frappe-rules.md`
-- [ ] ai-coding: `pyproject.toml`, `.editorconfig`, ruff hooks, the convert commit and `.git-blame-ignore-revs`
+- [x] `indent` key in `ai-coding.json`, with the defaults above (`check-env.py` rejects an unknown value)
+- [x] `scripts/indent-format.py` (logic in `scripts/lib/indent_format.py`), `.pre-commit-hooks.yaml`, the `pyproject.toml` package and tests
+- [x] Frappe lint layer: `apply-precommit.py` writes `indent-format` in place of `ruff-format`, pinned to an ai-coding commit; the v13 overlay stops ignoring `E101`
+- [x] `skills/frappe-app-rules` rule 7 and `rules/frappe-rules.md`
+- [x] ai-coding: `pyproject.toml`, `.editorconfig`, the `ruff` hook, the convert commit and `.git-blame-ignore-revs`
 
 Out of scope: running `setup-repo.py` and `pre-commit install` in the apps
 (#121, #122), and rohit-common's move from black to ruff (#20).
 
 ## Open Questions
 
+- Should ai-coding use `ruff format` too? Today it would change 58 to 85 of 87
+  files beyond indent. Decide before adding the hook.
+- The apps get `indent-format` only when `apply-precommit.py` runs in #121 and
+  #122, after this PR is merged: the pin must be a commit that has
+  `.pre-commit-hooks.yaml`. Until then it keeps `ruff-format`.
 - All tabs or all spaces for rigpl-erpnext and rohit-common. The user decides
   later. The `indent` key makes it a config change plus one commit.
