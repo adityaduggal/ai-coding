@@ -9,8 +9,8 @@ in that directory stay. Open-model providers have no subagents (see
 how_to_read in standards/models.yml).
 
 Usage:
-	sync-agents.py [--check]
-	sync-agents.py --hook
+    sync-agents.py [--check]
+    sync-agents.py --hook
 
 --check  change nothing, exit 1 when a file is missing or differs
 --hook   for SessionStart: write the files, then print one line that names the
@@ -42,41 +42,41 @@ HINT = "Model tiers (standards/WORKFLOWS.md): run each workflow step in the suba
 
 
 def target_dir():
-	return Path(os.environ.get("SYNC_AGENTS_DIR") or Path.home() / ".claude" / "agents")
+    return Path(os.environ.get("SYNC_AGENTS_DIR") or Path.home() / ".claude" / "agents")
 
 
 def wanted():
-	"""File name to content, for the three tiers."""
-	return {"ai-%s.md" % tier: TEMPLATE.format(tier=tier, model=workflows.model_for_tier(tier, PROVIDER)) for tier in TIERS}
+    """File name to content, for the three tiers."""
+    return {"ai-%s.md" % tier: TEMPLATE.format(tier=tier, model=workflows.model_for_tier(tier, PROVIDER)) for tier in TIERS}
 
 
 def stale(directory):
-	"""Names of the files that are missing or differ."""
-	return [name for name, text in wanted().items() if not (directory / name).is_file() or (directory / name).read_text() != text]
+    """Names of the files that are missing or differ."""
+    return [name for name, text in wanted().items() if not (directory / name).is_file() or (directory / name).read_text() != text]
 
 
 def main(argv):
-	directory = target_dir()
-	check, hook = "--check" in argv, "--hook" in argv
-	names = stale(directory)
-	if check:
-		for name in names:
-			print("sync-agents: %s is missing or differs in %s" % (name, directory))
-		return 1 if names else 0
-	try:
-		directory.mkdir(parents=True, exist_ok=True)
-		for name in names:
-			(directory / name).write_text(wanted()[name])
-	except OSError as error:
-		if not hook:
-			print("sync-agents: %s" % error)
-			return 2
-	if hook:
-		print(HINT)
-	else:
-		print("sync-agents: wrote %s" % ", ".join(names) if names else "sync-agents: up to date")
-	return 0
+    directory = target_dir()
+    check, hook = "--check" in argv, "--hook" in argv
+    names = stale(directory)
+    if check:
+        for name in names:
+            print("sync-agents: %s is missing or differs in %s" % (name, directory))
+        return 1 if names else 0
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            (directory / name).write_text(wanted()[name])
+    except OSError as error:
+        if not hook:
+            print("sync-agents: %s" % error)
+            return 2
+    if hook:
+        print(HINT)
+    else:
+        print("sync-agents: wrote %s" % ", ".join(names) if names else "sync-agents: up to date")
+    return 0
 
 
 if __name__ == "__main__":
-	sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:]))

@@ -11,10 +11,10 @@ Leading env assignments and the prefixes sudo, env, rtk, rtk bypass, command,
 time and nohup are dropped. The string of `bash -c` is checked too.
 
 Modes:
-	guard.py                          Claude Code PreToolUse hook: JSON on stdin
-	guard.py --check "<command>" [--cwd DIR]
-	guard.py --check-edit <file path> [--cwd DIR]
-	guard.py --test                   run the inline tests of every rule
+    guard.py                          Claude Code PreToolUse hook: JSON on stdin
+    guard.py --check "<command>" [--cwd DIR]
+    guard.py --check-edit <file path> [--cwd DIR]
+    guard.py --test                   run the inline tests of every rule
 
 A rule with "once_per_session": true asks only once for each session_id of the
 hook. The CLI modes have no session, so they always report it.
@@ -49,181 +49,181 @@ RANK = {"allow": 0, "ask": 1, "deny": 2}
 
 
 def tokens(command):
-	lex = shlex.shlex(command, posix=True, punctuation_chars="();<>|&\n")
-	lex.whitespace = " \t\r"
-	lex.whitespace_split = True
-	try:
-		return list(lex)
-	except ValueError:
-		return command.split()
+    lex = shlex.shlex(command, posix=True, punctuation_chars="();<>|&\n")
+    lex.whitespace = " \t\r"
+    lex.whitespace_split = True
+    try:
+        return list(lex)
+    except ValueError:
+        return command.split()
 
 
 def strip_heredocs(command):
-	"""Drop heredoc bodies: they are data, not commands."""
-	out, delimiter = [], None
-	for line in command.split("\n"):
-		if delimiter is not None:
-			if line.strip() == delimiter:
-				delimiter = None
-			continue
-		out.append(line)
-		match = re.search(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?", line)
-		if match:
-			delimiter = match.group(1)
-	return "\n".join(out)
+    """Drop heredoc bodies: they are data, not commands."""
+    out, delimiter = [], None
+    for line in command.split("\n"):
+        if delimiter is not None:
+            if line.strip() == delimiter:
+                delimiter = None
+            continue
+        out.append(line)
+        match = re.search(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?", line)
+        if match:
+            delimiter = match.group(1)
+    return "\n".join(out)
 
 
 def is_write_redirect(token):
-	return bool(token) and set(token) <= set("<>&|") and ">" in token
+    return bool(token) and set(token) <= set("<>&|") and ">" in token
 
 
 def parse(command, keep_env=False):
-	"""Return (segment, redirect targets) for each simple command, prefixes removed.
+    """Return (segment, redirect targets) for each simple command, prefixes removed.
 
-	The targets are the files the segment writes with >, >> or &>. With keep_env
-	the prefixes (`env`, `sudo`) and the NAME=value words stay, so a rule can see
-	`SKIP=ruff git commit`.
-	"""
-	result, current, targets, state = [], [], [], None
-	for token in tokens(strip_heredocs(command)) + [";"]:
-		if state == "write":
-			targets.append(token)
-			state = None
-		elif state == "skip":
-			state = None
-		elif token and set(token) <= set("<>&") and set(token) & set("<>"):
-			# A redirect: the next word is a file, not a command. ">&" followed by a
-			# number or "-" duplicates a descriptor and writes nothing.
-			state = "write" if is_write_redirect(token) and not token.endswith(">&") else "skip"
-			if token.endswith(">&"):
-				state = "dup"
-		elif state == "dup":
-			state = None
-			if not re.fullmatch(r"\d+|-", token):
-				targets.append(token)
-		elif token and set(token) <= SEPARATORS:
-			if current or targets:
-				result.append((current, targets))
-			current, targets = [], []
-		else:
-			current.append(token)
-	cleaned = []
-	for seg, written in result:
-		while seg and not keep_env and (seg[0] in PREFIXES or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", seg[0])):
-			seg = seg[1:]
-		if seg and seg[0] in SHELLS and "-c" in seg[1:-1]:
-			cleaned += parse(seg[seg.index("-c") + 1], keep_env)
-			cleaned.append(([], written))
-			continue
-		cleaned.append((seg, written))
-	return cleaned
+    The targets are the files the segment writes with >, >> or &>. With keep_env
+    the prefixes (`env`, `sudo`) and the NAME=value words stay, so a rule can see
+    `SKIP=ruff git commit`.
+    """
+    result, current, targets, state = [], [], [], None
+    for token in tokens(strip_heredocs(command)) + [";"]:
+        if state == "write":
+            targets.append(token)
+            state = None
+        elif state == "skip":
+            state = None
+        elif token and set(token) <= set("<>&") and set(token) & set("<>"):
+            # A redirect: the next word is a file, not a command. ">&" followed by a
+            # number or "-" duplicates a descriptor and writes nothing.
+            state = "write" if is_write_redirect(token) and not token.endswith(">&") else "skip"
+            if token.endswith(">&"):
+                state = "dup"
+        elif state == "dup":
+            state = None
+            if not re.fullmatch(r"\d+|-", token):
+                targets.append(token)
+        elif token and set(token) <= SEPARATORS:
+            if current or targets:
+                result.append((current, targets))
+            current, targets = [], []
+        else:
+            current.append(token)
+    cleaned = []
+    for seg, written in result:
+        while seg and not keep_env and (seg[0] in PREFIXES or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", seg[0])):
+            seg = seg[1:]
+        if seg and seg[0] in SHELLS and "-c" in seg[1:-1]:
+            cleaned += parse(seg[seg.index("-c") + 1], keep_env)
+            cleaned.append(([], written))
+            continue
+        cleaned.append((seg, written))
+    return cleaned
 
 
 def segments(command, keep_env=False):
-	"""Return each simple command as a token list, prefixes removed."""
-	return [seg for seg, _ in parse(command, keep_env) if seg]
+    """Return each simple command as a token list, prefixes removed."""
+    return [seg for seg, _ in parse(command, keep_env) if seg]
 
 
 def segment_text(seg):
-	return " ".join(shlex.quote(t) if re.search(r"\s", t) else t for t in seg)
+    return " ".join(shlex.quote(t) if re.search(r"\s", t) else t for t in seg)
 
 
 def current_branch(cwd):
-	out = subprocess.run(["git", "-C", str(cwd), "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True)
-	return out.stdout.strip()
+    out = subprocess.run(["git", "-C", str(cwd), "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True)
+    return out.stdout.strip()
 
 
 def repo_root(cwd):
-	out = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
-	return Path(out.stdout.strip()) if out.returncode == 0 else Path(cwd)
+    out = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    return Path(out.stdout.strip()) if out.returncode == 0 else Path(cwd)
 
 
 def nearest_dir(path):
-	"""The closest existing folder of a path, which may not exist yet."""
-	path = Path(path)
-	while not path.is_dir() and path != path.parent:
-		path = path.parent
-	return path
+    """The closest existing folder of a path, which may not exist yet."""
+    path = Path(path)
+    while not path.is_dir() and path != path.parent:
+        path = path.parent
+    return path
 
 
 def repo_of(path):
-	"""Root of the git repo that holds a path, or None when it is in no repo."""
-	out = subprocess.run(["git", "-C", str(nearest_dir(path)), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
-	return Path(out.stdout.strip()) if out.returncode == 0 else None
+    """Root of the git repo that holds a path, or None when it is in no repo."""
+    out = subprocess.run(["git", "-C", str(nearest_dir(path)), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    return Path(out.stdout.strip()) if out.returncode == 0 else None
 
 
 def layers_of(path):
-	"""Layers of the repo that holds a path. Outside every repo, only the global layer."""
-	root = repo_of(path)
-	return layers.resolve(root) if root else ["global"]
+    """Layers of the repo that holds a path. Outside every repo, only the global layer."""
+    root = repo_of(path)
+    return layers.resolve(root) if root else ["global"]
 
 
 def args_after(seg, word):
-	if word not in seg:
-		return []
-	return [t for t in seg[seg.index(word) + 1 :] if not t.startswith("-")]
+    if word not in seg:
+        return []
+    return [t for t in seg[seg.index(word) + 1 :] if not t.startswith("-")]
 
 
 def temp_roots():
-	roots = {tempfile.gettempdir(), "/tmp"}
-	for var in ("CLAUDE_JOB_DIR", "TMPDIR"):
-		if os.environ.get(var):
-			roots.add(os.environ[var])
-	return [Path(r).resolve() for r in roots]
+    roots = {tempfile.gettempdir(), "/tmp"}
+    for var in ("CLAUDE_JOB_DIR", "TMPDIR"):
+        if os.environ.get(var):
+            roots.add(os.environ[var])
+    return [Path(r).resolve() for r in roots]
 
 
 def check_worktree_merged(seg, cwd):
-	"""Fire when worktree-check.py does not say the worktree is safe to remove."""
-	paths = args_after(seg, "remove")
-	if not paths:
-		return True
-	path = (Path(cwd) / os.path.expanduser(paths[0])).resolve()
-	result = subprocess.run([sys.executable, str(ROOT / "scripts" / "worktree-check.py"), str(path)], capture_output=True)
-	return result.returncode != 0
+    """Fire when worktree-check.py does not say the worktree is safe to remove."""
+    paths = args_after(seg, "remove")
+    if not paths:
+        return True
+    path = (Path(cwd) / os.path.expanduser(paths[0])).resolve()
+    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "worktree-check.py"), str(path)], capture_output=True)
+    return result.returncode != 0
 
 
 def check_paths_outside_temp(seg, cwd):
-	"""Fire when a path to delete is outside every temp root."""
-	roots = temp_roots()
-	paths = [t for t in seg[1:] if not t.startswith("-")]
-	for raw in paths or ["."]:
-		path = (Path(cwd) / os.path.expanduser(raw)).resolve()
-		if not any(path == r or r in path.parents for r in roots):
-			return True
-	return False
+    """Fire when a path to delete is outside every temp root."""
+    roots = temp_roots()
+    paths = [t for t in seg[1:] if not t.startswith("-")]
+    for raw in paths or ["."]:
+        path = (Path(cwd) / os.path.expanduser(raw)).resolve()
+        if not any(path == r or r in path.parents for r in roots):
+            return True
+    return False
 
 
 def check_no_pii(seg, cwd):
-	"""Fire when the command text, or a file it posts, holds a secret or a personal ID number.
+    """Fire when the command text, or a file it posts, holds a secret or a personal ID number.
 
-	gitleaks does the scan with .gitleaks.toml. Without the binary the check does not
-	fire: pre-commit and CI still catch it (docs/specs/gitleaks-pii.md).
-	"""
-	binary = os.environ.get("GITLEAKS_BIN") or shutil.which("gitleaks")
-	if not binary:
-		return False
-	texts = [" ".join(seg)]
-	for flag in ("--body-file", "-F", "--file"):
-		if flag in seg[:-1]:
-			path = Path(cwd) / os.path.expanduser(seg[seg.index(flag) + 1])
-			if path.is_file():
-				texts.append(path.read_text(errors="replace"))
-	command = [binary, "stdin", "--config", str(ROOT / ".gitleaks.toml"), "--no-banner", "--redact", "--log-level", "error"]
-	return any(subprocess.run(command, input=text, capture_output=True, text=True).returncode == 1 for text in texts)
+    gitleaks does the scan with .gitleaks.toml. Without the binary the check does not
+    fire: pre-commit and CI still catch it (docs/specs/gitleaks-pii.md).
+    """
+    binary = os.environ.get("GITLEAKS_BIN") or shutil.which("gitleaks")
+    if not binary:
+        return False
+    texts = [" ".join(seg)]
+    for flag in ("--body-file", "-F", "--file"):
+        if flag in seg[:-1]:
+            path = Path(cwd) / os.path.expanduser(seg[seg.index(flag) + 1])
+            if path.is_file():
+                texts.append(path.read_text(errors="replace"))
+    command = [binary, "stdin", "--config", str(ROOT / ".gitleaks.toml"), "--no-banner", "--redact", "--log-level", "error"]
+    return any(subprocess.run(command, input=text, capture_output=True, text=True).returncode == 1 for text in texts)
 
 
 def check_old_branches(seg, cwd):
-	"""Fire when branch-check.py finds an unfinished branch. If it cannot run, do not fire."""
-	result = subprocess.run([sys.executable, str(ROOT / "scripts" / "branch-check.py"), str(cwd)], capture_output=True, text=True)
-	return result.returncode == 1
+    """Fire when branch-check.py finds an unfinished branch. If it cannot run, do not fire."""
+    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "branch-check.py"), str(cwd)], capture_output=True, text=True)
+    return result.returncode == 1
 
 
 def check_open_drafts(seg, cwd):
-	"""Fire when the user has an open draft PR other than this branch's. If gh cannot run, do not fire."""
-	spec = importlib.util.spec_from_file_location("pr_preview", ROOT / "scripts" / "pr-preview.py")
-	module = importlib.util.module_from_spec(spec)
-	spec.loader.exec_module(module)
-	return bool(module.draft_lines(str(cwd), current_branch(cwd)))
+    """Fire when the user has an open draft PR other than this branch's. If gh cannot run, do not fire."""
+    spec = importlib.util.spec_from_file_location("pr_preview", ROOT / "scripts" / "pr-preview.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return bool(module.draft_lines(str(cwd), current_branch(cwd)))
 
 
 GIT_OPTION_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
@@ -232,103 +232,103 @@ HOOKED = {"commit", "merge", "push", "am", "rebase"}
 
 
 def git_subcommand(seg):
-	"""(subcommand, arguments) of a git segment, or (None, [])."""
-	i = 1
-	while i < len(seg):
-		if seg[i] in GIT_OPTION_WITH_VALUE:
-			i += 2
-		elif seg[i].startswith("-"):
-			i += 1
-		else:
-			return seg[i], seg[i + 1:]
-	return None, []
+    """(subcommand, arguments) of a git segment, or (None, [])."""
+    i = 1
+    while i < len(seg):
+        if seg[i] in GIT_OPTION_WITH_VALUE:
+            i += 2
+        elif seg[i].startswith("-"):
+            i += 1
+        else:
+            return seg[i], seg[i + 1:]
+    return None, []
 
 
 def check_skip_hooks(seg, cwd):
-	"""Fire on --no-verify, and on -n of git commit. The value of -m and similar flags is text, not a flag."""
-	sub, args = git_subcommand(seg)
-	if sub not in HOOKED:
-		return False
-	skip_next = False
-	for arg in args:
-		if skip_next:
-			skip_next = False
-		elif arg in VALUE_FLAGS:
-			skip_next = True
-		elif arg == "--no-verify" or (sub == "commit" and re.match(r"^-[a-zA-Z]*n[a-zA-Z]*$", arg)):
-			return True
-	return False
+    """Fire on --no-verify, and on -n of git commit. The value of -m and similar flags is text, not a flag."""
+    sub, args = git_subcommand(seg)
+    if sub not in HOOKED:
+        return False
+    skip_next = False
+    for arg in args:
+        if skip_next:
+            skip_next = False
+        elif arg in VALUE_FLAGS:
+            skip_next = True
+        elif arg == "--no-verify" or (sub == "commit" and re.match(r"^-[a-zA-Z]*n[a-zA-Z]*$", arg)):
+            return True
+    return False
 
 
 def check_hook_installed(seg, cwd):
-	"""Fire when the repo has no pre-commit hook or no .pre-commit-config.yaml. If the check cannot run, do not fire."""
-	try:
-		spec = importlib.util.spec_from_file_location("check_env", ROOT / "scripts" / "check-env.py")
-		module = importlib.util.module_from_spec(spec)
-		spec.loader.exec_module(module)
-		return bool(module.check_pre_commit({}, repo_root(cwd)))
-	except Exception:
-		return False
+    """Fire when the repo has no pre-commit hook or no .pre-commit-config.yaml. If the check cannot run, do not fire."""
+    try:
+        spec = importlib.util.spec_from_file_location("check_env", ROOT / "scripts" / "check-env.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return bool(module.check_pre_commit({}, repo_root(cwd)))
+    except Exception:
+        return False
 
 
 CHECKS = {
-	"skip-hooks": check_skip_hooks,
-	"hook-installed": check_hook_installed,
-	"open-drafts": check_open_drafts,
-	"old-branches": check_old_branches,
-	"worktree-merged": check_worktree_merged,
-	"paths-outside-temp": check_paths_outside_temp,
-	"no-pii": check_no_pii,
+    "skip-hooks": check_skip_hooks,
+    "hook-installed": check_hook_installed,
+    "open-drafts": check_open_drafts,
+    "old-branches": check_old_branches,
+    "worktree-merged": check_worktree_merged,
+    "paths-outside-temp": check_paths_outside_temp,
+    "no-pii": check_no_pii,
 }
 
 
 def load_rules(layer_names):
-	config = json.loads((ROOT / "standards" / "guardrails.json").read_text())
-	return [rule for name in layer_names for rule in config["layers"].get(name, [])]
+    config = json.loads((ROOT / "standards" / "guardrails.json").read_text())
+    return [rule for name in layer_names for rule in config["layers"].get(name, [])]
 
 
 def rule_fires(rule, seg, cwd):
-	if rule.get("tool", "bash") != "bash" or not re.search(rule["match"], segment_text(seg)):
-		return False
-	if rule.get("when_branch") and not re.search(rule["when_branch"], current_branch(cwd)):
-		return False
-	if rule.get("check"):
-		return CHECKS[rule["check"]](seg, cwd)
-	return True
+    if rule.get("tool", "bash") != "bash" or not re.search(rule["match"], segment_text(seg)):
+        return False
+    if rule.get("when_branch") and not re.search(rule["when_branch"], current_branch(cwd)):
+        return False
+    if rule.get("check"):
+        return CHECKS[rule["check"]](seg, cwd)
+    return True
 
 
 def decide(hits):
-	"""Combine rule hits into (action, reason). deny beats ask."""
-	if not hits:
-		return "allow", ""
-	action = max((rule["action"] for rule in hits), key=RANK.get)
-	reason = " ".join(f"[{rule['id']}] {rule['message']}" for rule in hits if rule["action"] == action)
-	return action, reason
+    """Combine rule hits into (action, reason). deny beats ask."""
+    if not hits:
+        return "allow", ""
+    action = max((rule["action"] for rule in hits), key=RANK.get)
+    reason = " ".join(f"[{rule['id']}] {rule['message']}" for rule in hits if rule["action"] == action)
+    return action, reason
 
 
 def git_dir_option(seg, cwd):
-	"""Folder named by `git -C <dir>`, else the current folder."""
-	if seg[0] == "git" and "-C" in seg[1:-1]:
-		return (Path(cwd) / os.path.expanduser(seg[seg.index("-C") + 1])).resolve()
-	return Path(cwd)
+    """Folder named by `git -C <dir>`, else the current folder."""
+    if seg[0] == "git" and "-C" in seg[1:-1]:
+        return (Path(cwd) / os.path.expanduser(seg[seg.index("-C") + 1])).resolve()
+    return Path(cwd)
 
 
 def bash_write_targets(seg, written):
-	"""Files that a segment writes: redirect targets, sed -i files and tee files."""
-	targets = list(written)
-	if seg and seg[0] == "sed" and any(t == "--in-place" or re.match(r"^-[a-zA-Z]*i", t) for t in seg[1:] if t.startswith("-")):
-		files, scripted, skip = [], False, False
-		for token in seg[1:]:
-			if skip:
-				skip = False
-			elif token in ("-e", "-f", "--expression", "--file"):
-				scripted, skip = True, True
-			elif not token.startswith("-"):
-				files.append(token)
-		targets += files if scripted else files[1:]
-	elif seg and seg[0] == "tee":
-		targets += [t for t in seg[1:] if not t.startswith("-")]
-	return [t for t in targets if not t.startswith("/dev/")]
+    """Files that a segment writes: redirect targets, sed -i files and tee files."""
+    targets = list(written)
+    if seg and seg[0] == "sed" and any(t == "--in-place" or re.match(r"^-[a-zA-Z]*i", t) for t in seg[1:] if t.startswith("-")):
+        files, scripted, skip = [], False, False
+        for token in seg[1:]:
+            if skip:
+                skip = False
+            elif token in ("-e", "-f", "--expression", "--file"):
+                scripted, skip = True, True
+            elif not token.startswith("-"):
+                files.append(token)
+        targets += files if scripted else files[1:]
+    elif seg and seg[0] == "tee":
+        targets += [t for t in seg[1:] if not t.startswith("-")]
+    return [t for t in targets if not t.startswith("/dev/")]
 
 
 ASSIGNMENT = re.compile(r"""(?:^|[;&|\n]\s*)([A-Za-z_]\w*)=(\$\(\s*mktemp(?:\s+-\w+)*\s*\)|"[^"$()`]*(?:\$\{?\w+\}?[^"$()`]*)*"|[^\s;&|()`'"]*)""")
@@ -336,187 +336,187 @@ VARIABLE = re.compile(r"\$\{(\w+)\}|\$(\w+)")
 
 
 def variables(command):
-	"""Environment variables, plus the plain and mktemp assignments inside the command."""
-	found = dict(os.environ)
-	for name, value in ASSIGNMENT.findall(strip_heredocs(command)):
-		if value.startswith("$("):
-			found[name] = os.path.join(tempfile.gettempdir(), "mktemp")
-		else:
-			found[name] = expand(value.strip('"'), found)
-	return found
+    """Environment variables, plus the plain and mktemp assignments inside the command."""
+    found = dict(os.environ)
+    for name, value in ASSIGNMENT.findall(strip_heredocs(command)):
+        if value.startswith("$("):
+            found[name] = os.path.join(tempfile.gettempdir(), "mktemp")
+        else:
+            found[name] = expand(value.strip('"'), found)
+    return found
 
 
 def expand(path, found):
-	"""Replace $NAME and ${NAME}. An unknown name stays, so the path still counts as written."""
-	return VARIABLE.sub(lambda m: found.get(m.group(1) or m.group(2), m.group(0)), path)
+    """Replace $NAME and ${NAME}. An unknown name stays, so the path still counts as written."""
+    return VARIABLE.sub(lambda m: found.get(m.group(1) or m.group(2), m.group(0)), path)
 
 
 def check_command(command, cwd):
-	"""Check each segment against the layers of the repo that it works in.
+    """Check each segment against the layers of the repo that it works in.
 
-	The folder follows a leading `cd` and `git -C`, so a command that targets
-	another repo is checked with that repo's layers and branch.
-	"""
-	hits, here, found = [], Path(cwd), variables(command)
-	for raw in segments(command, keep_env=True):
-		hits += [rule for rule in load_rules(layers_of(here)) if rule.get("raw") and rule_fires(rule, raw, here)]
-	for seg, written in parse(command):
-		if seg and seg[0] == "cd" and len(seg) > 1:
-			here = (here / os.path.expanduser(seg[1])).resolve()
-			continue
-		target = git_dir_option(seg, here) if seg else here
-		rules = load_rules(layers_of(target))
-		if seg:
-			hits += [rule for rule in rules if not rule.get("raw") and rule_fires(rule, seg, target)]
-		for path in bash_write_targets(seg, written):
-			hits += edit_hits(expand(path, found), here, only={"env-check", "linter-defined"})
-	return decide(hits)
+    The folder follows a leading `cd` and `git -C`, so a command that targets
+    another repo is checked with that repo's layers and branch.
+    """
+    hits, here, found = [], Path(cwd), variables(command)
+    for raw in segments(command, keep_env=True):
+        hits += [rule for rule in load_rules(layers_of(here)) if rule.get("raw") and rule_fires(rule, raw, here)]
+    for seg, written in parse(command):
+        if seg and seg[0] == "cd" and len(seg) > 1:
+            here = (here / os.path.expanduser(seg[1])).resolve()
+            continue
+        target = git_dir_option(seg, here) if seg else here
+        rules = load_rules(layers_of(target))
+        if seg:
+            hits += [rule for rule in rules if not rule.get("raw") and rule_fires(rule, seg, target)]
+        for path in bash_write_targets(seg, written):
+            hits += edit_hits(expand(path, found), here, only={"env-check", "linter-defined"})
+    return decide(hits)
 
 
 def edit_env_failures(path, cwd):
-	"""Failure lines of check-env.py for an edit inside the repo, or [] (also when the script cannot run)."""
-	root = repo_root(cwd).resolve()
-	target = Path(os.path.expanduser(str(path)))
-	target = (Path(cwd) / target).resolve()
-	if root != target and root not in target.parents:
-		return []
-	result = subprocess.run([sys.executable, str(ROOT / "scripts" / "check-env.py"), str(root)], capture_output=True, text=True)
-	if result.returncode != 1:
-		return []
-	setup = "run python3 %s %s [--site SITE] to set the repo up" % (ROOT / "scripts" / "setup-repo.py", root)
-	return result.stdout.strip().splitlines() + [setup]
+    """Failure lines of check-env.py for an edit inside the repo, or [] (also when the script cannot run)."""
+    root = repo_root(cwd).resolve()
+    target = Path(os.path.expanduser(str(path)))
+    target = (Path(cwd) / target).resolve()
+    if root != target and root not in target.parents:
+        return []
+    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "check-env.py"), str(root)], capture_output=True, text=True)
+    if result.returncode != 1:
+        return []
+    setup = "run python3 %s %s [--site SITE] to set the repo up" % (ROOT / "scripts" / "setup-repo.py", root)
+    return result.stdout.strip().splitlines() + [setup]
 
 
 def edit_linter_failures(path, cwd):
-	"""One line when the repo defines no linter for the file, else []. Files outside the repo are free."""
-	root = repo_root(cwd).resolve()
-	target = (Path(cwd) / Path(os.path.expanduser(str(path)))).resolve()
-	if root not in target.parents:
-		return []
-	config = json.loads((ROOT / "standards" / "linters.json").read_text())
-	if any(fnmatch.fnmatch(target.name, pattern) for pattern in config["exempt"]):
-		return []
-	ids = config["extensions"].get(target.suffix.lower())
-	where = "%s files" % target.suffix if target.suffix else "file %s" % target.name
-	if ids is None:
-		return ["no linter is defined for %s. Do not edit it: add a linter hook to .pre-commit-config.yaml and its extension to standards/linters.json" % where]
-	if "builtin" in ids:
-		return []
-	precommit = root / ".pre-commit-config.yaml"
-	text = precommit.read_text() if precommit.is_file() else ""
-	if not any(re.search(r"\bid:\s*%s\s*$" % re.escape(hook), text, re.M) for hook in ids):
-		return ["no linter is defined for %s: .pre-commit-config.yaml needs a hook with id %s" % (where, " or ".join(ids))]
-	return []
+    """One line when the repo defines no linter for the file, else []. Files outside the repo are free."""
+    root = repo_root(cwd).resolve()
+    target = (Path(cwd) / Path(os.path.expanduser(str(path)))).resolve()
+    if root not in target.parents:
+        return []
+    config = json.loads((ROOT / "standards" / "linters.json").read_text())
+    if any(fnmatch.fnmatch(target.name, pattern) for pattern in config["exempt"]):
+        return []
+    ids = config["extensions"].get(target.suffix.lower())
+    where = "%s files" % target.suffix if target.suffix else "file %s" % target.name
+    if ids is None:
+        return ["no linter is defined for %s. Do not edit it: add a linter hook to .pre-commit-config.yaml and its extension to standards/linters.json" % where]
+    if "builtin" in ids:
+        return []
+    precommit = root / ".pre-commit-config.yaml"
+    text = precommit.read_text() if precommit.is_file() else ""
+    if not any(re.search(r"\bid:\s*%s\s*$" % re.escape(hook), text, re.M) for hook in ids):
+        return ["no linter is defined for %s: .pre-commit-config.yaml needs a hook with id %s" % (where, " or ".join(ids))]
+    return []
 
 
 def edit_new_file(path, cwd):
-	"""One line when the file does not exist yet, else []."""
-	target = (Path(cwd) / Path(os.path.expanduser(str(path)))).resolve()
-	return [] if target.exists() else ["new file"]
+    """One line when the file does not exist yet, else []."""
+    target = (Path(cwd) / Path(os.path.expanduser(str(path)))).resolve()
+    return [] if target.exists() else ["new file"]
 
 
 EDIT_CHECKS = {"env-check": edit_env_failures, "linter-defined": edit_linter_failures, "new-file": edit_new_file}
 
 
 def edit_hits(path, cwd, only=None):
-	"""Rule hits for an edit. The repo comes from the edited file, not from the session folder."""
-	target = (Path(cwd) / Path(os.path.expanduser(str(path)))).resolve()
-	where = nearest_dir(target)
-	hits = []
-	for rule in load_rules(layers_of(where)):
-		if rule.get("tool") != "edit" or not re.search(rule["path"], str(target)):
-			continue
-		if only and rule.get("check") not in only:
-			continue
-		if rule.get("check"):
-			lines = EDIT_CHECKS[rule["check"]](target, where)
-			if not lines:
-				continue
-			rule = dict(rule, message=rule["message"] + " " + "; ".join(lines))
-		hits.append(rule)
-	return hits
+    """Rule hits for an edit. The repo comes from the edited file, not from the session folder."""
+    target = (Path(cwd) / Path(os.path.expanduser(str(path)))).resolve()
+    where = nearest_dir(target)
+    hits = []
+    for rule in load_rules(layers_of(where)):
+        if rule.get("tool") != "edit" or not re.search(rule["path"], str(target)):
+            continue
+        if only and rule.get("check") not in only:
+            continue
+        if rule.get("check"):
+            lines = EDIT_CHECKS[rule["check"]](target, where)
+            if not lines:
+                continue
+            rule = dict(rule, message=rule["message"] + " " + "; ".join(lines))
+        hits.append(rule)
+    return hits
 
 
 def check_edit(path, cwd):
-	return decide(edit_hits(path, cwd))
+    return decide(edit_hits(path, cwd))
 
 
 def first_in_session(hits, session):
-	"""Drop the once-per-session asks that this session already got, and record the new ones.
+    """Drop the once-per-session asks that this session already got, and record the new ones.
 
-	Nothing is recorded when a deny wins, because the user then never sees the ask.
-	"""
-	if not session:
-		return hits
-	store = Path(tempfile.gettempdir()) / "ai-coding-guard"
-	name = re.sub(r"[^A-Za-z0-9_-]", "_", session)
-	markers = {r["id"]: store / f"{name}.{r['id']}" for r in hits if r.get("once_per_session") and r["action"] == "ask"}
-	hits = [r for r in hits if r["id"] not in markers or not markers[r["id"]].exists()]
-	if decide(hits)[0] == "ask":
-		store.mkdir(exist_ok=True)
-		for rule in hits:
-			if rule["id"] in markers:
-				markers[rule["id"]].touch()
-	return hits
+    Nothing is recorded when a deny wins, because the user then never sees the ask.
+    """
+    if not session:
+        return hits
+    store = Path(tempfile.gettempdir()) / "ai-coding-guard"
+    name = re.sub(r"[^A-Za-z0-9_-]", "_", session)
+    markers = {r["id"]: store / f"{name}.{r['id']}" for r in hits if r.get("once_per_session") and r["action"] == "ask"}
+    hits = [r for r in hits if r["id"] not in markers or not markers[r["id"]].exists()]
+    if decide(hits)[0] == "ask":
+        store.mkdir(exist_ok=True)
+        for rule in hits:
+            if rule["id"] in markers:
+                markers[rule["id"]].touch()
+    return hits
 
 
 def run_tests():
-	"""Run each rule's inline tests against the rule's regex only (no checks, no branch)."""
-	config = json.loads((ROOT / "standards" / "guardrails.json").read_text())
-	failures, count = [], 0
-	for layer, rules in config["layers"].items():
-		for rule in rules:
-			tests = rule.get("tests", {})
-			if not tests:
-				failures.append(f"{layer}/{rule['id']}: no tests")
-			for expect, cases in tests.items():
-				for case in cases:
-					count += 1
-					if rule.get("tool") == "edit":
-						hit = bool(re.search(rule["path"], case))
-					else:
-						hit = any(re.search(rule["match"], segment_text(seg)) for seg in segments(case, keep_env=bool(rule.get("raw"))))
-					if hit != (expect != "allow"):
-						failures.append(f"{layer}/{rule['id']}: expected {expect} for {case!r}")
-					if expect in ("deny", "ask") and expect != rule["action"]:
-						failures.append(f"{layer}/{rule['id']}: test says {expect}, rule action is {rule['action']}")
-	for failure in failures:
-		print(f"guard: FAIL {failure}")
-	print(f"guard: {count - len(failures)}/{count} tests passed")
-	return 1 if failures else 0
+    """Run each rule's inline tests against the rule's regex only (no checks, no branch)."""
+    config = json.loads((ROOT / "standards" / "guardrails.json").read_text())
+    failures, count = [], 0
+    for layer, rules in config["layers"].items():
+        for rule in rules:
+            tests = rule.get("tests", {})
+            if not tests:
+                failures.append(f"{layer}/{rule['id']}: no tests")
+            for expect, cases in tests.items():
+                for case in cases:
+                    count += 1
+                    if rule.get("tool") == "edit":
+                        hit = bool(re.search(rule["path"], case))
+                    else:
+                        hit = any(re.search(rule["match"], segment_text(seg)) for seg in segments(case, keep_env=bool(rule.get("raw"))))
+                    if hit != (expect != "allow"):
+                        failures.append(f"{layer}/{rule['id']}: expected {expect} for {case!r}")
+                    if expect in ("deny", "ask") and expect != rule["action"]:
+                        failures.append(f"{layer}/{rule['id']}: test says {expect}, rule action is {rule['action']}")
+    for failure in failures:
+        print(f"guard: FAIL {failure}")
+    print(f"guard: {count - len(failures)}/{count} tests passed")
+    return 1 if failures else 0
 
 
 def hook():
-	data = json.load(sys.stdin)
-	cwd = data.get("cwd") or os.getcwd()
-	tool, tool_input = data.get("tool_name"), data.get("tool_input", {})
-	if tool == "Bash":
-		action, reason = check_command(tool_input.get("command", ""), cwd)
-	elif tool in EDIT_TOOLS:
-		path = tool_input.get("file_path") or tool_input.get("notebook_path", "")
-		action, reason = decide(first_in_session(edit_hits(path, cwd), data.get("session_id")))
-	else:
-		return 0
-	if action != "allow":
-		print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": action, "permissionDecisionReason": reason}}))
-	return 0
+    data = json.load(sys.stdin)
+    cwd = data.get("cwd") or os.getcwd()
+    tool, tool_input = data.get("tool_name"), data.get("tool_input", {})
+    if tool == "Bash":
+        action, reason = check_command(tool_input.get("command", ""), cwd)
+    elif tool in EDIT_TOOLS:
+        path = tool_input.get("file_path") or tool_input.get("notebook_path", "")
+        action, reason = decide(first_in_session(edit_hits(path, cwd), data.get("session_id")))
+    else:
+        return 0
+    if action != "allow":
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": action, "permissionDecisionReason": reason}}))
+    return 0
 
 
 def main(argv):
-	if argv[:1] == ["--test"]:
-		return run_tests()
-	cwd = argv[argv.index("--cwd") + 1] if "--cwd" in argv else os.getcwd()
-	if argv[:1] in (["--check"], ["--check-edit"]):
-		fn = check_command if argv[0] == "--check" else check_edit
-		action, reason = fn(argv[1], cwd)
-		print(f"guard: {action}{': ' + reason if reason else ''}")
-		return RANK[action]
-	try:
-		return hook()
-	except Exception as error:  # fail open: a guard bug must not block all work
-		print(f"guard: error, action allowed: {error}", file=sys.stderr)
-		return 0
+    if argv[:1] == ["--test"]:
+        return run_tests()
+    cwd = argv[argv.index("--cwd") + 1] if "--cwd" in argv else os.getcwd()
+    if argv[:1] in (["--check"], ["--check-edit"]):
+        fn = check_command if argv[0] == "--check" else check_edit
+        action, reason = fn(argv[1], cwd)
+        print(f"guard: {action}{': ' + reason if reason else ''}")
+        return RANK[action]
+    try:
+        return hook()
+    except Exception as error:  # fail open: a guard bug must not block all work
+        print(f"guard: error, action allowed: {error}", file=sys.stderr)
+        return 0
 
 
 if __name__ == "__main__":
-	sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:]))

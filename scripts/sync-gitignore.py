@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Write the managed .gitignore block into a repo.
 
-	sync-gitignore.py <repo>           write the block, report tracked files
-	sync-gitignore.py <repo> --check   write nothing; exit 1 if the block is missing, stale or a listed file is tracked
+    sync-gitignore.py <repo>           write the block, report tracked files
+    sync-gitignore.py <repo> --check   write nothing; exit 1 if the block is missing, stale or a listed file is tracked
 
 The list is standards/gitignore.txt. Lines outside the block stay. A second run changes nothing.
 """
@@ -15,22 +15,22 @@ import gitignore  # noqa: E402
 
 
 def main(argv):
-	check = "--check" in argv
-	paths = [a for a in argv if a != "--check"]
-	if len(paths) != 1:
-		sys.exit(__doc__)
-	repo = Path(paths[0]).resolve()
-	if not check:
-		path = repo / ".gitignore"
-		text = path.read_text() if path.is_file() else ""
-		if gitignore.apply(text) != text:
-			path.write_text(gitignore.apply(text))
-			print(".gitignore: written")
-	lines = gitignore.failures(repo)
-	for line in lines:
-		print(line)
-	return 1 if lines else 0
+    check = "--check" in argv
+    paths = [a for a in argv if a != "--check"]
+    if len(paths) != 1:
+        sys.exit(__doc__)
+    repo = Path(paths[0]).resolve()
+    if not check:
+        path = repo / ".gitignore"
+        text = path.read_text() if path.is_file() else ""
+        if gitignore.apply(text) != text:
+            path.write_text(gitignore.apply(text))
+            print(".gitignore: written")
+    lines = gitignore.failures(repo)
+    for line in lines:
+        print(line)
+    return 1 if lines else 0
 
 
 if __name__ == "__main__":
-	sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:]))

@@ -9,19 +9,19 @@ INSTALL = "gh extension install seachicken/gh-poi"
 
 
 def installed(gh):
-	"""True or False from the extension list of gh, None when gh fails."""
-	try:
-		result = subprocess.run([gh, "extension", "list"], capture_output=True, text=True, timeout=20)
-	except (OSError, subprocess.TimeoutExpired):
-		return None
-	return "gh-poi" in result.stdout if result.returncode == 0 else None
+    """True or False from the extension list of gh, None when gh fails."""
+    try:
+        result = subprocess.run([gh, "extension", "list"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return "gh-poi" in result.stdout if result.returncode == 0 else None
 
 
 def clean_command(check, path):
-	"""Command that drops what the settings sync wrote in a worktree, or None.
+    """Command that drops what the settings sync wrote in a worktree, or None.
 
-	A dirty worktree is not removed, by git or by gh poi. check is worktree-check.py."""
-	if not check.auto_applied(path):
-		return None
-	tracked = subprocess.run(["git", "-C", str(path), "ls-files", "--error-unmatch", ".claude/settings.json"], capture_output=True)
-	return "git -C %s checkout -- .claude/settings.json" % path if tracked.returncode == 0 else "rm %s/.claude/settings.json" % path
+    A dirty worktree is not removed, by git or by gh poi. check is worktree-check.py."""
+    if not check.auto_applied(path):
+        return None
+    tracked = subprocess.run(["git", "-C", str(path), "ls-files", "--error-unmatch", ".claude/settings.json"], capture_output=True)
+    return "git -C %s checkout -- .claude/settings.json" % path if tracked.returncode == 0 else "rm %s/.claude/settings.json" % path
