@@ -1,0 +1,26 @@
+# Package for the pre-commit hook `indent-format` (.pre-commit-hooks.yaml): pre-commit
+# installs it with pip. ruff is pinned to the version of the app configs.
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-coding-hooks"
+version = "0.1.0"
+description = "Pre-commit hooks of ai-coding"
+requires-python = ">=3.8"
+dependencies = ["ruff==0.14.10"]
+
+[project.scripts]
+indent-format = "indent_format:console"
+
+[tool.setuptools]
+package-dir = {"" = "scripts/lib"}
+py-modules = ["indent_format"]
+
+# ai-coding follows PEP 8: 4 spaces (docs/specs/indent-style.md).
+[tool.ruff.lint]
+select = ["E9", "F", "E101", "W191"]
+
+[tool.ruff.format]
+indent-style = "space"
