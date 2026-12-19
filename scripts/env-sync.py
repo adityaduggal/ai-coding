@@ -106,7 +106,7 @@ def init(repo, kind, site=None):
         # Names only for the secrets: a value never goes into the committed example (#175).
         files[".env.example"] = (
             "HA_URL=http://homeassistant.local:8123\nHA_TOKEN_READ=\nHA_TOKEN_ADMIN=\nHA_BACKUP_KEY=\n"
-            "GDRIVE_CLIENT_ID=\nGDRIVE_CLIENT_SECRET=\nGDRIVE_REFRESH_TOKEN=\nGDRIVE_FOLDER_ID=\n"
+            "GDRIVE_ACCOUNT=\nGDRIVE_CLIENT_ID=\nGDRIVE_CLIENT_SECRET=\nGDRIVE_REFRESH_TOKEN=\nGDRIVE_FOLDER=\n"
             "GH_REPO=%s\nGIT_REMOTE=%s\nBASE_BRANCH=%s\n" % (gh_repo, remote, base)
         )
     files["ai-coding.json"] = json.dumps(manifest, indent=2) + "\n"

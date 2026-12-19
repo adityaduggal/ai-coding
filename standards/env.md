@@ -27,7 +27,7 @@ A `home-assistant` repo has no bench. It needs these variables instead (`docs/sp
 | `HA_TOKEN_READ` | Long-lived token of a non-admin user (T0 and T1) | `GET $HA_URL/api/` answers 200 |
 | `HA_TOKEN_ADMIN` | Long-lived token of an admin user (T2 and T3) | named in `.env.example`; may be empty |
 | `HA_BACKUP_KEY` | Key that encrypts backups | named in `.env.example`; may be empty |
-| `GDRIVE_*` | Google Drive backup settings (`GDRIVE_CLIENT_ID`, `GDRIVE_CLIENT_SECRET`, `GDRIVE_REFRESH_TOKEN`, `GDRIVE_FOLDER_ID`) | named in `.env.example`; may be empty |
+| `GDRIVE_*` | Google Drive backup settings (`GDRIVE_ACCOUNT`, `GDRIVE_CLIENT_ID`, `GDRIVE_CLIENT_SECRET`, `GDRIVE_REFRESH_TOKEN`, `GDRIVE_FOLDER`) | named in `.env.example`; may be empty |
 
 Unlike the variables above, which are not secret, the tokens and keys are secrets: `.env` is git-ignored and gitleaks blocks them. The check never prints a token.
 
