@@ -77,6 +77,44 @@ class GlobalPermissionsTest(unittest.TestCase):
             self.assertFalse(self.ask(command), command)
 
 
+class HaMcpPermissionsTest(unittest.TestCase):
+    """Names are from the ha-mcp README (server registered as ha-mcp), not yet checked against the server."""
+
+    def listed(self, action):
+        return set(LAYERS["global"]["permissions"].get(action, []))
+
+    def test_state_reads_are_allowed(self):
+        for tool in ("ha_get_state", "ha_search", "ha_get_history", "ha_config_get_automation"):
+            self.assertIn(f"mcp__ha-mcp__{tool}", self.listed("allow"), tool)
+
+    def test_write_and_service_tools_are_denied(self):
+        for tool in (
+            "ha_call_service",
+            "ha_bulk_control",
+            "ha_restart",
+            "ha_config_set_automation",
+            "ha_manage_backup",
+        ):
+            self.assertIn(f"mcp__ha-mcp__{tool}", self.listed("deny"), tool)
+
+    def test_no_tool_is_both_allowed_and_denied(self):
+        self.assertEqual(self.listed("allow") & self.listed("deny"), set())
+
+    def test_files_and_cameras_ask(self):
+        for tool in ("ha_read_file", "ha_get_camera_image", "ha_config_get_yaml"):
+            self.assertIn(f"mcp__ha-mcp__{tool}", self.listed("ask"), tool)
+
+    def test_the_guard_hook_sees_the_ha_tools(self):
+        matcher = next(
+            h["matcher"]
+            for h in LAYERS["global"]["hooks"]["PreToolUse"]
+            if "guard.py" in h["hooks"][0]["command"]
+        )
+        self.assertTrue(re.fullmatch(matcher, "mcp__ha-mcp__ha_call_service"))
+        self.assertTrue(re.fullmatch(matcher, "Bash"))
+        self.assertFalse(re.fullmatch(matcher, "mcp__other__search"))
+
+
 class FrappeAppPermissionsTest(unittest.TestCase):
     def deny(self, command):
         return fires(rules("frappe-app", "deny", "Bash"), command)
