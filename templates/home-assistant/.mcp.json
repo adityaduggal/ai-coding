@@ -1,0 +1,12 @@
+{
+	"mcpServers": {
+		"ha-mcp": {
+			"command": "uvx",
+			"args": ["ha-mcp"],
+			"env": {
+				"HOMEASSISTANT_URL": "${HA_URL}",
+				"HOMEASSISTANT_TOKEN": "${HA_TOKEN_READ}"
+			}
+		}
+	}
+}
