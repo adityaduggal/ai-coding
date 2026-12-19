@@ -44,19 +44,21 @@ python3 scripts/new-repo.py <name> --type <type> [--path <folder>] [--owner <log
 
 1. **folder**: create the folder.
 2. **git**: `git init -b <base>` when the folder has no `.git`.
-3. **templates**: copy the files of `templates/<type>/` (no type folder: skip).
+3. **github**: `gh repo create <owner>/<name> --private` when `gh repo view`
+   fails, and the remote `origin` when the repo has no `origin`. It comes before
+   the manifest, so `env-sync.py` finds `GH_REPO` in the remote.
+4. **templates**: copy the files of `templates/<type>/` (no type folder: skip).
    A file that exists is kept. `home-assistant` has `AGENTS.md`, `.mcp.json`
    and `docs/specs/README.md`.
-4. **agent files**: `sync-agent-files.py <repo>` (CLAUDE.md, GEMINI.md and
-   `.continue/rules/` from `AGENTS.md`).
-5. **manifest**: `env-sync.py <repo> --init --type <type>` when `ai-coding.json`
+5. **agent files**: `sync-agent-files.py <repo>` (CLAUDE.md, GEMINI.md and
+   `.continue/rules/` from `AGENTS.md`). It overwrites its targets, so it runs
+   only when the repo has none of them.
+6. **manifest**: `env-sync.py <repo> --init --type <type>` when `ai-coding.json`
    is missing.
-6. **gitignore**: `sync-gitignore.py <repo>`, before the first commit, so that
+7. **gitignore**: `sync-gitignore.py <repo>`, before the first commit, so that
    no secret of an adopted folder can be added.
-7. **github**: `gh repo create <owner>/<name> --private` when `gh repo view`
-   fails, and the remote `origin` when the repo has no `origin`.
-8. **first commit**: when the repo has no commit, commit the files of steps 3 to
-   6 only (`chore: add the ai-coding setup files`), on the base branch. Files of
+8. **first commit**: when the repo has no commit, commit the files of steps 4 to
+   7 only (`chore: add the ai-coding setup files`), on the base branch. Files of
    an adopted folder stay untracked: they go in through a PR, with gitleaks and
    the other hooks on. The hooks are not installed yet, so the commit does not
    meet `no-commit-to-branch`.
