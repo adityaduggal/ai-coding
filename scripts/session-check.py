@@ -6,6 +6,7 @@ the sync scripts, that nothing changes:
 
 - the global settings (~/.claude/settings.json): hooks, deny and ask rules, status line
 - the project settings of the repo, when it has a type layer
+- plugins that the global settings enable but that are not installed
 
 When something is missing it adds a notice to the session context. The notice
 tells the agent to give the user the fix commands in its first reply, before any
@@ -46,8 +47,21 @@ def dependent_paths():
     return {Path(os.path.expanduser(r["path"])).resolve() for r in repos if r.get("dependent")}
 
 
+def uninstalled_plugins():
+    """Plugins that ~/.claude/settings.json enables but ~/.claude/plugins/installed_plugins.json lacks."""
+    home = Path.home() / ".claude"
+    try:
+        enabled = json.loads((home / "settings.json").read_text()).get("enabledPlugins", {})
+        installed = json.loads((home / "plugins" / "installed_plugins.json").read_text()).get("plugins", {})
+    except (OSError, ValueError):
+        return []
+    return sorted(name for name, on in enabled.items() if on and name not in installed)
+
+
 def missing(project):
     lines = []
+    for name in uninstalled_plugins():
+        lines.append("Plugin %s is enabled but not installed: `claude plugin install %s`" % (name, name))
     if drift(["--global"]):
         lines.append(
             "Global Claude settings are missing managed entries: `python3 %s/scripts/sync-settings.py --global`"

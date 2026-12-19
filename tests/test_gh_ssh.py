@@ -47,6 +47,12 @@ class GhSshTest(unittest.TestCase):
         self.ssh.write_text("#!/bin/sh\ncat '%s' >&2\nexit %d\n" % (out, code))
         self.ssh.chmod(0o755)
 
+    def test_ssh_command_follows_core_sshcommand_unless_env_is_set(self):
+        git(self.repo, "config", "core.sshCommand", "my-ssh -q")
+        self.assertEqual(ghssh.ssh_command(self.repo), [str(self.ssh)])
+        del os.environ["GH_SSH_CMD"]
+        self.assertEqual(ghssh.ssh_command(self.repo), ["my-ssh", "-q"])
+
     def test_authenticated_is_no_problem(self):
         self.fake_ssh(OK, 1)  # ssh -T github exits 1 even when it works
         self.assertIsNone(ghssh.problem(self.repo))

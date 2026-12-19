@@ -31,7 +31,7 @@ class TokenReportTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_report(self, *args):
-        env = dict(os.environ, HOME=str(self.home))
+        env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home))
         result = subprocess.run(
             [sys.executable, str(SCRIPT), str(self.repo), "--json", *args],
             capture_output=True,

@@ -37,7 +37,20 @@ links go to the main checkout of ai-coding, also when a worktree runs the script
 python3 scripts/sync-skills.py --global          # ~/.claude/skills gets the global layer only
 python3 scripts/sync-skills.py <repo or worktree> # type and version layers, as git-excluded links
 python3 scripts/sync-skills.py <repo> --check     # exit 1 when a link is missing or extra
+python3 scripts/sync-skills.py --global --install # first install each missing skill with npx skills add
 ```
+
+`sources` in `standards/skills.json` names where each store skill comes from
+(`frappe/skills` or `vercel-labs/skills`). `--install` runs
+`npx skills add <source> --skill <name> -g -y` for each skill that the store lacks,
+so a new machine gets the global skills with one command. A skill with no source is
+reported, not installed.
+
+On Windows, a link can be a junction, and `os.readlink` returns the path with a
+`\\?\` prefix. The script treats both as links and strips the prefix.
+
+Git and the hooks use the same ssh. Set it once with `git config core.sshCommand`,
+and `git push`, `scripts/sync-repos.py` and the GitHub SSH check (`docs/developer/env-check.md`) all use it.
 
 ### Prune by layer at session start
 
