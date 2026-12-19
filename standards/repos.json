@@ -3,6 +3,7 @@
 	"repos": [
 		{"name": "ai-coding", "path": "~/ai-coding", "base": "master"},
 		{"name": "rigpl-erpnext", "path": "~/v12/apps/rigpl_erpnext", "base": "version-13", "dependent": true},
-		{"name": "rohit-common", "path": "~/v12/apps/rohit_common", "base": "version-13", "dependent": true}
+		{"name": "rohit-common", "path": "~/v12/apps/rohit_common", "base": "version-13", "dependent": true},
+		{"name": "haos-control", "path": "~/haos-control", "base": "main", "dependent": true}
 	]
 }

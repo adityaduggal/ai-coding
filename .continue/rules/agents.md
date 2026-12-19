@@ -2,7 +2,7 @@
 
 # AGENTS.md
 
-AI rules for working with code in this repo and the repos that use it.
+AI rules for working with code in this repo and the repos that use it: Frappe apps and the Home Assistant repo (haos-control).
 
 ## Rules
 
