@@ -1,0 +1,63 @@
+name: ha check_config (reusable)
+
+# Reads a Home Assistant config the way Home Assistant does (docs/specs/home-assistant-lint-ci.md).
+# A repo calls it from a workflow whose job id is `check-config`. GitHub then names the
+# check `check-config / run`.
+#
+# secrets.yaml is git-ignored, so CI writes a stub one: every !secret gets the value `stub`.
+# A real secret never reaches CI.
+on:
+  workflow_call:
+    inputs:
+      ha-version:
+        description: Tag of the ghcr.io/home-assistant/home-assistant image
+        type: string
+        default: stable
+      config-dir:
+        description: Folder with configuration.yaml, relative to the repo root
+        type: string
+        default: "."
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look for configuration.yaml
+        id: found
+        env:
+          CONFIG_DIR: ${{ inputs.config-dir }}
+        run: |
+          if [ -f "$CONFIG_DIR/configuration.yaml" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No configuration.yaml in $CONFIG_DIR: nothing to check."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+      # The stub script comes from the same ai-coding commit as this workflow.
+      - uses: actions/checkout@v4
+        if: steps.found.outputs.found == 'true'
+        with:
+          repository: adityaduggal/ai-coding
+          ref: ${{ github.job_workflow_sha }}
+          path: .ai-coding
+          sparse-checkout: scripts/ha-stub-secrets.py
+      - name: Write a stub secrets.yaml
+        if: steps.found.outputs.found == 'true'
+        env:
+          CONFIG_DIR: ${{ inputs.config-dir }}
+        run: python3 .ai-coding/scripts/ha-stub-secrets.py "$CONFIG_DIR"
+      - name: Run hass --script check_config
+        if: steps.found.outputs.found == 'true'
+        env:
+          CONFIG_DIR: ${{ inputs.config-dir }}
+          HA_VERSION: ${{ inputs.ha-version }}
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/$CONFIG_DIR:/config" \
+            --entrypoint hass \
+            "ghcr.io/home-assistant/home-assistant:$HA_VERSION" \
+            --script check_config -c /config

@@ -1,0 +1,12 @@
+name: check-config
+
+# The shared Home Assistant config check from ai-coding (docs/specs/home-assistant-lint-ci.md).
+# Keep the job id `check-config`: the required check is then named `check-config / run`.
+# To move the pin, replace the commit after @ with a newer ai-coding commit.
+on:
+  push:
+  pull_request:
+
+jobs:
+  check-config:
+    uses: adityaduggal/ai-coding/.github/workflows/ha-check-config-reusable.yml@PIN@

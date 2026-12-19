@@ -136,6 +136,45 @@ class SetupRepoTest(unittest.TestCase):
         self.assertFalse((repo / "requirements-dev.txt").exists())
         self.assertFalse((repo / ".nvmrc").exists())
 
+    def test_home_assistant_lint_files_are_copied_and_never_overwritten(self):
+        repo = self.make_ha_repo()
+        setup = self.load_setup()
+        lines = setup.copy_ha_lint(repo)
+        self.assertEqual(
+            sorted(l.split(" from ")[0] for l in lines), ["created .yamllint", "created commitlint.config.js"]
+        )
+        self.assertEqual((repo / ".pre-commit-config.yaml").read_text(), "repos: []\n")  # kept
+        self.assertIn("yamllint", (repo / ".yamllint").read_text() + "yamllint")
+        self.assertEqual(setup.copy_ha_lint(repo), [])
+
+    def test_home_assistant_lint_config_is_written_when_the_repo_has_none(self):
+        repo = self.make_ha_repo()
+        (repo / ".pre-commit-config.yaml").unlink()
+        setup = self.load_setup()
+        setup.copy_ha_lint(repo)
+        self.assertIn("id: yamllint", (repo / ".pre-commit-config.yaml").read_text())
+
+    def test_home_assistant_callers_are_pinned_and_never_overwritten(self):
+        repo = self.make_ha_repo()
+        setup = self.load_setup()
+        with unittest.mock.patch.object(setup, "pin_sha", return_value="b" * 40):
+            lines = setup.copy_ha_workflows(repo)
+            again = setup.copy_ha_workflows(repo)
+        flow = repo / ".github" / "workflows"
+        self.assertEqual(len(lines), 2)
+        self.assertIn("pre-commit-reusable.yml@" + "b" * 40, (flow / "pre-commit.yml").read_text())
+        self.assertIn("ha-check-config-reusable.yml@" + "b" * 40, (flow / "check-config.yml").read_text())
+        self.assertEqual(again, [])
+
+    def test_home_assistant_callers_without_a_pin_say_why(self):
+        repo = self.make_ha_repo()
+        setup = self.load_setup()
+        with unittest.mock.patch.object(setup, "pin_sha", return_value=None):
+            lines = setup.copy_ha_workflows(repo)
+        self.assertEqual(len(lines), 2)
+        self.assertIn("check-config workflow not written", lines[1])
+        self.assertFalse((repo / ".github").exists())
+
     def test_eslintrc_gets_the_app_namespace_global(self):
         repo = self.repo.parent / "rigpl-erpnext"
         repo.mkdir()

@@ -19,8 +19,10 @@ Steps, in order (issue #118):
 An app needs --site (the site of its bench, for example dev-rigpl-v12). The
 branch is not set up here: make a gh issue, then branch <type>/<issue#>-<slug>
 (rules/gh-workflow.md). Type tooling (ai-coding) needs steps 1, 5, 7 and 8 only.
-Type home-assistant needs steps 1, 2, 5 (pre-commit install only), 6, 7 and 8. The
-repo brings its own .pre-commit-config.yaml.
+Type home-assistant needs steps 1, 2, 5 (pre-commit install only), 6, 7 and 8. Before
+step 5 it copies standards/home-assistant/base (.pre-commit-config.yaml, .yamllint),
+commitlint.config.js and the callers pre-commit.yml and check-config.yml (issue #178).
+A file the repo has is never overwritten.
 
 Prints one line for each step that changed something, then the check-env lines.
 Exits 0 when check-env.py is clean, 1 when it is not. Python 3.8, no
@@ -42,6 +44,10 @@ import pin  # noqa: E402
 BASE = ROOT / "standards" / "frappe" / "base"
 CALLER = ROOT / "standards" / "workflows" / "pre-commit-caller.yml"
 REUSABLE = ".github/workflows/pre-commit-reusable.yml"
+HA_BASE = ROOT / "standards" / "home-assistant" / "base"
+HA_CALLER = ROOT / "standards" / "workflows" / "ha-check-config-caller.yml"
+HA_REUSABLE = ".github/workflows/ha-check-config-reusable.yml"
+HA_LINT_FILES = [HA_BASE / ".pre-commit-config.yaml", HA_BASE / ".yamllint", ROOT / "commitlint.config.js"]
 LINT_FILES = [
     BASE / ".pre-commit-config.yaml",
     BASE / ".eslintrc",
@@ -137,25 +143,44 @@ def copy_lint_config(repo):
     return lines + write_ruff(repo)
 
 
-def pin_sha(root=ROOT):
+def pin_sha(root=ROOT, reusable=REUSABLE):
     """The commit of ai-coding's default branch to pin, or None when it has no reusable workflow yet."""
-    return pin.pin_sha(root, REUSABLE)
+    return pin.pin_sha(root, reusable)
+
+
+def write_caller(repo, name, caller, reusable):
+    """Write the caller of a shared check, pinned to an ai-coding commit. The check is required in branch protection."""
+    path = repo / ".github" / "workflows" / (name + ".yml")
+    if path.exists():
+        return []
+    sha = pin_sha(ROOT, reusable) if reusable != REUSABLE else pin_sha()
+    if not sha:
+        return [
+            "%s workflow not written: no commit of the ai-coding default branch has %s yet. Merge it, run git fetch in ai-coding, then run this script again"
+            % (name, reusable)
+        ]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(caller.read_text().replace("@PIN@", "@" + sha))
+    return ["created .github/workflows/%s.yml, pinned to ai-coding %s" % (name, sha[:7])]
 
 
 def copy_workflow(repo):
-    """Write the caller of the shared pre-commit check, pinned to an ai-coding commit. The check is required in branch protection."""
-    path = repo / ".github" / "workflows" / "pre-commit.yml"
-    if path.exists():
-        return []
-    sha = pin_sha()
-    if not sha:
-        return [
-            "pre-commit workflow not written: no commit of the ai-coding default branch has %s yet. Merge it, run git fetch in ai-coding, then run this script again"
-            % REUSABLE
-        ]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(CALLER.read_text().replace("@PIN@", "@" + sha))
-    return ["created .github/workflows/pre-commit.yml, pinned to ai-coding %s" % sha[:7]]
+    return write_caller(repo, "pre-commit", CALLER, REUSABLE)
+
+
+def copy_ha_workflows(repo):
+    """The pre-commit check and the Home Assistant check_config check (docs/specs/home-assistant-lint-ci.md)."""
+    return copy_workflow(repo) + write_caller(repo, "check-config", HA_CALLER, HA_REUSABLE)
+
+
+def copy_ha_lint(repo):
+    """The base lint files of the type. An existing file is never overwritten."""
+    lines = []
+    for source in HA_LINT_FILES:
+        if not (repo / source.name).exists():
+            shutil.copy(source, repo / source.name)
+            lines.append("created %s from %s" % (source.name, "standards/home-assistant/base"))
+    return lines
 
 
 def install_node(repo):
@@ -224,7 +249,7 @@ def main(argv):
             (install_node, (repo,)),
         ]
     if kind == "home-assistant":
-        steps += [(make_env, (repo,))]
+        steps += [(make_env, (repo,)), (copy_ha_lint, (repo,)), (copy_ha_workflows, (repo,))]
     steps += [(write_gitignore, (repo,)), (install_hooks, (repo,))]
     if kind in ("frappe-app", "home-assistant"):
         steps += [(sync_claude, (repo,))]
