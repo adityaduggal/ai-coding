@@ -79,6 +79,18 @@ class LayersTest(unittest.TestCase):
         (self.repo / "configuration.yaml").write_text("")
         self.assertEqual(layers.resolve(self.repo), ["global", "home-assistant"])
 
+    def test_manifest_type_adds_the_layer_without_files_and_without_duplicates(self):
+        (self.repo / "ai-coding.json").write_text(json.dumps({"type": "home-assistant"}))
+        self.assertEqual(layers.resolve(self.repo), ["global", "home-assistant"])
+        (self.repo / "configuration.yaml").write_text("")
+        self.assertEqual(layers.resolve(self.repo), ["global", "home-assistant"])
+
+    def test_manifest_type_unknown_or_broken_is_ignored(self):
+        (self.repo / "ai-coding.json").write_text(json.dumps({"type": "nope"}))
+        self.assertEqual(layers.resolve(self.repo), ["global"])
+        (self.repo / "ai-coding.json").write_text("{not json")
+        self.assertEqual(layers.resolve(self.repo), ["global"])
+
     def test_security_jobs_follow_layers(self):
         self.assertNotIn("semgrep-frappe", layers.enabled_jobs(self.repo))
         (self.repo / "app").mkdir()

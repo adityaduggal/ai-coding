@@ -14,7 +14,9 @@ the guardrails (#53), load by layer, so a session loads only what its repo needs
 `scripts/lib/layers.py` reads `standards/layers.json`:
 
 1. Every repo gets `global`.
-2. A repo gets a type when one of the type's `detect_any` globs matches a file.
+2. A repo gets a type when one of the type's `detect_any` globs matches a file,
+   or when `ai-coding.json` has that type in its `type` field (a new repo has no
+   files to detect yet). The result has no duplicates.
    A Frappe app has `hooks.py` in its package folder. A Home Assistant repo
    (`home-assistant`) has `configuration.yaml` in its root. It loads no Frappe
    skills. Add its own skills to the `home-assistant` layer in

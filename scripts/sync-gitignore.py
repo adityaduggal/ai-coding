@@ -4,7 +4,7 @@
     sync-gitignore.py <repo>           write the block, report tracked files
     sync-gitignore.py <repo> --check   write nothing; exit 1 if the block is missing, stale or a listed file is tracked
 
-The list is standards/gitignore.txt. Lines outside the block stay. A second run changes nothing.
+The lists are standards/gitignore.txt and, for a home-assistant repo, standards/gitignore-home-assistant.txt. Lines outside the block stay. A second run changes nothing.
 """
 
 import sys
@@ -24,8 +24,9 @@ def main(argv):
     if not check:
         path = repo / ".gitignore"
         text = path.read_text() if path.is_file() else ""
-        if gitignore.apply(text) != text:
-            path.write_text(gitignore.apply(text))
+        wanted = gitignore.apply(text, gitignore.kind(repo))
+        if wanted != text:
+            path.write_text(wanted)
             print(".gitignore: written")
     lines = gitignore.failures(repo)
     for line in lines:

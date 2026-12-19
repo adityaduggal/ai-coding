@@ -3,7 +3,9 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -275,6 +277,93 @@ class ToolingRepoTest(unittest.TestCase):
         result = self.run_check()
         self.assertEqual(result.returncode, 1)
         self.assertIn("protected", result.stdout)
+
+
+class HomeAssistantRepoTest(ToolingRepoTest):
+    """Type home-assistant: the common checks and the .env checks, no requirements, no bench."""
+
+    def setUp(self):
+        super().setUp()
+        (self.repo / "ai-coding.json").write_text(
+            json.dumps({"type": "home-assistant", "base_branch": "main", "protected_branches": ["main"]})
+        )
+        envfixture.write_gitignore(self.repo, "home-assistant")
+
+    def test_a_repo_without_env_fails(self):
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(".env not found", result.stdout)
+
+    def test_good_tooling_repo_prints_nothing_without_env(self):
+        pass  # a home-assistant repo needs .env: see test_good_ha_env_prints_nothing
+
+    def test_work_on_master_fails(self):
+        git(self.repo, "checkout", "-q", "-B", "main")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("protected", result.stdout)
+
+    def test_missing_pre_commit_config_fails(self):
+        (self.repo / ".pre-commit-config.yaml").unlink()
+        self.assertIn(".pre-commit-config.yaml not found", self.run_check().stdout)
+
+    # .env of a home-assistant repo (#175)
+
+    HA_NAMES = ["HA_URL", "HA_TOKEN_READ", "HA_TOKEN_ADMIN", "HA_BACKUP_KEY", "GDRIVE_CLIENT_ID"]
+
+    def write_ha_env(self, example=None, **values):
+        git(self.repo, "remote", "add", "upstream", "git@github.com:owner/app.git")
+        git(self.repo, "update-ref", "refs/remotes/upstream/main", "HEAD")
+        names = self.HA_NAMES + ["GH_REPO", "GIT_REMOTE", "BASE_BRANCH"] if example is None else example
+        (self.repo / ".env.example").write_text("".join("%s=\n" % name for name in names))
+        base = {
+            "GH_REPO": "owner/app",
+            "GIT_REMOTE": "upstream",
+            "BASE_BRANCH": "main",
+            "HA_TOKEN_READ": "tok",
+        }
+        (self.repo / ".env").write_text("".join("%s=%s\n" % item for item in {**base, **values}.items()))
+
+    def test_env_with_a_public_ha_url_fails_with_one_line(self):
+        self.write_ha_env(HA_URL="http://8.8.8.8:8123")
+        self.assertEqual(self.run_check().stdout.strip(), "HA_URL: 8.8.8.8 is not a LAN address")
+
+    def test_env_without_the_read_token_names_it(self):
+        self.write_ha_env(HA_URL="http://127.0.0.1:9", HA_TOKEN_READ="")
+        self.assertIn("missing or empty in .env: HA_TOKEN_READ", self.run_check().stdout)
+
+    def test_env_example_must_name_the_optional_variables(self):
+        self.write_ha_env(
+            example=["HA_URL", "HA_TOKEN_READ", "GH_REPO", "GIT_REMOTE", "BASE_BRANCH"],
+            HA_URL="http://8.8.8.8",
+        )
+        out = self.run_check().stdout
+        self.assertIn(".env.example: add HA_TOKEN_ADMIN, HA_BACKUP_KEY, GDRIVE_*", out)
+
+    def test_a_wrong_token_fails_and_the_output_has_no_token(self):
+        self.write_ha_env(HA_URL="http://127.0.0.1:9", HA_TOKEN_READ="supersecrettoken")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("supersecrettoken", result.stdout + result.stderr)
+
+    def test_good_ha_env_prints_nothing(self):
+        server = HTTPServer(
+            ("127.0.0.1", 0),
+            type(
+                "H",
+                (BaseHTTPRequestHandler,),
+                {
+                    "do_GET": lambda s: (s.send_response(200), s.end_headers()),
+                    "log_message": lambda *a: None,
+                },
+            ),
+        )
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.write_ha_env(HA_URL="http://127.0.0.1:%d" % server.server_port)
+        result = self.run_check()
+        self.assertEqual((result.returncode, result.stdout), (0, ""), result.stdout)
 
 
 if __name__ == "__main__":

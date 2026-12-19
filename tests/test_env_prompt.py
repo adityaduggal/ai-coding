@@ -95,6 +95,16 @@ class EnvPromptTest(unittest.TestCase):
         text = self.hook(cwd=self.make_tooling_repo("docs/1-x"))
         self.assertNotIn("Do not change code", text)
 
+    def test_home_assistant_repo_without_files_is_enforced(self):
+        repo = self.make_tooling_repo("main")
+        (repo / "ai-coding.json").write_text(
+            json.dumps({"type": "home-assistant", "base_branch": "main", "protected_branches": ["main"]})
+        )
+        (repo / "scripts" / "guard.py").unlink()
+        text = self.hook(cwd=repo)
+        self.assertIn("Do not change code", text)
+        self.assertIn("branch main is protected", text)
+
     def test_detached_head_is_no_failure_for_a_prompt(self):
         repo = self.make_tooling_repo("docs/1-x")
         envfixture.git(
@@ -176,6 +186,7 @@ class EnvPromptTest(unittest.TestCase):
     def test_gh_poi_missing_is_suggested_in_a_repo_that_is_not_a_frappe_app(self):
         self.fake_gh("", 0, extensions="")
         (self.repo / "pkg" / "hooks.py").unlink()
+        (self.repo / "ai-coding.json").unlink()  # the manifest type now declares the layer
         first = self.hook()
         self.assertIn("gh extension install seachicken/gh-poi", first)
         self.assertNotIn("ENV CHECK", first)
@@ -184,6 +195,7 @@ class EnvPromptTest(unittest.TestCase):
     def test_gh_poi_installed_in_a_repo_that_is_not_a_frappe_app_is_silent(self):
         self.fake_gh("", 0)
         (self.repo / "pkg" / "hooks.py").unlink()
+        (self.repo / "ai-coding.json").unlink()  # the manifest type now declares the layer
         self.assertEqual(self.hook(), "")
 
     def test_branch_cleanup_set_up_says_nothing(self):
@@ -220,6 +232,7 @@ class EnvPromptTest(unittest.TestCase):
 
     def test_not_a_frappe_app_is_silent(self):
         (self.repo / "pkg" / "hooks.py").unlink()
+        (self.repo / "ai-coding.json").unlink()  # the manifest type now declares the layer
         self.assertEqual(self.hook(), "")
 
     def test_outside_a_repo_is_silent(self):

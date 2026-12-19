@@ -218,6 +218,7 @@
 			},
 			{
 				"id": "ha-mcp-read-only",
+				"unless_layer": "home-assistant",
 				"tool": "mcp",
 				"name": "^mcp__.*__ha_(config_(set|remove|delete)_|set_|remove_|call_|bulk_control$|restart$|reload_|manage_|dev_manage_|write_file$|delete_file$|report_issue$)",
 				"action": "deny",
@@ -226,18 +227,54 @@
 					"deny": ["mcp__ha-mcp__ha_call_service", "mcp__home__ha_config_set_automation", "mcp__ha-mcp__ha_restart", "mcp__ha-mcp__ha_manage_backup", "mcp__ha-mcp__ha_config_delete_dashboard", "mcp__ha-mcp__ha_set_entity", "mcp__ha-mcp__ha_write_file"],
 					"allow": ["mcp__ha-mcp__ha_get_state", "mcp__ha-mcp__ha_search", "mcp__ha-mcp__ha_config_get_automation", "mcp__ha-mcp__ha_config_list_helpers", "mcp__ha-mcp__ha_get_history", "mcp__other__call_service"]
 				}
-			},
+			}
+		],
+		"home-assistant": [
 			{
 				"id": "ha-mcp-critical-domain",
 				"tool": "mcp",
 				"name": "^mcp__.*__ha_(call_service|call_event|bulk_control)$",
 				"check": "critical-domain",
 				"domains": ["lock", "alarm_control_panel", "siren", "cover", "valve", "camera", "homeassistant", "hassio", "backup", "person", "auth", "shell_command", "python_script", "pyscript"],
-				"action": "deny",
-				"message": "This call names a critical Home Assistant domain (lock, alarm, siren, cover, valve, camera, system, code). It stays denied in every phase. Tell the user and let them do it (rules/home-assistant.md).",
+				"action": "ask",
+				"message": "T3: this call names a critical Home Assistant domain (lock, alarm, siren, cover, valve, camera, system, code, or a domain of policy/critical-domains.yaml). Confirm with the user: name the entity and the effect (rules/home-assistant.md).",
 				"tests": {
-					"deny": ["mcp__ha-mcp__ha_call_service", "mcp__ha-mcp__ha_bulk_control"],
+					"ask": ["mcp__ha-mcp__ha_call_service", "mcp__ha-mcp__ha_bulk_control", "mcp__ha-mcp__ha_call_event"],
 					"allow": ["mcp__ha-mcp__ha_get_state", "mcp__ha-mcp__ha_call_tool"]
+				}
+			},
+			{
+				"id": "ha-mcp-group-control",
+				"tool": "mcp",
+				"name": "^mcp__.*__ha_(call_service|call_event|bulk_control)$",
+				"check": "group-target",
+				"action": "ask",
+				"message": "T1: this call targets an area, a floor, a label, a device, all entities or several entities. Confirm the group with the user before it runs (rules/home-assistant.md).",
+				"tests": {
+					"ask": ["mcp__ha-mcp__ha_call_service", "mcp__ha-mcp__ha_bulk_control"],
+					"allow": ["mcp__ha-mcp__ha_get_state"]
+				}
+			},
+			{
+				"id": "ha-mcp-t2-config",
+				"tool": "mcp",
+				"name": "^mcp__.*__ha_(config_(set|remove|delete)_|write_file$|delete_file$|reload_|set_(entity|area_or_floor|zone|todo_item)$|remove_(entity|area_or_floor|zone|todo_item)$)",
+				"action": "ask",
+				"message": "T2: this changes Home Assistant config. Show the user the diff and write only after they say yes to this change. Config must be in git. Then run the config check and report it (rules/home-assistant.md).",
+				"tests": {
+					"ask": ["mcp__ha-mcp__ha_config_set_automation", "mcp__home__ha_config_remove_script", "mcp__ha-mcp__ha_config_delete_dashboard", "mcp__ha-mcp__ha_write_file", "mcp__ha-mcp__ha_reload_core", "mcp__ha-mcp__ha_set_entity", "mcp__ha-mcp__ha_remove_zone"],
+					"allow": ["mcp__ha-mcp__ha_config_get_automation", "mcp__ha-mcp__ha_config_list_helpers", "mcp__ha-mcp__ha_get_state", "mcp__other__call_service"]
+				}
+			},
+			{
+				"id": "ha-mcp-t3-admin",
+				"tool": "mcp",
+				"name": "^mcp__.*__ha_(restart$|manage_|dev_manage_|set_integration$|set_device$|remove_device$|remove_helpers_integrations$|report_issue$)",
+				"action": "ask",
+				"message": "T3: restart, add-on, backup, update, integration, device or other admin action. Confirm with the user: name the entity, the service and the effect in one line (rules/home-assistant.md).",
+				"tests": {
+					"ask": ["mcp__ha-mcp__ha_restart", "mcp__ha-mcp__ha_manage_backup", "mcp__ha-mcp__ha_manage_addon", "mcp__ha-mcp__ha_set_integration", "mcp__ha-mcp__ha_remove_device", "mcp__ha-mcp__ha_dev_manage_mcp_server", "mcp__ha-mcp__ha_report_issue"],
+					"allow": ["mcp__ha-mcp__ha_get_state", "mcp__ha-mcp__ha_get_integration", "mcp__ha-mcp__ha_get_device", "mcp__other__ha_restart_x"]
 				}
 			}
 		],

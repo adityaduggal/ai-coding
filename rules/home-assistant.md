@@ -27,6 +27,18 @@ A service in one of these is T3, however small:
 - `homeassistant`, `hassio`, `backup`, `person`, `auth`.
 - `shell_command`, `python_script`, `pyscript`.
 
+## What enforces the tiers
+
+In a `home-assistant` repo the guard sorts each call (`docs/specs/home-assistant-tier-check.md`):
+
+- One entity of a plain domain runs: `light.turn_on` for one light.
+- A group, an area, a floor, a label, "all" or several entities asks.
+- A critical domain asks and names the call and the entity.
+- Config tools (T2) and admin tools (T3) ask.
+- A repo adds critical domains in `policy/critical-domains.yaml` (`domains:` list) and never removes one.
+
+Outside a `home-assistant` repo, every write, service and system tool is denied.
+
 ## Confirm before write
 
 - At T2 and T3, write nothing until the user says yes to that action in this
