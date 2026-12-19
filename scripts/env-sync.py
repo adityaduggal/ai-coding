@@ -3,9 +3,11 @@
 
 Usage:
     env-sync.py [repo] [--check]    add missing keys to .env, report extra keys
-    env-sync.py [repo] --init [--type tooling] [--site SITE]
+    env-sync.py [repo] --init [--type tooling|home-assistant] [--site SITE]
                                     write .env.example, .nvmrc and ai-coding.json from the repo
                                     (GH_REPO, remote, branch). Type tooling: manifest only.
+                                    Type home-assistant: manifest (base branch main) and an
+                                    .env.example with GH_REPO, GIT_REMOTE and BASE_BRANCH.
                                     SITE comes from --site, else a prompt on a terminal,
                                     else the default dev-rigpl-v12.
 
@@ -80,7 +82,8 @@ def init(repo, kind, site=None):
     remote, gh_repo = detect_remote(repo)
     branch = git(repo, "symbolic-ref", "--short", "HEAD")
     found = re.match(r"^version-(\d+)", branch)
-    base = found.group(0) if found else ("version-13" if kind == "frappe-app" else "master")
+    default_base = {"frappe-app": "version-13", "home-assistant": "main"}.get(kind, "master")
+    base = found.group(0) if found else default_base
     manifest = {"type": kind, "base_branch": base, "protected_branches": [base], "parked_branches": {}}
     files = {}
     if kind == "frappe-app":
@@ -99,6 +102,8 @@ def init(repo, kind, site=None):
         order = [k for k, _ in DEFAULTS] + ["GH_REPO", "GIT_REMOTE", "BASE_BRANCH"]
         files[".env.example"] = "".join("%s=%s\n" % (k, values[k]) for k in order)
         files[".nvmrc"] = values["NODE_VERSION"] + "\n"
+    if kind == "home-assistant":
+        files[".env.example"] = "GH_REPO=%s\nGIT_REMOTE=%s\nBASE_BRANCH=%s\n" % (gh_repo, remote, base)
     files["ai-coding.json"] = json.dumps(manifest, indent=2) + "\n"
     missing = {name: text for name, text in files.items() if not (repo / name).exists()}
     if not missing:

@@ -51,14 +51,23 @@ def detect_version(repo, rule, env):
     return None
 
 
+def manifest_type(repo):
+    """The `type` in <repo>/ai-coding.json, or None. A new repo has no files to detect yet."""
+    try:
+        return json.loads((Path(repo) / "ai-coding.json").read_text()).get("type")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 def resolve(repo, config=None):
     """Return the layers for a repo, most general first: ['global', 'frappe-app', 'frappe-app:13']."""
     repo = Path(repo)
     config = config or load("layers.json")
     env = read_env(repo)
     layers = ["global"]
+    declared = manifest_type(repo)
     for name, rule in config.get("types", {}).items():
-        if not any(any(repo.glob(pattern)) for pattern in rule.get("detect_any", [])):
+        if name != declared and not any(any(repo.glob(pattern)) for pattern in rule.get("detect_any", [])):
             continue
         layers.append(name)
         version = detect_version(repo, rule.get("version", {}), env)

@@ -4,7 +4,7 @@ Four scripts keep a repo's environment and policy correct. `ai-coding.json` (com
 
 | Script | What it does |
 |---|---|
-| `scripts/env-sync.py <repo>` | Creates `.env` from `.env.example`, adds missing keys, reports extra keys, git-ignores `.env`. `--check` changes nothing. `--init [--site SITE]` writes `.env.example`, `.nvmrc` and `ai-coding.json` from the repo (`--type tooling`: the manifest only). SITE comes from `--site`, else a prompt, else the default `dev-rigpl-v12`. |
+| `scripts/env-sync.py <repo>` | Creates `.env` from `.env.example`, adds missing keys, reports extra keys, git-ignores `.env`. `--check` changes nothing. `--init [--site SITE]` writes `.env.example`, `.nvmrc` and `ai-coding.json` from the repo (`--type tooling`: the manifest only; `--type home-assistant`: the manifest with base branch `main` and an `.env.example` with `GH_REPO`, `GIT_REMOTE` and `BASE_BRANCH`). SITE comes from `--site`, else a prompt, else the default `dev-rigpl-v12`. |
 | `scripts/sync-gitignore.py <repo> [--check]` | Writes the managed `.gitignore` block from `standards/gitignore.txt` (`.env`, `.env.*` but not `.env.example`, `*.pem`, `*.key`, `*.bak`). Lines outside the block stay. Reports a listed file that git tracks, with its `git rm --cached` command. `--check` writes nothing and exits 1 on a missing or stale block. `check-env.py` and CI run the same check, and the `forbid-secret-files` pre-commit hook (from `apply-precommit.py`) blocks a commit of such a file. |
 | `scripts/setup-repo.py <repo> [--site SITE]` | One command to set a repo up: the steps below, each skipped when done, then `check-env.py`. It creates `requirements-dev.txt`, copies the lint config and `commitlint.config.js`, writes the ruff rules to `pyproject.toml` when it has no `[tool.ruff]`, writes `.github/workflows/pre-commit.yml` (the caller of the shared pre-commit check, pinned to a commit of the ai-coding default branch that has the reusable workflow; it says so when none has), runs `nvm install` for the `.nvmrc` version, `pre-commit install`, `sync-settings.py` and `sync-skills.py`. It does not make the issue or the branch. Exit 0 when `check-env.py` is clean. |
 | `scripts/check-env.py <repo>` | Compares each value with the real bench, site, frappe major, Python, `.nvmrc`, remote and base branch. Checks the policy: protected branches, issue-numbered branch, pre-commit installed, requirements files. One line per failure, nothing on success. |
@@ -13,7 +13,7 @@ Four scripts keep a repo's environment and policy correct. `ai-coding.json` (com
 
 ## What the hook does
 
-Only a `frappe-app` or `tooling` (ai-coding) repo is checked. The hook is silent when all is well. The full requirement list is in `standards/env.md`.
+Only a `frappe-app`, `home-assistant` or `tooling` (ai-coding) repo is checked. The hook is silent when all is well. The full requirement list is in `standards/env.md`.
 
 - **Stop.** `check-env.py` fails. The agent sees the failure lines on every prompt. It is told not to change code and to tell the user the fix. The guard (`docs/developer/guardrails.md`) also denies file edits until the check passes.
 - **Setup.** When `ai-coding.json` or `.env` is missing, the message has the setup steps. The one command is `setup-repo.py <repo> --site <site>`. The guard keeps these setup files editable while the check fails: `.env*`, `ai-coding.json`, `.nvmrc`, `.pre-commit-config.yaml` and `requirements*.txt`, and its deny message names the command.

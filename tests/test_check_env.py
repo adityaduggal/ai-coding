@@ -277,5 +277,25 @@ class ToolingRepoTest(unittest.TestCase):
         self.assertIn("protected", result.stdout)
 
 
+class HomeAssistantRepoTest(ToolingRepoTest):
+    """Type home-assistant: the common checks, no requirements, no bench or env checks yet."""
+
+    def setUp(self):
+        super().setUp()
+        (self.repo / "ai-coding.json").write_text(
+            json.dumps({"type": "home-assistant", "base_branch": "main", "protected_branches": ["main"]})
+        )
+
+    def test_work_on_master_fails(self):
+        git(self.repo, "checkout", "-q", "-B", "main")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("protected", result.stdout)
+
+    def test_missing_pre_commit_config_fails(self):
+        (self.repo / ".pre-commit-config.yaml").unlink()
+        self.assertIn(".pre-commit-config.yaml not found", self.run_check().stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

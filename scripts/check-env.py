@@ -33,7 +33,7 @@ REQUIRED = [
     "GIT_REMOTE",
     "BASE_BRANCH",
 ]
-TYPES = ("frappe-app", "tooling")
+TYPES = ("frappe-app", "tooling", "home-assistant")
 ISSUE_BRANCH = re.compile(
     r"^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)/\d+-[a-z0-9][a-z0-9-]*$"
 )

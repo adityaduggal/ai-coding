@@ -78,6 +78,45 @@ class SetupRepoTest(unittest.TestCase):
         self.assertEqual(again.returncode, 0, again.stdout)
         self.assertNotIn("created", again.stdout)
 
+    def make_ha_repo(self):
+        repo = self.repo.parent / "ha"
+        repo.mkdir()
+        git(repo, "init", "-q")
+        for args in (
+            ("config", "user.email", "t@example.com"),
+            ("config", "user.name", "t"),
+            ("remote", "add", "origin", "git@github.com:owner/ha.git"),
+        ):
+            git(repo, *args)
+        (repo / ".pre-commit-config.yaml").write_text("repos: []\n")
+        git(repo, "checkout", "-q", "-b", "main")
+        git(repo, "add", ".")
+        git(repo, "commit", "-q", "-m", "init")
+        git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(repo, "checkout", "-q", "-b", "feat/1-x")
+        return repo
+
+    def test_home_assistant_init_files_and_env(self):
+        repo = self.make_ha_repo()
+        setup = self.load_setup()
+        with unittest.mock.patch.dict(os.environ, {}, clear=False):
+            setup.init_files(repo, "home-assistant", None)
+        self.assertTrue((repo / "ai-coding.json").is_file())
+        self.assertTrue((repo / ".env.example").is_file())
+        self.assertFalse((repo / ".nvmrc").exists())
+        self.assertEqual(setup.init_files(repo, "home-assistant", None), [])
+        setup.make_env(repo)
+        self.assertIn("GH_REPO=owner/ha", (repo / ".env").read_text())
+
+    @unittest.skipUnless(shutil.which("pre-commit"), "pre-commit is not installed")
+    def test_home_assistant_from_empty_to_a_clean_check_env(self):
+        repo = self.make_ha_repo()
+        result = self.run_script(SETUP, repo, "--type", "home-assistant")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("check-env.py is clean", result.stdout)
+        self.assertFalse((repo / "requirements-dev.txt").exists())
+        self.assertFalse((repo / ".nvmrc").exists())
+
     def test_eslintrc_gets_the_app_namespace_global(self):
         repo = self.repo.parent / "rigpl-erpnext"
         repo.mkdir()

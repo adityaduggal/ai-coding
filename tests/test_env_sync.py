@@ -133,6 +133,22 @@ class EnvSyncTest(unittest.TestCase):
         self.assertNotIn("requirements", manifest)
         self.assertFalse((self.repo / ".env.example").exists())
 
+    def test_init_home_assistant_writes_manifest_and_a_minimal_example(self):
+        git(self.repo, "remote", "add", "origin", "git@github.com:owner/ha.git")
+        git(self.repo, "symbolic-ref", "HEAD", "refs/heads/feat/1-x")
+        result = self.run_sync("--init", "--type", "home-assistant")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        manifest = json.loads((self.repo / "ai-coding.json").read_text())
+        self.assertEqual(manifest["type"], "home-assistant")
+        self.assertEqual(manifest["base_branch"], "main")
+        self.assertEqual(manifest["protected_branches"], ["main"])
+        self.assertNotIn("requirements", manifest)
+        self.assertEqual(
+            (self.repo / ".env.example").read_text(),
+            "GH_REPO=owner/ha\nGIT_REMOTE=origin\nBASE_BRANCH=main\n",
+        )
+        self.assertFalse((self.repo / ".nvmrc").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

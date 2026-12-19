@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Claude Code UserPromptSubmit hook: check the environment before each message.
 
-Only a frappe-app or tooling (ai-coding) repo is checked, except the gh poi hint,
+Only a frappe-app, home-assistant or tooling (ai-coding) repo is checked, except the gh poi hint,
 which every repo type gets. Silent when all is well.
 
 - Major: `check-env.py` fails. The agent sees the failures on every prompt,
@@ -34,6 +34,8 @@ sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import env  # noqa: E402
 import ghssh  # noqa: E402
 import layers  # noqa: E402
+
+SLUG_TYPES = ("frappe-app", "home-assistant")  # types whose .env has GH_REPO
 
 spec = importlib.util.spec_from_file_location("check_env", ROOT / "scripts" / "check-env.py")
 check_env = importlib.util.module_from_spec(spec)
@@ -96,7 +98,7 @@ def optional_hints(repo):
 def cleanup_hints(repo):
     """Merged branches must be deleted: GitHub does the remote ones, gh poi the local ones."""
     manifest, error = check_env.read_manifest(repo)
-    slug = env.load(repo).get("GH_REPO") if manifest and manifest["type"] == "frappe-app" else ""
+    slug = env.load(repo).get("GH_REPO") if manifest and manifest["type"] in SLUG_TYPES else ""
     gh = os.environ.get("ENV_PROMPT_GH", "gh")
     if not slug or not shutil.which(gh):
         return poi_hints()
@@ -126,7 +128,7 @@ def poi_hints():
 def protection_hints(repo):
     """Protected branches that GitHub does not protect. Skipped when gh or the manifest is not usable."""
     manifest, error = check_env.read_manifest(repo)
-    slug = env.load(repo).get("GH_REPO") if manifest and manifest["type"] == "frappe-app" else ""
+    slug = env.load(repo).get("GH_REPO") if manifest and manifest["type"] in SLUG_TYPES else ""
     gh = os.environ.get("ENV_PROMPT_GH", "gh")
     if not slug or not shutil.which(gh):
         return []
@@ -207,7 +209,7 @@ def main():
     if not out or out.returncode != 0:
         return 0
     repo = Path(out.stdout.strip())
-    if not {"frappe-app", "tooling"} & set(layers.resolve(repo)):
+    if not {"frappe-app", "tooling", "home-assistant"} & set(layers.resolve(repo)):
         hints = poi_hints() if first_time(data.get("session_id", ""), repo) else []
         text = (
             "Optional, for the user to run if wanted:\n" + "\n".join("- " + hint for hint in hints)

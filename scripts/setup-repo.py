@@ -2,7 +2,7 @@
 """Set up a repo so that check-env.py passes. Each step is skipped when it is done.
 
 Usage:
-    setup-repo.py <repo> [--site SITE] [--type tooling]
+    setup-repo.py <repo> [--site SITE] [--type tooling|home-assistant]
 
 Steps, in order (issue #118):
     1. ai-coding.json, .env.example and .nvmrc      env-sync.py --init
@@ -19,6 +19,8 @@ Steps, in order (issue #118):
 An app needs --site (the site of its bench, for example dev-rigpl-v12). The
 branch is not set up here: make a gh issue, then branch <type>/<issue#>-<slug>
 (rules/gh-workflow.md). Type tooling (ai-coding) needs steps 1, 5, 7 and 8 only.
+Type home-assistant needs steps 1, 2, 5 (pre-commit install only), 6, 7 and 8. The
+repo brings its own .pre-commit-config.yaml.
 
 Prints one line for each step that changed something, then the check-env lines.
 Exits 0 when check-env.py is clean, 1 when it is not. Python 3.8, no
@@ -65,7 +67,11 @@ def manifest_type(repo):
 
 def init_files(repo, kind, site):
     args = [repo, "--init", "--type", kind] + (["--site", site] if site else [])
-    needed = {"tooling": ["ai-coding.json"], "frappe-app": ["ai-coding.json", ".env.example", ".nvmrc"]}[kind]
+    needed = {
+        "tooling": ["ai-coding.json"],
+        "home-assistant": ["ai-coding.json", ".env.example"],
+        "frappe-app": ["ai-coding.json", ".env.example", ".nvmrc"],
+    }[kind]
     if all((repo / name).exists() for name in needed):
         return []
     return script("env-sync.py", *args)[1]
@@ -217,8 +223,10 @@ def main(argv):
             (copy_workflow, (repo,)),
             (install_node, (repo,)),
         ]
+    if kind == "home-assistant":
+        steps += [(make_env, (repo,))]
     steps += [(write_gitignore, (repo,)), (install_hooks, (repo,))]
-    if kind == "frappe-app":
+    if kind in ("frappe-app", "home-assistant"):
         steps += [(sync_claude, (repo,))]
     for step, step_args in steps:
         for line in step(*step_args):

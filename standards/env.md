@@ -37,7 +37,7 @@ Each repo (ai-coding, rigpl-erpnext, rohit-common) commits `ai-coding.json` at i
 
 | Field | Meaning |
 |---|---|
-| `type` | `frappe-app` (needs `.env` and a bench) or `tooling` (ai-coding itself: no bench) |
+| `type` | `frappe-app` (needs `.env` and a bench), `tooling` (ai-coding itself: no bench) or `home-assistant` (no bench, no `requirements`; default base branch `main`) |
 | `base_branch` | Branch the work starts from. `BASE_BRANCH` in `.env` must equal it. |
 | `protected_branches` | Branches nobody works on or pushes to. Patterns such as `version-*` are allowed. ai-coding lists `master`. |
 | `requirements` | Frappe apps only: the file of production packages and the file of development packages |
