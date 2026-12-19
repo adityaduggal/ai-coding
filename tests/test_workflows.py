@@ -10,9 +10,9 @@ ROOT = Path(__file__).resolve().parent.parent
 STANDARDS = ROOT / "standards"
 RENDER = ROOT / "scripts" / "render-workflows.py"
 TIERS = {"large", "mid", "small"}
-NAMES = {"feature", "bugfix", "docs", "upgrade", "backport", "ha-change"}
+NAMES = {"feature", "bugfix", "docs", "upgrade", "backport", "ha-change", "ha-suggest", "ha-restore"}
 USER_ONLY = {"push", "migrate", "run-tests", "local-test", "merge", "cleanup", "approve", "apply"}
-CODE_WORKFLOWS = NAMES - {"docs", "ha-change"}
+CODE_WORKFLOWS = NAMES - {"docs", "ha-change", "ha-suggest", "ha-restore"}
 
 
 def load():
@@ -46,6 +46,23 @@ class WorkflowsTest(unittest.TestCase):
         self.assertTrue(steps["approve"]["user_only"])
         self.assertTrue(steps["apply"]["user_only"])
         self.assertEqual(steps["propose"]["tier"], "large")
+
+    def test_ha_suggest_reads_ranks_lets_the_user_pick_then_changes(self):
+        steps = {s["id"]: s for s in self.workflows["ha-suggest"]["steps"]}
+        order = ["inventory", "suggest", "approve", "change", "commit", "push"]
+        self.assertEqual([i for i in steps if i in order], order)
+        self.assertTrue(steps["approve"]["user_only"])
+        self.assertEqual(steps["suggest"]["tier"], "large")
+        self.assertIn("ha-suggest", steps["suggest"]["skills"])
+        self.assertIn("T0", steps["inventory"]["do"])
+
+    def test_ha_restore_drills_on_a_spare_instance_and_the_user_restores(self):
+        steps = {s["id"]: s for s in self.workflows["ha-restore"]["steps"]}
+        order = ["backup-state", "plan", "approve", "apply", "verify", "report", "commit", "push"]
+        self.assertEqual([i for i in steps if i in order], order)
+        self.assertTrue(steps["apply"]["user_only"])
+        self.assertIn("never into the live one", steps["plan"]["do"])
+        self.assertIn("never restores", steps["apply"]["do"])
 
     def test_check_env_runs_the_script(self):
         step = self.workflows["feature"]["steps"][0]
