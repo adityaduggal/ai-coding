@@ -1,0 +1,8 @@
+# Python packages for the `lint` job in .github/workflows/ci.yml.
+# One file, so setup-python can cache pip by its hash.
+pyyaml
+pre-commit
+# Same version as the app configs (the indent-format tests).
+ruff==0.14.10
+pytest
+pytest-xdist

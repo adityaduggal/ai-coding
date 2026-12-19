@@ -1,19 +1,30 @@
 name: CI
 
+# A push to a pull request branch runs the checks through `pull_request` only.
+# `push` runs for the base branches. A new push cancels the old run of a pull request.
 on:
   push:
+    branches: [master, "version-*"]
   pull_request:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-      - name: Install PyYAML (workflows)
-        run: python3 -m pip install pyyaml
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
+      - name: Install Python packages (PyYAML, pre-commit, ruff, pytest)
+        run: python3 -m pip install -r requirements-ci.txt
       - name: Check WORKFLOWS.md is rendered from workflows.yml
         run: python3 scripts/render-workflows.py --check
       - name: Check agent file size caps
@@ -24,16 +35,40 @@ jobs:
         run: python3 scripts/sync-agent-files.py . --check
       - name: Always-on token budget (repo files only)
         run: python3 scripts/token-report.py . --repo-only --max 5000
+      # The job always runs, so the required check `lint` always reports.
+      # Only the slow steps below are skipped for a change to docs and Markdown.
+      - name: Find out if the change needs the unit tests
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run=true
+          if [ "$EVENT" = pull_request ]; then
+            if ! git diff --name-only "$BASE" "$HEAD" | grep -qvE '^docs/|\.md$'; then
+              run=false
+            fi
+          fi
+          echo "Unit tests needed: $run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - name: Restore gitleaks (for the config test)
+        if: steps.scope.outputs.run == 'true'
+        id: gitleaks-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/gitleaks-bin
+          key: gitleaks-8.30.1-${{ runner.os }}
       - name: Install gitleaks (for the config test)
+        if: steps.scope.outputs.run == 'true' && steps.gitleaks-cache.outputs.cache-hit != 'true'
         run: |
           V=8.30.1
           curl -sSL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${V}/gitleaks_${V}_linux_x64.tar.gz"
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
-          tar xzf gitleaks.tar.gz gitleaks
-          sudo mv gitleaks /usr/local/bin/
-      - name: Install pre-commit (the env check runs install-hooks)
-        run: python3 -m pip install pre-commit
-      - name: Install ruff (the indent-format tests, same version as the app configs)
-        run: python3 -m pip install ruff==0.14.10
-      - name: Unit tests
-        run: python3 -m unittest discover -s tests
+          mkdir -p ~/gitleaks-bin
+          tar xzf gitleaks.tar.gz -C ~/gitleaks-bin gitleaks
+      - name: Unit tests (parallel)
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          export PATH="$HOME/gitleaks-bin:$PATH"
+          python3 -m pytest tests -q -n auto

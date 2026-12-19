@@ -2,7 +2,12 @@ name: pre-commit
 
 on:
   push:
+    branches: [master, "version-*"]
   pull_request:
+
+concurrency:
+  group: pre-commit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Keep the job id `pre-commit`: with the called job `run`, the check is named
