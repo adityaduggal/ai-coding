@@ -139,6 +139,17 @@ class FrappeAppLayerTest(unittest.TestCase):
         self.assertEqual(commands, ['python3 "$HOME/ai-coding/scripts/env-prompt.py"'])
 
 
+class GlobalVerboseAndShellTest(unittest.TestCase):
+    def test_global_layer_turns_verbose_off(self):
+        self.assertIs(sync.layer_settings(["global"])["verbose"], False)
+
+    def test_guard_and_rtk_also_run_for_the_powershell_tool(self):
+        pre = sync.layer_settings(["global"])["hooks"]["PreToolUse"]
+        for name in ("guard.py", "rtk hook claude"):
+            entry = next(e for e in pre if name in e["hooks"][0]["command"])
+            self.assertIn("PowerShell", entry["matcher"].split("|"))
+
+
 class GlobalModelTest(unittest.TestCase):
     def test_global_layer_sets_opusplan(self):
         self.assertEqual(sync.layer_settings(["global"])["model"], "opusplan")

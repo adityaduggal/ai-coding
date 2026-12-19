@@ -6,7 +6,7 @@ Rules aimed at keeping AI-coding sessions cheap without losing correctness.
 
 - Read only the file ranges you need; avoid re-reading files you just wrote
   or edited (the tool result already confirms the change).
-- Do not read files with Bash (`cat`, `head`, `tail`, `sed -n`, `grep`, `rg`, `ls`, `find`). Use Read (`offset`, `limit`), Grep (`head_limit`, files-only) or Glob. The hook `scripts/deny-bash-reads.py` denies such calls; `rtk bypass <command>` is the escape hatch. Without the Grep tool, use the bounded pipe `grep -n <pattern> <file> | head -20`: it is allowed. Measure with `scripts/bash-read-audit.py`.
+- Do not read files with Bash (`cat`, `head`, `tail`, `sed -n`, `grep`, `rg`, `ls`, `find`). Use Read (`offset`, `limit`), Grep (`head_limit`, files-only) or Glob. The hook `scripts/deny-bash-reads.py` denies such calls, and the PowerShell equivalents (`Get-Content`, `Select-String`, `Get-ChildItem`) in the PowerShell tool; `rtk bypass <command>` is the escape hatch. Without the Grep tool, use the bounded pipe `grep -n <pattern> <file> | head -20`: it is allowed. Measure with `scripts/bash-read-audit.py`.
 - Prefer targeted `Grep`/search over dumping whole directories into context.
 - Don't re-read a file just to "confirm" an Edit/Write succeeded — a
   successful tool call already guarantees the change happened.

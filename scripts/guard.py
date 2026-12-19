@@ -45,6 +45,7 @@ import layers  # noqa: E402
 SEPARATORS = set("();<>|&\n")
 PREFIXES = {"sudo", "env", "rtk", "bypass", "command", "time", "nohup", "exec"}
 SHELLS = {"bash", "sh", "zsh"}
+SHELL_TOOLS = {"Bash", "PowerShell"}
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 RANK = {"allow": 0, "ask": 1, "deny": 2}
 
@@ -641,7 +642,7 @@ def hook():
     data = json.load(sys.stdin)
     cwd = data.get("cwd") or os.getcwd()
     tool, tool_input = data.get("tool_name"), data.get("tool_input", {})
-    if tool == "Bash":
+    if tool in SHELL_TOOLS:
         action, reason = check_command(tool_input.get("command", ""), cwd)
     elif tool in EDIT_TOOLS:
         path = tool_input.get("file_path") or tool_input.get("notebook_path", "")

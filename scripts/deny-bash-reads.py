@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Deny Bash calls that only read, search or list files.
 
-Claude Code PreToolUse hook on Bash (JSON on stdin). The user cannot see what a
+Claude Code PreToolUse hook on Bash and PowerShell (JSON on stdin). The user cannot see what a
 `cat` or `grep` call returns, and Bash output has no limit. The Read, Grep and
 Glob tools show their calls and take limits (`offset`, `limit`, `head_limit`,
 files-only), so use them (rules/token-savings.md).
 
 A call is denied (exit 2) when every segment is one of: cat, head, tail,
-`sed -n`, grep, rg, ls, find (`cd` is ignored). These stay allowed:
+`sed -n`, grep, rg, ls, find (`cd` is ignored). In the PowerShell tool also
+Get-Content (gc, type), Select-String (sls) and Get-ChildItem (gci, dir), in any case. These stay allowed:
 
 - a pipeline: `grep x f | head`, `cat f | wc -l`
 - a redirect, `sed` without -n or with -i, `tail -f`, `find -exec/-delete`
@@ -31,8 +32,17 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-READERS = {"cat", "head", "tail", "grep", "rg", "ls", "find", "sed"}
-WRITING_FLAGS = {"find": {"-exec", "-execdir", "-delete", "-ok", "-fprint"}, "tail": {"-f", "-F", "--follow"}}
+SHELL_TOOLS = {"Bash", "PowerShell"}
+READERS = {
+    "cat", "head", "tail", "grep", "rg", "ls", "find", "sed",
+    "get-content", "gc", "type", "select-string", "sls", "get-childitem", "gci", "dir",
+}  # fmt: skip
+WRITING_FLAGS = {
+    "find": {"-exec", "-execdir", "-delete", "-ok", "-fprint"},
+    "tail": {"-f", "-F", "--follow"},
+    "get-content": {"-wait"},
+    "gc": {"-wait"},
+}
 
 MESSAGE = (
     "Do not read files with Bash (`%s`). Use Read (offset, limit), Grep (head_limit, "
@@ -52,11 +62,14 @@ def load_guard():
 
 def is_reader(seg):
     name, args = seg[0], seg[1:]
-    if name not in READERS:
+    lower = name.lower()
+    if name not in READERS and lower not in READERS:
         return False
     if name == "sed":
         return "-n" in args and not any(a.startswith("-i") or a == "--in-place" for a in args)
-    return not (set(args) & WRITING_FLAGS.get(name, set()))
+    if lower in ("get-content", "gc"):
+        args = [a.lower() for a in args]
+    return not (set(args) & WRITING_FLAGS.get(name, WRITING_FLAGS.get(lower, set())))
 
 
 def should_deny(command):
@@ -74,7 +87,7 @@ def should_deny(command):
 def main():
     try:
         data = json.load(sys.stdin)
-        if data.get("tool_name") != "Bash":
+        if data.get("tool_name") not in SHELL_TOOLS:
             return 0
         command = data.get("tool_input", {}).get("command", "")
         if not should_deny(command):

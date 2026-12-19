@@ -149,6 +149,17 @@ class RepoTest(unittest.TestCase):
         self.assertEqual(out["permissionDecision"], "deny")
         self.assertEqual(out["hookEventName"], "PreToolUse")
 
+    def test_hook_checks_the_powershell_tool_too(self):
+        payload = json.dumps(
+            {
+                "tool_name": "PowerShell",
+                "tool_input": {"command": "git push origin master"},
+                "cwd": str(self.plain),
+            }
+        )
+        out = json.loads(run(stdin=payload).stdout)["hookSpecificOutput"]
+        self.assertEqual(out["permissionDecision"], "deny")
+
     def test_hook_allow_prints_nothing(self):
         payload = json.dumps(
             {"tool_name": "Bash", "tool_input": {"command": "git status"}, "cwd": str(self.plain)}
