@@ -68,6 +68,7 @@ class EnvGateTest(unittest.TestCase):
 
     def test_repo_without_hooks_py_is_not_gated(self):
         (self.repo / "pkg" / "hooks.py").unlink()
+        (self.repo / "ai-coding.json").unlink()  # the manifest type now declares the layer
         self.assertEqual(self.edit(self.repo / "pkg" / "a.py").returncode, 0)
 
 
