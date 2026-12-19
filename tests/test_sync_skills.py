@@ -220,7 +220,10 @@ class SyncSkillsTest(unittest.TestCase):
     def test_overrides_switch_off_skills_and_plugins_outside_the_layers(self):
         self.run_sync(str(self.repo))
         settings = self.settings()
-        self.assertNotIn("skillOverrides", settings)
+        self.assertEqual(
+            settings["skillOverrides"],
+            {"ha-suggest": "off", "home-assistant-best-practices": "off"},
+        )
         self.assertIs(settings["enabledPlugins"]["frontend-design@claude-plugins-official"], False)
         self.assertNotIn("caveman@caveman", settings["enabledPlugins"])
         self.assertIn("/.claude/settings.local.json", (self.repo / ".git" / "info" / "exclude").read_text())

@@ -117,3 +117,39 @@ tier (`ai-large`, `ai-mid`, `ai-small`, written by `scripts/sync-agents.py`). St
 | `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges. |
 | `after-merge` | small | - | agent | Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear. |
 | `cleanup` | - | - | user | Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py. |
+
+## ha-suggest
+
+| Step | Tier | Skills | Who | Does |
+|---|---|---|---|---|
+| `check-env` | small | - | agent | Run python3 scripts/check-env.py. Stop and fix .env if it prints anything. |
+| `issue` | mid | - | agent | Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md). |
+| `inventory` | small | home-assistant-best-practices | agent | List what the house has at tier T0 only (rules/home-assistant.md). Entities by area and domain, the automations and scripts that exist, and the sensors and devices that no automation uses. Read only. Change nothing. |
+| `suggest` | large | ha-suggest, home-assistant-best-practices | agent | Write a ranked list of automation suggestions from the inventory. For each one give the gain, the entities it uses, the tier of its writes and what it can break. Drop a suggestion that repeats an existing automation or needs a critical domain without a stated reason. |
+| `approve` | - | - | user | The user picks which suggestions to build, and drops the rest. |
+| `change` | mid | home-assistant-best-practices | agent | For each picked suggestion run the ha-change steps, from read-state to verify, on this issue and branch. Stop at the first diff the user does not approve. |
+| `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
+| `push` | - | - | user | Print the push command. The user runs it. |
+| `pr` | small | - | agent | Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready. |
+| `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges. |
+| `after-merge` | small | - | agent | Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear. |
+| `cleanup` | - | - | user | Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py. |
+
+## ha-restore
+
+| Step | Tier | Skills | Who | Does |
+|---|---|---|---|---|
+| `check-env` | small | - | agent | Run python3 scripts/check-env.py. Stop and fix .env if it prints anything. |
+| `issue` | mid | - | agent | Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md). |
+| `backup-state` | small | home-assistant-best-practices | agent | Read the backup list at tier T0. Report the newest backup, its age, its size, whether it is encrypted and where each copy is kept. Name the entities and add-ons that a restore must bring back. Read only. Change nothing. |
+| `plan` | large | home-assistant-best-practices | agent | Write the drill plan. Restore into a spare Home Assistant instance, never into the live one. Give the backup to use, the steps, what to compare afterwards (integrations, entities, automations, add-ons, helpers) and the time limit. Say what the live server stays free of. |
+| `approve` | - | - | user | The user reviews the plan and says go or asks for changes. |
+| `apply` | - | - | user | Print the restore steps for the spare instance. The user restores the backup there. The agent never restores a backup and never touches the live server. |
+| `verify` | mid | - | agent | Read the spare instance at tier T0 and compare it with the plan. List each entity, automation, helper, integration and add-on that is missing or different. Report the time the restore took. |
+| `report` | mid | - | agent | Write the result to docs (date, backup used, time taken, gaps, fixes to make). Open a gh issue for each gap, after the user agrees. |
+| `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
+| `push` | - | - | user | Print the push command. The user runs it. |
+| `pr` | small | - | agent | Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready. |
+| `merge` | - | - | user | After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges. |
+| `after-merge` | small | - | agent | Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear. |
+| `cleanup` | - | - | user | Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py. |
