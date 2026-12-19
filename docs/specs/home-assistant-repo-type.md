@@ -56,17 +56,20 @@ the gap. The access rules are in `docs/specs/home-assistant-governance.md`.
 - `.gitleaks.toml` gets rules for the Home Assistant long-lived token (a JWT with
   the Home Assistant issuer claim shape), the Google OAuth client secret and the
   Google refresh token.
-- `standards/gitignore.txt` gets a block for the type: `secrets.yaml`, `*.tar`,
-  `.storage/`, Google credential JSON files, `ha/inventory/`.
-- `sync-gitignore.py` applies the block only to a `home-assistant` repo.
+- `standards/gitignore-home-assistant.txt` holds the lines for the type:
+  `secrets.yaml`, `*.tar`, `.storage/`, Google credential JSON files
+  (`client_secret*.json`, `credentials.json`, `token.json`,
+  `service-account*.json`), `ha/inventory/`.
+- `sync-gitignore.py` and `check-env.py` add them to the managed block only when
+  `ai-coding.json` says `home-assistant`. A tracked file that the lines name is a failure.
 - Each rule has a test that fails when the rule is removed.
 
 ## Tasks
 
-- [ ] #174: `layers.py` reads the manifest type; `check-env.py`, `env-prompt.py`,
+- [x] #174: `layers.py` reads the manifest type; `check-env.py`, `env-prompt.py`,
       `env-sync.py`, `setup-repo.py` support the type; docs and `standards/env.md`
-- [ ] #175: `.env.example` names, LAN check, `/api/` probe, no token in output
-- [ ] #176: gitleaks rules, gitignore block, `sync-gitignore.py`, tests
+- [x] #175: `.env.example` names, LAN check, `/api/` probe, no token in output
+- [x] #176: gitleaks rules, gitignore block, `sync-gitignore.py`, tests
 
 ## Open Questions
 

@@ -287,6 +287,7 @@ class HomeAssistantRepoTest(ToolingRepoTest):
         (self.repo / "ai-coding.json").write_text(
             json.dumps({"type": "home-assistant", "base_branch": "main", "protected_branches": ["main"]})
         )
+        envfixture.write_gitignore(self.repo, "home-assistant")
 
     def test_a_repo_without_env_fails(self):
         result = self.run_check()

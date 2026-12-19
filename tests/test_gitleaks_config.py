@@ -4,6 +4,7 @@ Skipped when gitleaks is not installed (set GITLEAKS_BIN to use another path).
 Every ID is built at runtime, so no ID-like text is committed.
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -70,6 +71,74 @@ class GitleaksConfigTest(unittest.TestCase):
     def test_default_secret_rules_still_apply(self):
         token = "ghp_" + "".join(["a1B2c3D4e5F6"] * 3)
         self.assertTrue(leaks(f"token = {token}"))
+
+
+def rule_ids(text):
+    """The ids of the rules that match text, from the gitleaks JSON report."""
+    result = subprocess.run(
+        [
+            BINARY,
+            "stdin",
+            "--config",
+            str(CONFIG),
+            "--no-banner",
+            "--redact",
+            "--log-level",
+            "error",
+            "--report-format",
+            "json",
+            "--report-path",
+            "-",
+        ],
+        input=text,
+        capture_output=True,
+        text=True,
+    )
+    return {item["RuleID"] for item in json.loads(result.stdout or "[]")}
+
+
+def ha_token():
+    """A Home Assistant long-lived token has the shape of an HS256 JWT. Built at runtime, so no token-like text is committed."""
+    header = "".join(["eyJhbGciOiJIUzI1", "NiIsInR5cCI6IkpXVCJ9"])
+    payload = "".join(["eyJpc3MiOiJhYmNkZWYxMjM0", "NTY3ODkwYWJjZGVmMTIzNDU2", "Nzg5MCIsImlhdCI6MTcwMDAw"])
+    return ".".join([header, payload, "".join(["Zm9vYmFyYmF6", "cXV4MTIzNDU2Nzg5", "MGFiY2RlZmdoaWo"])])
+
+
+def google_client_secret():
+    return "".join(["GOCSPX", "-", "a1B2c3D4e5F6g7H8", "i9J0k1L2m3N4"])
+
+
+def google_refresh_token():
+    return "".join(["1/", "/0", "gA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0"])
+
+
+@unittest.skipUnless(BINARY, "gitleaks is not installed")
+class HomeAssistantRulesTest(unittest.TestCase):
+    """Issue #176: the token, the Google client secret and the refresh token never reach a commit."""
+
+    def test_finds_a_home_assistant_token(self):
+        self.assertIn("ha-long-lived-token", rule_ids("HA_TOKEN_READ=" + ha_token()))
+
+    def test_finds_a_token_in_an_authorization_header(self):
+        self.assertIn("ha-long-lived-token", rule_ids("curl -H 'Authorization: Bearer %s' x" % ha_token()))
+
+    def test_finds_a_google_client_secret(self):
+        self.assertIn(
+            "google-oauth-client-secret", rule_ids("GDRIVE_CLIENT_SECRET=" + google_client_secret())
+        )
+
+    def test_finds_a_google_refresh_token(self):
+        self.assertIn(
+            "google-oauth-refresh-token", rule_ids("GDRIVE_REFRESH_TOKEN=" + google_refresh_token())
+        )
+
+    def test_names_without_values_are_fine(self):
+        text = "HA_TOKEN_READ=\nHA_TOKEN_ADMIN=\nGDRIVE_CLIENT_SECRET=\nGDRIVE_REFRESH_TOKEN=\n"
+        self.assertEqual(rule_ids(text), set())
+
+    def test_skips_text_that_is_not_a_token(self):
+        for text in ("version 1//2", "Bearer eyJ", "GOCSPX is the prefix", "see https://example.com/a//b"):
+            self.assertEqual(rule_ids(text), set(), text)
 
 
 if __name__ == "__main__":

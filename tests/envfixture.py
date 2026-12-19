@@ -25,8 +25,8 @@ MANIFEST = {
 }
 
 
-def write_gitignore(repo):
-    (Path(repo) / ".gitignore").write_text(gitignore.block())
+def write_gitignore(repo, kind=None):
+    (Path(repo) / ".gitignore").write_text(gitignore.block(kind))
 
 
 def pre_commit_config(*ids):
