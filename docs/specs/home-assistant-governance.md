@@ -60,14 +60,46 @@ one here.
 
 ### 4. Token handling
 
-- The token is a long-lived access token in `HA_TOKEN`, with the server in
-  `HA_URL`, both in the git-ignored `.env`. `.env.example` has the names only.
+- A token is a long-lived access token: `HA_TOKEN_READ` for T0 and T1 and
+  `HA_TOKEN_ADMIN` for T2 and T3, with the server in `HA_URL`. All are in the
+  git-ignored `.env`. `.env.example` has the names only (`standards/env.md`).
 - The agent never prints, logs, commits or sends the token, and never puts it in
-  a URL, a command line or an issue.
+  a URL, a command line or an issue. `check-env.py` never prints one, and gitleaks
+  blocks a token in a commit (`.gitleaks.toml`).
 - One token for each tier. The T0 and T1 token belongs to a non-admin user.
   Only the T2 and T3 token belongs to an admin. The agent starts with the lowest
   token and asks for a higher one when the task needs it.
 - Revoke a token after the task or on a leak. Rotate the rest every 90 days.
+
+#### Google Drive token and backup key
+
+The backup secrets follow the same rules as the Home Assistant token:
+
+- `GDRIVE_CLIENT_ID`, `GDRIVE_CLIENT_SECRET`, `GDRIVE_REFRESH_TOKEN`,
+  `GDRIVE_ACCOUNT`, `GDRIVE_FOLDER` and `HA_BACKUP_KEY` are in the git-ignored
+  `.env`, with names only in `.env.example`.
+- The agent never prints, logs, commits or sends one. gitleaks rules cover the
+  Google client secret and the refresh token. `.gitignore` covers `*.tar`,
+  `.storage/` and Google credential files.
+- The Drive token belongs to a second Google account, not the main one. It is
+  T3: the agent uses it only for a backup or restore the user has confirmed.
+- `HA_BACKUP_KEY` is also kept in a password manager. Without it a backup is
+  useless. The agent never writes it to a file in the repo.
+- A leak of any of these: tell the user at once. Revoke the OAuth token in the
+  Google account and rotate the key, then make a new backup.
+
+### 4a. The tier check in the guard
+
+The tiers are enforced in `scripts/guard.py`, not only in text
+(`docs/specs/home-assistant-tier-check.md`). In a `home-assistant` repo:
+
+- A service call on one entity of a plain domain runs (T1).
+- A group, an area, "all" or a critical domain asks. The question names the
+  service and the entity.
+- Config tools (T2) and admin tools (T3: restart, backup, add-ons) ask.
+- A repo adds critical domains in `policy/critical-domains.yaml` and never removes one.
+
+Outside such a repo every write, service and system tool is denied.
 
 ### 5. LAN only to start
 
@@ -84,11 +116,16 @@ one here.
 | 2 | T1 for the entities the user lists. | The user has reviewed the logbook of the agent calls. |
 | 3 | T2 on a git-backed config. | A reverted change restores the old behaviour. |
 | 4 | T3, each action confirmed. | The user decides. This tier may stay off. |
+| 5 | Backup and restore (T3): an encrypted full backup to a second Google account, and `scripts/restore.py` in the haos-control repo (`docs/specs/backup-restore.md` there). | A drill restores the newest backup into a throw-away VM, and its verify step passes. Then a monthly drill and `backup-check.py` (newest backup under 26 hours old). |
+
+Phase 5 needs phase 4: a backup, a restore and a Drive upload are T3 and each is confirmed.
+The restore drill never touches the live server. The agent never restores onto it without
+a confirmation that names the server and the backup.
 
 ## Tasks
 
-- [ ] `rules/home-assistant.md`: the rules the agent reads.
-- [ ] Link the rules from `AGENTS.md`; run `scripts/sync-agent-files.py`.
+- [x] `rules/home-assistant.md`: the rules the agent reads.
+- [x] Link the rules from `AGENTS.md`; run `scripts/sync-agent-files.py`.
 - [ ] haos-control: the critical-domain list as a file, the tier check in code.
 - [ ] haos-control: `.env.example` with `HA_URL` and one token name per tier.
 
