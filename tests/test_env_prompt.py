@@ -186,6 +186,7 @@ class EnvPromptTest(unittest.TestCase):
     def test_gh_poi_missing_is_suggested_in_a_repo_that_is_not_a_frappe_app(self):
         self.fake_gh("", 0, extensions="")
         (self.repo / "pkg" / "hooks.py").unlink()
+        (self.repo / "ai-coding.json").unlink()  # the manifest type now declares the layer
         first = self.hook()
         self.assertIn("gh extension install seachicken/gh-poi", first)
         self.assertNotIn("ENV CHECK", first)
