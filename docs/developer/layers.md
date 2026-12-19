@@ -15,7 +15,10 @@ the guardrails (#53), load by layer, so a session loads only what its repo needs
 
 1. Every repo gets `global`.
 2. A repo gets a type when one of the type's `detect_any` globs matches a file.
-   A Frappe app has `hooks.py` in its package folder.
+   A Frappe app has `hooks.py` in its package folder. A Home Assistant repo
+   (`home-assistant`) has `configuration.yaml` in its root. It loads no Frappe
+   skills. Add its own skills to the `home-assistant` layer in
+   `standards/skills.json`.
 3. The version comes from the type's `env` variable in `.env` (for example
    `FRAPPE_MAJOR`). If it is not set, it comes from the current branch
    (`version-13` gives `13`), then from `BASE_BRANCH`.

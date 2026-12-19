@@ -10,6 +10,9 @@
 				"env": "FRAPPE_MAJOR",
 				"branch_pattern": "^version-(\\d+)"
 			}
+		},
+		"home-assistant": {
+			"detect_any": ["configuration.yaml"]
 		}
 	}
 }

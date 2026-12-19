@@ -1,5 +1,5 @@
 {
-	"_doc": "Guardrail rules per layer, checked by scripts/guard.py before an agent runs a command or edits a file. 'match' is a regex for one shell segment, from its start. 'action' is deny or ask. Optional: 'when_branch' (regex for the current branch), 'check' (a named check in guard.py), 'tool' (bash, default, or edit with 'path'). Each rule has tests. See docs/developer/guardrails.md.",
+	"_doc": "Guardrail rules per layer, checked by scripts/guard.py before an agent runs a command or edits a file. 'match' is a regex for one shell segment, from its start. 'action' is deny or ask. Optional: 'when_branch' (regex for the current branch), 'check' (a named check in guard.py), 'tool' (bash, default; edit with 'path'; or mcp with 'name', a regex on mcp__<server>__<tool>, and optional 'domains' for the critical-domain check). Each rule has tests. See docs/developer/guardrails.md.",
 	"layers": {
 		"global": [
 			{
@@ -214,6 +214,30 @@
 				"tests": {
 					"deny": ["bench --site s migrate", "bench migrate", "bench --site s backup", "bench --site s reinstall", "bench --site s restore f", "bench backup", "bench drop-site s", "bench update"],
 					"allow": ["bench --site s list-apps", "bench version", "bench --site s console"]
+				}
+			},
+			{
+				"id": "ha-mcp-read-only",
+				"tool": "mcp",
+				"name": "^mcp__.*__ha_(config_(set|remove|delete)_|set_|remove_|call_|bulk_control$|restart$|reload_|manage_|dev_manage_|write_file$|delete_file$|report_issue$)",
+				"action": "deny",
+				"message": "The agent is read-only on Home Assistant: a write, service or system tool is denied (rules/home-assistant.md, docs/specs/home-assistant-governance.md). Tell the user what you would change and let them do it.",
+				"tests": {
+					"deny": ["mcp__ha-mcp__ha_call_service", "mcp__home__ha_config_set_automation", "mcp__ha-mcp__ha_restart", "mcp__ha-mcp__ha_manage_backup", "mcp__ha-mcp__ha_config_delete_dashboard", "mcp__ha-mcp__ha_set_entity", "mcp__ha-mcp__ha_write_file"],
+					"allow": ["mcp__ha-mcp__ha_get_state", "mcp__ha-mcp__ha_search", "mcp__ha-mcp__ha_config_get_automation", "mcp__ha-mcp__ha_config_list_helpers", "mcp__ha-mcp__ha_get_history", "mcp__other__call_service"]
+				}
+			},
+			{
+				"id": "ha-mcp-critical-domain",
+				"tool": "mcp",
+				"name": "^mcp__.*__ha_(call_service|call_event|bulk_control)$",
+				"check": "critical-domain",
+				"domains": ["lock", "alarm_control_panel", "siren", "cover", "valve", "camera", "homeassistant", "hassio", "backup", "person", "auth", "shell_command", "python_script", "pyscript"],
+				"action": "deny",
+				"message": "This call names a critical Home Assistant domain (lock, alarm, siren, cover, valve, camera, system, code). It stays denied in every phase. Tell the user and let them do it (rules/home-assistant.md).",
+				"tests": {
+					"deny": ["mcp__ha-mcp__ha_call_service", "mcp__ha-mcp__ha_bulk_control"],
+					"allow": ["mcp__ha-mcp__ha_get_state", "mcp__ha-mcp__ha_call_tool"]
 				}
 			}
 		],

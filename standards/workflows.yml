@@ -264,3 +264,45 @@ workflows:
       - id: cleanup
         do: Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py.
         user_only: true
+
+  ha-change:
+    steps:
+      - id: check-env
+        do: Run python3 scripts/check-env.py. Stop and fix .env if it prints anything.
+        tier: small
+      - id: issue
+        do: Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md).
+        tier: mid
+      - id: read-state
+        do: Read the current Home Assistant state the change touches (entities, automations, config). Read only. Change nothing.
+        tier: small
+      - id: propose
+        do: Write the change as a YAML diff against the state you read. Say what it changes and what it can break. Do not apply it.
+        tier: large
+      - id: approve
+        do: The user reviews the YAML diff and says go or asks for changes.
+        user_only: true
+      - id: apply
+        do: Print the apply command or the steps. The user applies the change to Home Assistant. The agent never applies it.
+        user_only: true
+      - id: verify
+        do: Read the state again and check it matches the diff. Report any difference to the user.
+        tier: mid
+      - id: commit
+        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        tier: small
+      - id: push
+        do: Print the push command. The user runs it.
+        user_only: true
+      - id: pr
+        do: Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready.
+        tier: small
+      - id: merge
+        do: After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges.
+        user_only: true
+      - id: after-merge
+        do: Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then ask the user to run /clear.
+        tier: small
+      - id: cleanup
+        do: Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py.
+        user_only: true

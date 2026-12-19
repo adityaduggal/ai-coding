@@ -496,6 +496,32 @@ def check_edit(path, cwd):
     return decide(edit_hits(path, cwd))
 
 
+def mcp_critical_domain(rule, tool_input):
+    """True when the call names a domain of the rule, as "domain" or as an entity id."""
+    text = json.dumps(tool_input).lower()
+    for domain in rule["domains"]:
+        if re.search(r'"domain"\s*:\s*"%s"' % re.escape(domain), text):
+            return True
+        if re.search(r"(?<![a-z0-9_.])%s\.[a-z0-9_]+" % re.escape(domain), text):
+            return True
+    return False
+
+
+MCP_CHECKS = {"critical-domain": mcp_critical_domain}
+
+
+def mcp_hits(tool, tool_input, cwd):
+    """Rule hits for an MCP tool call. A rule names the tool with a regex on mcp__<server>__<tool>."""
+    hits = []
+    for rule in load_rules(layers_of(cwd)):
+        if rule.get("tool") != "mcp" or not re.search(rule["name"], tool):
+            continue
+        if rule.get("check") and not MCP_CHECKS[rule["check"]](rule, tool_input):
+            continue
+        hits.append(rule)
+    return hits
+
+
 def first_in_session(hits, session):
     """Drop the once-per-session asks that this session already got, and record the new ones.
 
@@ -531,7 +557,9 @@ def run_tests():
             for expect, cases in tests.items():
                 for case in cases:
                     count += 1
-                    if rule.get("tool") == "edit":
+                    if rule.get("tool") == "mcp":
+                        hit = bool(re.search(rule["name"], case))
+                    elif rule.get("tool") == "edit":
                         hit = bool(re.search(rule["path"], case))
                     else:
                         hit = any(
@@ -559,6 +587,8 @@ def hook():
     elif tool in EDIT_TOOLS:
         path = tool_input.get("file_path") or tool_input.get("notebook_path", "")
         action, reason = decide(first_in_session(edit_hits(path, cwd), data.get("session_id")))
+    elif str(tool).startswith("mcp__"):
+        action, reason = decide(mcp_hits(tool, tool_input, cwd))
     else:
         return 0
     if action != "allow":

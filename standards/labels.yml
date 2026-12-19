@@ -1,4 +1,4 @@
-# Label taxonomy for ai-coding, rigpl-erpnext and rohit-common.
+# Label taxonomy for ai-coding, rigpl-erpnext, rohit-common and haos-control.
 # Sync with scripts/gh-labels-sync.sh. Keep this format: one 3-line block per label, no double quotes in a value.
 
 - name: "accessibility"
@@ -124,6 +124,9 @@
 - name: "app:ai-coding"
   color: "d4c5f9"
   description: "Applies to adityaduggal/ai-coding"
+- name: "app:haos-control"
+  color: "c2f0c2"
+  description: "Applies to adityaduggal/haos-control"
 - name: "size:XS"
   color: "f0faf2"
   description: "Up to one hour"

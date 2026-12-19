@@ -60,6 +60,11 @@ class LayersTest(unittest.TestCase):
         finally:
             del os.environ["GITHUB_BASE_REF"]
 
+    def test_home_assistant_repo_gets_its_layer_from_configuration_yaml(self):
+        self.assertNotIn("home-assistant", layers.resolve(self.repo))
+        (self.repo / "configuration.yaml").write_text("")
+        self.assertEqual(layers.resolve(self.repo), ["global", "home-assistant"])
+
     def test_security_jobs_follow_layers(self):
         self.assertNotIn("semgrep-frappe", layers.enabled_jobs(self.repo))
         (self.repo / "app").mkdir()
@@ -202,6 +207,21 @@ class SyncSkillsTest(unittest.TestCase):
         off = json.loads((plain / ".claude" / "settings.local.json").read_text())["skillOverrides"]
         self.assertEqual(off.get("frappe-app-dev"), "off")
         self.assertNotIn("code-style", off)
+
+    def test_home_assistant_repo_loads_no_frappe_skills(self):
+        ha = self.repo.parent / "ha"
+        ha.mkdir()
+        git(ha, "init", "-q")
+        (ha / "configuration.yaml").write_text("")
+        result = self.run_sync(str(ha))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("layers home-assistant", result.stdout)
+        for target in (".claude", ".agents"):
+            self.assertFalse((ha / target / "skills" / "frappe-app-dev").exists())
+            self.assertFalse((ha / target / "skills" / "frappe-app-rules").exists())
+        off = json.loads((ha / ".claude" / "settings.local.json").read_text())["skillOverrides"]
+        self.assertEqual(off.get("frappe-app-dev"), "off")
+        self.assertEqual(self.run_sync(str(ha), "--check").returncode, 0)
 
     def test_overrides_keep_other_keys_and_entries(self):
         (self.repo / ".claude").mkdir()

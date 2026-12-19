@@ -10,9 +10,9 @@ ROOT = Path(__file__).resolve().parent.parent
 STANDARDS = ROOT / "standards"
 RENDER = ROOT / "scripts" / "render-workflows.py"
 TIERS = {"large", "mid", "small"}
-NAMES = {"feature", "bugfix", "docs", "upgrade", "backport"}
-USER_ONLY = {"push", "migrate", "run-tests", "local-test", "merge", "cleanup"}
-CODE_WORKFLOWS = NAMES - {"docs"}
+NAMES = {"feature", "bugfix", "docs", "upgrade", "backport", "ha-change"}
+USER_ONLY = {"push", "migrate", "run-tests", "local-test", "merge", "cleanup", "approve", "apply"}
+CODE_WORKFLOWS = NAMES - {"docs", "ha-change"}
 
 
 def load():
@@ -29,7 +29,7 @@ class WorkflowsTest(unittest.TestCase):
         self.data = load()
         self.workflows = self.data["workflows"]
 
-    def test_has_the_five_workflows(self):
+    def test_has_the_workflows(self):
         self.assertEqual(set(self.workflows), NAMES)
 
     def test_every_workflow_starts_with_check_env(self):
@@ -37,6 +37,15 @@ class WorkflowsTest(unittest.TestCase):
             first = workflow["steps"][0]
             self.assertEqual(first["id"], "check-env", name)
             self.assertEqual(first["tier"], "small", name)
+
+    def test_ha_change_reads_proposes_gets_approval_applies_then_verifies(self):
+        steps = {s["id"]: s for s in self.workflows["ha-change"]["steps"]}
+        ids = list(steps)
+        order = ["read-state", "propose", "approve", "apply", "verify", "commit", "push"]
+        self.assertEqual([i for i in ids if i in order], order)
+        self.assertTrue(steps["approve"]["user_only"])
+        self.assertTrue(steps["apply"]["user_only"])
+        self.assertEqual(steps["propose"]["tier"], "large")
 
     def test_check_env_runs_the_script(self):
         step = self.workflows["feature"]["steps"][0]

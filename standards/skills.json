@@ -13,11 +13,13 @@
 			"deep-app-audit",
 			"draft-security-advisory"
 		],
-		"frappe-app:13": []
+		"frappe-app:13": [],
+		"home-assistant": []
 	},
 	"plugins": {
 		"global": ["superpowers@claude-plugins-official", "caveman@caveman"],
-		"frappe-app": []
+		"frappe-app": [],
+		"home-assistant": []
 	},
 	"plugins_off_by_default": [
 		"frontend-design@claude-plugins-official",
