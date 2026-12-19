@@ -1,0 +1,26 @@
+# yamllint rules for a Home Assistant config (docs/specs/home-assistant-lint-ci.md).
+# yamllint reads the HA tags !secret, !include and !input without error.
+extends: default
+
+ignore: |
+  .storage/
+  .git/
+  node_modules/
+
+rules:
+  document-start: disable
+  line-length:
+    max: 120
+    level: warning
+  # HA writes on and off as words.
+  truthy:
+    allowed-values: ['true', 'false', 'on', 'off']
+    check-keys: false
+  indentation:
+    spaces: 2
+    indent-sequences: consistent
+  # The repo is edited on Windows (CRLF) and built on Linux (LF).
+  new-lines:
+    type: platform
+  comments:
+    min-spaces-from-content: 1
