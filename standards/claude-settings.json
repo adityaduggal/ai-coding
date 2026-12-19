@@ -111,6 +111,7 @@
 	"layers": {
 		"global": {
 			"model": "opusplan",
+			"verbose": false,
 			"env": {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "60"},
 			"enabledPlugins": {"caveman@caveman": true},
 			"hooks": {
@@ -135,7 +136,7 @@
 				],
 				"PreToolUse": [
 					{
-						"matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__.*__ha_.*",
+						"matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|mcp__.*__ha_.*",
 						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/guard.py\"", "timeout": 10}]
 					},
 					{
@@ -143,7 +144,7 @@
 						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/deny-bash-reads.py\"", "timeout": 10}]
 					},
 					{
-						"matcher": "Bash",
+						"matcher": "Bash|PowerShell",
 						"hooks": [{"type": "command", "command": "rtk hook claude"}]
 					}
 				]
