@@ -96,6 +96,11 @@ class GlobalLayerTest(unittest.TestCase):
         )
         self.assertIn('python3 "$HOME/ai-coding/scripts/session-check.py" --hook', commands)
 
+    def test_stop_hook_makes_the_agent_leave_a_pushed_worktree(self):
+        layer = json.loads((ROOT / "standards" / "claude-settings.json").read_text())["layers"]["global"]
+        commands = [h["command"] for entry in layer["hooks"]["Stop"] for h in entry["hooks"]]
+        self.assertIn('python3 "$HOME/ai-coding/scripts/worktree-exit-check.py"', commands)
+
     def test_session_start_runs_the_repo_sync_once(self):
         layer = json.loads((ROOT / "standards" / "claude-settings.json").read_text())["layers"]["global"]
         commands = [h["command"] for entry in layer["hooks"]["SessionStart"] for h in entry["hooks"]]
