@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Update ai-coding and the repos that depend on it, at the start of a session.
 
-The list is standards/repos.json. For each repo that is on this machine:
+The list is standards/repos.json; standards/repos.local.json (git-ignored) or CODE_ROOT
+says where the repos are on this machine (scripts/lib/repos.py). For each repo that is on this machine:
 
 - Fetch the base branch from its remote (upstream, else origin).
 - On the base branch with no uncommitted changes: fast-forward it.
@@ -36,6 +37,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import ghssh  # noqa: E402
+import repos as repo_list  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("sync_settings", ROOT / "scripts" / "sync-settings.py")
 sync_settings = importlib.util.module_from_spec(spec)
@@ -158,11 +160,6 @@ def settings_lines(targets, check):
     return lines
 
 
-def load_repos():
-    config = Path(os.environ.get("SYNC_REPOS_CONFIG") or ROOT / "standards" / "repos.json")
-    return json.loads(config.read_text())["repos"]
-
-
 def project_root(cwd):
     found = git(cwd, "rev-parse", "--show-toplevel") if cwd and Path(cwd).is_dir() else None
     return found.stdout.strip() if found and found.returncode == 0 else None
@@ -172,8 +169,8 @@ def sync_all(check, cwd=None):
     """(lines, problems)."""
     lines, problems, ssh_repo = [], False, None
     targets = [("global", "--global")]
-    for repo in load_repos():
-        path = Path(os.path.expanduser(repo["path"]))
+    for repo in repo_list.load():
+        path = repo["path"]
         if not (path / ".git").exists():
             continue
         remote = remote_of(path)

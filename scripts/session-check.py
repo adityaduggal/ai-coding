@@ -31,6 +31,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+import repos  # noqa: E402
 
 
 def drift(args):
@@ -45,9 +47,9 @@ def drift(args):
 
 
 def dependent_paths():
-    config = ROOT / "standards" / "repos.json"
-    repos = json.loads(config.read_text())["repos"] if config.is_file() else []
-    return {Path(os.path.expanduser(r["path"])).resolve() for r in repos if r.get("dependent")}
+    if not repos.config_file().is_file():
+        return set()
+    return {r["path"].resolve() for r in repos.load() if r.get("dependent")}
 
 
 def uninstalled_plugins():
