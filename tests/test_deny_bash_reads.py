@@ -69,6 +69,33 @@ class DenyBashReadsTest(unittest.TestCase):
     def test_text_in_quotes_is_not_a_command(self):
         self.assertAllowed("gh issue create --body 'use cat a.txt'")
 
+    def test_powershell_reads_are_denied_in_any_case(self):
+        for command in [
+            "Get-Content a.txt",
+            "gc a.txt -TotalCount 5",
+            "type a.txt",
+            "Select-String -Path a.txt -Pattern foo",
+            "Get-ChildItem -Recurse",
+            "gci",
+            "dir",
+            "cat a.txt; Get-ChildItem",
+        ]:
+            result = run(command, tool="PowerShell")
+            self.assertEqual(result.returncode, 2, command)
+            self.assertIn("Read", result.stderr)
+
+    def test_powershell_pipes_waits_writes_and_other_commands_are_allowed(self):
+        for command in [
+            "Get-Content a.txt | Select-Object -First 5",
+            "Get-Content a.txt -Wait",
+            "Get-Content a.txt > b.txt",
+            "git status",
+            "Get-Content a.txt; git status",
+            "rtk bypass Get-Content a.txt",
+        ]:
+            result = run(command, tool="PowerShell")
+            self.assertEqual((result.returncode, result.stderr), (0, ""), command)
+
     def test_other_tools_and_bad_input_are_allowed(self):
         self.assertEqual(run("cat a", tool="Read").returncode, 0)
         bad = subprocess.run([sys.executable, str(SCRIPT)], input="not json", capture_output=True, text=True)

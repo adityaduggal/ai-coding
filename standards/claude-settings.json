@@ -140,7 +140,7 @@
 						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/guard.py\"", "timeout": 10}]
 					},
 					{
-						"matcher": "Bash",
+						"matcher": "Bash|PowerShell",
 						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/deny-bash-reads.py\"", "timeout": 10}]
 					},
 					{
