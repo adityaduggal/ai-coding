@@ -17,6 +17,20 @@ None are secret. `.env` is still git-ignored because the values differ for each 
 
 `FRAPPE_MAJOR` also selects the lint overlay and the skill overlay.
 
+### Home Assistant repos (type `home-assistant`)
+
+A `home-assistant` repo has no bench. It needs these variables instead (`docs/specs/home-assistant-repo-type.md`). `GH_REPO`, `GIT_REMOTE` and `BASE_BRANCH` are as above. `.env.example` names every variable and holds no secret value. Only the first two rows must have a value.
+
+| Variable | Meaning | Checked against |
+|---|---|---|
+| `HA_URL` | Home Assistant address | a LAN host: private, loopback or link-local address, or a `.local` name |
+| `HA_TOKEN_READ` | Long-lived token of a non-admin user (T0 and T1) | `GET $HA_URL/api/` answers 200 |
+| `HA_TOKEN_ADMIN` | Long-lived token of an admin user (T2 and T3) | named in `.env.example`; may be empty |
+| `HA_BACKUP_KEY` | Key that encrypts backups | named in `.env.example`; may be empty |
+| `GDRIVE_*` | Google Drive backup settings (`GDRIVE_CLIENT_ID`, `GDRIVE_CLIENT_SECRET`, `GDRIVE_REFRESH_TOKEN`, `GDRIVE_FOLDER_ID`) | named in `.env.example`; may be empty |
+
+Unlike the variables above, which are not secret, the tokens and keys are secrets: `.env` is git-ignored and gitleaks blocks them. The check never prints a token.
+
 Run `python3 scripts/check-env.py` before the first code change (`rules/env-check.md`).
 
 ## Repo policy: `ai-coding.json`

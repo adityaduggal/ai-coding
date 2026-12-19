@@ -133,7 +133,7 @@ class EnvSyncTest(unittest.TestCase):
         self.assertNotIn("requirements", manifest)
         self.assertFalse((self.repo / ".env.example").exists())
 
-    def test_init_home_assistant_writes_manifest_and_a_minimal_example(self):
+    def test_init_home_assistant_writes_manifest_and_the_ha_example(self):
         git(self.repo, "remote", "add", "origin", "git@github.com:owner/ha.git")
         git(self.repo, "symbolic-ref", "HEAD", "refs/heads/feat/1-x")
         result = self.run_sync("--init", "--type", "home-assistant")
@@ -143,10 +143,26 @@ class EnvSyncTest(unittest.TestCase):
         self.assertEqual(manifest["base_branch"], "main")
         self.assertEqual(manifest["protected_branches"], ["main"])
         self.assertNotIn("requirements", manifest)
-        self.assertEqual(
-            (self.repo / ".env.example").read_text(),
-            "GH_REPO=owner/ha\nGIT_REMOTE=origin\nBASE_BRANCH=main\n",
-        )
+        example = (self.repo / ".env.example").read_text()
+        for line in (
+            "HA_URL=http://homeassistant.local:8123",
+            "HA_TOKEN_READ=",
+            "HA_TOKEN_ADMIN=",
+            "HA_BACKUP_KEY=",
+            "GDRIVE_CLIENT_ID=",
+            "GH_REPO=owner/ha",
+            "GIT_REMOTE=origin",
+            "BASE_BRANCH=main",
+        ):
+            self.assertIn(line + "\n", example)
+        for secret in (
+            "HA_TOKEN_READ",
+            "HA_TOKEN_ADMIN",
+            "HA_BACKUP_KEY",
+            "GDRIVE_CLIENT_SECRET",
+            "GDRIVE_REFRESH_TOKEN",
+        ):
+            self.assertIn(secret + "=\n", example)  # names only, never a value
         self.assertFalse((self.repo / ".nvmrc").exists())
 
 

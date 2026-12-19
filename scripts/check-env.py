@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import env  # noqa: E402
 import gitignore  # noqa: E402
+import hacheck  # noqa: E402
 
 REQUIRED = [
     "BENCH_PATH",
@@ -303,6 +304,36 @@ def check_manifest_base(values, manifest):
     return []
 
 
+HA_REQUIRED = ["HA_URL", "HA_TOKEN_READ", "GH_REPO", "GIT_REMOTE", "BASE_BRANCH"]
+# Named in .env.example, but their value may be empty: the agent starts with the lowest token.
+HA_OPTIONAL = ["HA_TOKEN_ADMIN", "HA_BACKUP_KEY", "GDRIVE_"]
+
+
+def ha_env_failures(repo, manifest):
+    """.env of a home-assistant repo: the server, the read token and the git values (#175)."""
+    example = repo / ".env.example"
+    if not env.env_file(repo):
+        return [".env not found: copy .env.example to .env and set the values"]
+    if not example.is_file():
+        return [
+            ".env.example not found: run python3 %s/scripts/env-sync.py %s --init --type home-assistant"
+            % (ROOT, repo)
+        ]
+    named = KEY.findall(example.read_text())
+    absent = [
+        n.replace("GDRIVE_", "GDRIVE_*") for n in HA_OPTIONAL if not any(k.startswith(n) for k in named)
+    ]
+    lines = [".env.example: add %s" % ", ".join(absent)] if absent else []
+    try:
+        values = env.require(repo, HA_REQUIRED)
+    except env.EnvError as error:
+        return lines + [str(error)]
+    lines += check_manifest_base(values, manifest)
+    for check in (check_git_remote, check_gh_repo, check_base_branch):
+        lines.extend(check(values, repo))
+    return lines + hacheck.check(values)
+
+
 def env_failures(repo, manifest):
     example = repo / ".env.example"
     if not env.env_file(repo):
@@ -334,6 +365,8 @@ def failures(repo, allow_detached=False):
     )
     if manifest["type"] == "frappe-app":
         lines += check_requirements(manifest, repo) + env_failures(repo, manifest)
+    if manifest["type"] == "home-assistant":
+        lines += ha_env_failures(repo, manifest)
     return lines
 
 

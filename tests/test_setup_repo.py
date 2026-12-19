@@ -1,9 +1,11 @@
+import http.server
 import importlib.util
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -16,6 +18,17 @@ ROOT = Path(__file__).resolve().parent.parent
 SETUP = ROOT / "scripts" / "setup-repo.py"
 SYNC = ROOT / "scripts" / "env-sync.py"
 GUARD = ROOT / "scripts" / "guard.py"
+
+
+class FakeHomeAssistant(http.server.BaseHTTPRequestHandler):
+    """Answers 200 to GET /api/ for any token."""
+
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
 
 
 class SetupRepoTest(unittest.TestCase):
@@ -111,7 +124,13 @@ class SetupRepoTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("pre-commit"), "pre-commit is not installed")
     def test_home_assistant_from_empty_to_a_clean_check_env(self):
         repo = self.make_ha_repo()
-        result = self.run_script(SETUP, repo, "--type", "home-assistant")
+        server = http.server.HTTPServer(("127.0.0.1", 0), FakeHomeAssistant)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        values = {"HA_URL": "http://127.0.0.1:%d" % server.server_port, "HA_TOKEN_READ": "test-token"}
+        with unittest.mock.patch.dict(os.environ, values):  # the process env wins over .env
+            result = self.run_script(SETUP, repo, "--type", "home-assistant")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("check-env.py is clean", result.stdout)
         self.assertFalse((repo / "requirements-dev.txt").exists())
