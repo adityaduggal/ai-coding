@@ -20,7 +20,9 @@ class SessionCheckTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_hook(self):
-        env = dict(os.environ, HOME=str(self.home), CLAUDE_PROJECT_DIR=str(self.home))
+        env = dict(
+            os.environ, HOME=str(self.home), USERPROFILE=str(self.home), CLAUDE_PROJECT_DIR=str(self.home)
+        )
         return subprocess.run(
             [sys.executable, str(SCRIPT), "--hook"], input="{}", capture_output=True, text=True, env=env
         )
@@ -36,17 +38,48 @@ class SessionCheckTest(unittest.TestCase):
     def test_synced_global_settings_print_nothing(self):
         subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "sync-settings.py"), "--global"],
-            env=dict(os.environ, HOME=str(self.home)),
+            env=dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home)),
             check=True,
             capture_output=True,
         )
         result = self.run_hook()
         self.assertEqual((result.returncode, result.stdout), (0, ""))
 
+    def test_enabled_but_uninstalled_plugin_is_reported(self):
+        (self.home / ".claude" / "settings.json").write_text(
+            json.dumps({"enabledPlugins": {"caveman@caveman": True, "off@x": False}})
+        )
+        (self.home / ".claude" / "plugins").mkdir()
+        (self.home / ".claude" / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": {}}))
+        context = json.loads(self.run_hook().stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("claude plugin install caveman@caveman", context)
+        self.assertNotIn("off@x", context)
+
+    def test_hook_with_a_backslash_windows_path_is_reported(self):
+        (self.home / ".claude" / "settings.json").write_text(
+            json.dumps(
+                {
+                    "hooks": {
+                        "PreToolUse": [
+                            {
+                                "hooks": [
+                                    {"type": "command", "command": "C:\\npm\\caveman shrink-hook"},
+                                    {"type": "command", "command": "C:/npm/caveman shrink-hook"},
+                                ]
+                            }
+                        ]
+                    }
+                }
+            )
+        )
+        context = json.loads(self.run_hook().stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("use `C:/npm/caveman shrink-hook`", context)
+        self.assertEqual(context.count("backslash path"), 1)
+
     def test_disabled_caveman_is_reported(self):
         subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "sync-settings.py"), "--global"],
-            env=dict(os.environ, HOME=str(self.home)),
+            env=dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home)),
             check=True,
             capture_output=True,
         )

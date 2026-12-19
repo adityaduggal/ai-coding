@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 import shutil
@@ -5,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,6 +22,18 @@ CONFIG = {
         }
     }
 }
+
+
+def plain(path):
+    """A link target without the \\\\?\\ prefix that Windows adds."""
+    return path[4:] if path.startswith("\\\\?\\") else path
+
+
+def load_script():
+    spec = importlib.util.spec_from_file_location("sync_skills", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def git(cwd, *args):
@@ -100,7 +114,7 @@ class SyncSkillsTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_sync(self, *args, script=None):
-        env = dict(os.environ, HOME=str(self.home))
+        env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home))
         env.pop("FRAPPE_MAJOR", None)
         script = script or self.ai / "scripts" / "sync-skills.py"
         return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True, env=env)
@@ -159,7 +173,7 @@ class SyncSkillsTest(unittest.TestCase):
         worktree = self.add_worktree()
         self.run_sync(str(self.repo), script=worktree / "scripts" / "sync-skills.py")
         link = self.repo / ".claude" / "skills" / "frappe-app-rules"
-        self.assertEqual(os.readlink(link), str(self.ai / "skills" / "frappe-app-rules"))
+        self.assertEqual(plain(os.readlink(link)), str(self.ai / "skills" / "frappe-app-rules"))
 
     def test_own_skill_link_into_a_worktree_is_replaced(self):
         worktree = self.add_worktree()
@@ -175,7 +189,7 @@ class SyncSkillsTest(unittest.TestCase):
             self.assertEqual(self.run_sync(str(self.repo), "--check").returncode, 1, old)
             result = self.run_sync(str(self.repo))
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(os.readlink(link), str(self.ai / "skills" / "frappe-app-rules"), old)
+            self.assertEqual(plain(os.readlink(link)), str(self.ai / "skills" / "frappe-app-rules"), old)
 
     def test_dangling_own_skill_link_outside_its_layer_is_removed(self):
         target = self.home / ".claude" / "skills"
@@ -273,6 +287,58 @@ class SyncSkillsTest(unittest.TestCase):
         self.assertEqual(len(first.stdout.strip().splitlines()), 1)
         self.assertIn("tokens per message", first.stdout)
         self.assertEqual(self.run_sync(str(self.repo), "--hook").stdout, "")
+
+
+class LinkTest(unittest.TestCase):
+    """How the script reads a link, also on Windows."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name).resolve()
+        self.store = self.base / "store"
+        (self.store / "code-style").mkdir(parents=True)
+        self.target = self.base / "target"
+        self.target.mkdir()
+        self.script = load_script()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_windows_prefix_is_stripped(self):
+        link = self.target / "code-style"
+        link.symlink_to(self.store / "code-style")
+        with mock.patch("os.readlink", return_value="\\\\?\\" + str(self.store / "code-style")):
+            self.assertEqual(self.script.link_destination(link), self.store / "code-style")
+            self.assertEqual(list(self.script.store_links(self.target, [self.store])), ["code-style"])
+
+    @unittest.skipUnless(os.name == "nt", "a UNC path is absolute on Windows only")
+    def test_windows_unc_prefix_is_stripped(self):
+        link = self.target / "code-style"
+        link.symlink_to(self.store / "code-style")
+        with mock.patch("os.readlink", return_value="\\\\?\\UNC\\host\\share\\skills"):
+            self.assertTrue(str(self.script.link_destination(link)).startswith("\\\\host\\share"))
+
+    @unittest.skipUnless(os.name == "nt", "junctions exist on Windows only")
+    def test_junction_counts_as_a_link(self):
+        junction = self.target / "code-style"
+        subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(junction), str(self.store / "code-style")],
+            check=True,
+            capture_output=True,
+        )
+        self.assertEqual(list(self.script.store_links(self.target, [self.store])), ["code-style"])
+
+    def test_install_runs_npx_for_each_missing_skill_with_a_source(self):
+        config = {"sources": {"ui-design": "frappe/skills"}}
+        ran = []
+        with mock.patch.object(self.script.shutil, "which", return_value="npx"), mock.patch.object(
+            self.script.subprocess, "run", side_effect=lambda cmd: ran.append(cmd) or mock.Mock(returncode=0)
+        ):
+            failed = self.script.install_missing(config, self.store, ["code-style", "ui-design", "other"])
+        self.assertEqual(
+            ran, [["npx", "--yes", "skills", "add", "frappe/skills", "--skill", "ui-design", "-g", "-y"]]
+        )
+        self.assertEqual(failed, ["other"])
 
 
 if __name__ == "__main__":

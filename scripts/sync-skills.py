@@ -25,10 +25,12 @@ Only symlinks into a store, or own-skill links, are created or removed. Real ski
 as a skill committed to the repo, are never touched.
 
 Usage:
-    sync-skills.py --global [--check]
-    sync-skills.py <repo> [--check]
+    sync-skills.py --global [--check] [--install]
+    sync-skills.py <repo> [--check] [--install]
 
---check  change nothing, exit 1 when a link or an override is missing or extra
+--check    change nothing, exit 1 when a link or an override is missing or extra
+--install  first install each missing skill with 'npx skills add <source> --skill <name> -g -y'.
+           The source comes from "sources" in standards/skills.json. Not with --check.
 --hook   for SessionStart: print one line about what changed (stdout goes into the
          session context, so it must stay short), nothing when nothing changed. Exit 0.
 """
@@ -36,6 +38,7 @@ Usage:
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -165,14 +168,29 @@ def is_own_link(name, dest):
     return not dest.exists() and (OWN_SKILLS / name).is_dir()
 
 
+def is_link(entry):
+    """True for a symlink, or on Windows for a junction."""
+    return entry.is_symlink() or getattr(entry, "is_junction", lambda: False)()
+
+
+def link_destination(entry):
+    """Where a link points. Windows returns \\\\?\\ before the path of a link: strip it."""
+    raw = os.readlink(entry)
+    if raw.startswith("\\\\?\\UNC\\"):
+        raw = "\\\\" + raw[len("\\\\?\\UNC\\") :]
+    elif raw.startswith("\\\\?\\"):
+        raw = raw[len("\\\\?\\") :]
+    return (entry.parent / raw).resolve()
+
+
 def store_links(target, stores):
-    """Symlinks in target that point into one of the stores, and own-skill links."""
+    """Links in target that point into one of the stores, and own-skill links."""
     if not target.is_dir():
         return {}
     links = {}
     for entry in target.iterdir():
-        if entry.is_symlink():
-            dest = (entry.parent / os.readlink(entry)).resolve()
+        if is_link(entry):
+            dest = link_destination(entry)
             if any(store.resolve() in dest.parents for store in stores) or is_own_link(entry.name, dest):
                 links[entry.name] = entry
     return links
@@ -191,6 +209,24 @@ def plan(target, stores, skills):
     to_add = [s for s in skills if (s not in current or s in stale) and find_skill(s, stores)]
     to_remove = [current[name] for name in current if name not in skills or name in stale]
     return to_add, to_remove
+
+
+def install_missing(config, store, skills):
+    """Run 'npx skills add' for each wanted skill that no store has. Return the skills it could not install."""
+    failed = []
+    for name in skills:
+        if find_skill(name, [store, OWN_SKILLS]):
+            continue
+        source = config.get("sources", {}).get(name)
+        npx = shutil.which("npx")
+        if not source or not npx:
+            failed.append(name)
+            continue
+        print(f"sync-skills: installing {name} from {source}")
+        command = [npx, "--yes", "skills", "add", source, "--skill", name, "-g", "-y"]
+        if subprocess.run(command).returncode != 0:
+            failed.append(name)
+    return failed
 
 
 def exclude(repo, paths):
@@ -218,7 +254,7 @@ def sync(targets, stores, skills, check, repo=None):
         for skill in to_add:
             (target / skill).symlink_to(find_skill(skill, stores))
         if repo is not None:
-            exclude(repo, [f"/{target.relative_to(repo)}/{s}" for s in skills])
+            exclude(repo, [f"/{target.relative_to(repo).as_posix()}/{s}" for s in skills])
     missing = [s for s in skills if not find_skill(s, stores)]
     return changes, missing
 
@@ -246,7 +282,8 @@ def sync_overrides(config, repo, layer_names, check):
 def main(argv):
     check = "--check" in argv
     hook = "--hook" in argv
-    args = [a for a in argv if a not in ("--check", "--hook")]
+    install = "--install" in argv and not check
+    args = [a for a in argv if a not in ("--check", "--hook", "--install")]
     if len(args) != 1:
         print(__doc__)
         return 2
@@ -260,6 +297,8 @@ def main(argv):
         layer_names = [name for name in layers.resolve(repo) if name != "global"]
         targets = [repo / t for t in config["targets"]]
 
+    if install:
+        install_missing(config, store, wanted_skills(config, layer_names))
     changes, missing = sync(targets, [store, OWN_SKILLS], wanted_skills(config, layer_names), check, repo)
     saved = 0
     if repo is not None:
@@ -279,8 +318,9 @@ def main(argv):
     for change in changes:
         print(f"sync-skills: {'would ' if check else ''}{change}")
     for skill in missing:
+        source = config.get("sources", {}).get(skill, "<source>")
         print(
-            f"sync-skills: skill {skill} is not in {store}. Install it with: npx skills add <source> --skill {skill}"
+            f"sync-skills: skill {skill} is not in {store}. Install it with: npx skills add {source} --skill {skill} -g -y"
         )
     return 1 if check and changes else 0
 

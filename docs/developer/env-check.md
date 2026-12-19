@@ -34,11 +34,19 @@ If a repo has an SSH GitHub remote and `ssh -T git@github.com` does not say "suc
 
 ## Session start sync
 
-`scripts/sync-repos.py` runs as a global `SessionStart` hook. The repos are in `standards/repos.json`: ai-coding, rigpl-erpnext and rohit-common. For each repo on this machine it fetches the base branch, then:
+`scripts/sync-repos.py` runs as a global `SessionStart` hook. The repos are in `standards/repos.json`: ai-coding, rigpl-erpnext, rohit-common and haos-control. For each repo on this machine it fetches the base branch, then:
 
 - on the base branch with no uncommitted changes: fast-forwards it
 - on another branch: fast-forwards the local base branch without a checkout, so work in progress is not touched
 - dirty, diverged, or checked out elsewhere: changes nothing and says why
+
+The paths in `repos.json` start with `~` and do not fit every machine. A git-ignored `standards/repos.local.json` overrides them (`scripts/lib/repos.py`):
+
+```json
+{"code_root": "D:/coding", "paths": {"ai-coding": "D:/coding/ai-coding"}}
+```
+
+`paths` names the folder of one repo and wins. `code_root` is a folder that holds the repos by name: it is used for a repo whose path in `repos.json` does not exist. `CODE_ROOT` in the environment sets `code_root`. A worktree reads the file of the main checkout. On Windows, `~/ai-coding` may be a symlink to the real folder (`mklink /D %USERPROFILE%\ai-coding D:\coding\ai-coding`, or `New-Item -ItemType SymbolicLink`); the override makes the symlink unnecessary. A repo that is not a git repo on this machine is skipped.
 
 After the pulls, the hook writes the settings with `sync-settings.py`: global, each dependent app, and the project or worktree of the session. The hook runs on startup, resume and `/clear`. An uncommitted `.claude/settings.json` that only the sync changed does not block a pull or `worktree-check.py`, and the agent is told to get it committed. A dependent app also gets the command to run when its skills differ from ai-coding. ai-coding is pulled first, so the hooks and rules are current. Run it by hand with `python3 scripts/sync-repos.py [--check]`.
 

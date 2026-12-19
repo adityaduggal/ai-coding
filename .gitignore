@@ -3,6 +3,7 @@ __pycache__/
 .claude/worktrees/
 docs/superpowers/
 .env
+standards/repos.local.json
 
 # BEGIN ai-coding managed: do not edit, run scripts/sync-gitignore.py
 .env

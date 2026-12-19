@@ -1,8 +1,14 @@
 {
-	"_doc": "Skills per layer. A layer is 'global', a repo type ('frappe-app') or a type and major version ('frappe-app:13'). Skills come from the store, or from the skills/ folder of ai-coding. 'plugins' lists the plugins that stay on per layer; 'plugins_off_by_default' lists plugins that are off in every repo unless a layer lists them. Plugins are switched as a whole (skillOverrides does not cover plugin skills); the versions are pinned in ~/.agents/.skill-lock.json. See docs/developer/layers.md.",
+	"_doc": "Skills per layer. A layer is 'global', a repo type ('frappe-app') or a type and major version ('frappe-app:13'). Skills come from the store, or from the skills/ folder of ai-coding. 'sources' says where to install each store skill from (sync-skills.py --install). 'plugins' lists the plugins that stay on per layer; 'plugins_off_by_default' lists plugins that are off in every repo unless a layer lists them. Plugins are switched as a whole (skillOverrides does not cover plugin skills); the versions are pinned in ~/.agents/.skill-lock.json. See docs/developer/layers.md.",
 	"store": "~/.agents/skills",
 	"targets": [".claude/skills", ".agents/skills"],
 	"global_target": "~/.claude/skills",
+	"sources": {
+		"code-style": "frappe/skills",
+		"technical-writing": "frappe/skills",
+		"ui-design": "frappe/skills",
+		"find-skills": "vercel-labs/skills"
+	},
 	"layers": {
 		"global": ["code-style", "technical-writing", "find-skills", "ui-design"],
 		"frappe-app": [

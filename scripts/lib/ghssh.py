@@ -7,6 +7,7 @@ Set GH_SSH_CMD to use another ssh binary (for tests).
 
 import os
 import re
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -22,6 +23,16 @@ def uses_ssh(repo):
     return any(SSH_URL.match(line.split()[1]) for line in out.stdout.splitlines() if len(line.split()) > 1)
 
 
+def ssh_command(repo):
+    """The ssh that git uses: GH_SSH_CMD, else core.sshCommand of the repo, else ssh."""
+    if os.environ.get("GH_SSH_CMD"):
+        return [os.environ["GH_SSH_CMD"]]
+    out = subprocess.run(
+        ["git", "-C", str(repo), "config", "--get", "core.sshCommand"], capture_output=True, text=True
+    )
+    return shlex.split(out.stdout.strip(), posix=os.name != "nt") or ["ssh"]
+
+
 def diagnose(repo):
     """(kind, one-line message), or None when SSH works or is not needed.
 
@@ -33,7 +44,7 @@ def diagnose(repo):
     if not uses_ssh(repo):
         return None
     command = [
-        os.environ.get("GH_SSH_CMD", "ssh"),
+        *ssh_command(repo),
         "-v",
         "-o",
         "BatchMode=yes",

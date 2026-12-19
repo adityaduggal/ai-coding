@@ -6,6 +6,9 @@ the sync scripts, that nothing changes:
 
 - the global settings (~/.claude/settings.json): hooks, deny and ask rules, status line
 - the project settings of the repo, when it has a type layer
+- plugins that the global settings enable but that are not installed
+- hook commands with a Windows path in backslashes (`C:\\npm\\caveman`): bash drops the
+  backslashes, so the hook fails with `C:npmcaveman: command not found` (exit 127)
 
 When something is missing it adds a notice to the session context. The notice
 tells the agent to give the user the fix commands in its first reply, before any
@@ -22,11 +25,14 @@ Python 3.8, no third-party dependencies.
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+import repos  # noqa: E402
 
 
 def drift(args):
@@ -41,13 +47,52 @@ def drift(args):
 
 
 def dependent_paths():
-    config = ROOT / "standards" / "repos.json"
-    repos = json.loads(config.read_text())["repos"] if config.is_file() else []
-    return {Path(os.path.expanduser(r["path"])).resolve() for r in repos if r.get("dependent")}
+    if not repos.config_file().is_file():
+        return set()
+    return {r["path"].resolve() for r in repos.load() if r.get("dependent")}
+
+
+def uninstalled_plugins():
+    """Plugins that ~/.claude/settings.json enables but ~/.claude/plugins/installed_plugins.json lacks."""
+    home = Path.home() / ".claude"
+    try:
+        enabled = json.loads((home / "settings.json").read_text()).get("enabledPlugins", {})
+        installed = json.loads((home / "plugins" / "installed_plugins.json").read_text()).get("plugins", {})
+    except (OSError, ValueError):
+        return []
+    return sorted(name for name, on in enabled.items() if on and name not in installed)
+
+
+WINDOWS_PATH = re.compile(r"(?<![\w/])[A-Za-z]:\\[^\s\"']+")
+
+
+def backslash_hooks():
+    """Hook commands in ~/.claude/settings.json with an unquoted C:\\path, which bash mangles. Return (command, fixed)."""
+    try:
+        hooks = json.loads((Path.home() / ".claude" / "settings.json").read_text()).get("hooks", {})
+    except (OSError, ValueError):
+        return []
+    found = []
+    for groups in hooks.values():
+        for group in groups:
+            for hook in group.get("hooks", []):
+                command = hook.get("command", "")
+                if hook.get("type", "command") == "command" and WINDOWS_PATH.search(command):
+                    found.append(
+                        (command, WINDOWS_PATH.sub(lambda m: m.group(0).replace("\\", "/"), command))
+                    )
+    return found
 
 
 def missing(project):
     lines = []
+    for command, fixed in backslash_hooks():
+        lines.append(
+            "Hook command has a backslash path that bash breaks (exit 127): `%s`. In ~/.claude/settings.json use `%s`"
+            % (command, fixed)
+        )
+    for name in uninstalled_plugins():
+        lines.append("Plugin %s is enabled but not installed: `claude plugin install %s`" % (name, name))
     if drift(["--global"]):
         lines.append(
             "Global Claude settings are missing managed entries: `python3 %s/scripts/sync-settings.py --global`"
