@@ -311,6 +311,7 @@ class LinkTest(unittest.TestCase):
             self.assertEqual(self.script.link_destination(link), self.store / "code-style")
             self.assertEqual(list(self.script.store_links(self.target, [self.store])), ["code-style"])
 
+    @unittest.skipUnless(os.name == "nt", "a UNC path is absolute on Windows only")
     def test_windows_unc_prefix_is_stripped(self):
         link = self.target / "code-style"
         link.symlink_to(self.store / "code-style")
