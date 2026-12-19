@@ -3,7 +3,12 @@ name: Commit format
 # Rules: standards/GIT-STANDARDS.md. The commitlint step follows frappe's linters.yml.
 on:
   push:
+    branches: [master, "version-*"]
   pull_request:
+
+concurrency:
+  group: commit-format-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
