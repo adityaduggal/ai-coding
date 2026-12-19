@@ -1,73 +1,9 @@
 {
 	"_doc": "Common Claude Code settings per layer, written by scripts/sync-settings.py. 'global' goes into ~/.claude/settings.json. A type layer (such as frappe-app) goes into the repo's .claude/settings.json. 'retired' lists, per layer, the items that sync removes from a target. Only these keys are managed: personal keys (theme, plugins) are kept. $HOME is expanded by the shell that runs each command. See docs/developer/settings.md.",
 	"retired": {
-		"frappe-app": {
-			"permissions": {
-				"ask": [
-					"Bash(git commit *)",
-					"Bash(gh issue create *)",
-					"Bash(gh issue comment *)"
-				]
-			}
-		}
-	},
-	"layers": {
 		"global": {
-			"model": "opusplan",
-			"env": {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "60"},
-			"enabledPlugins": {"caveman@caveman": true},
-			"hooks": {
-				"SessionStart": [
-					{
-						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/sync-repos.py\" --hook", "timeout": 120}]
-					},
-					{
-						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/sync-skills.py\" \"$CLAUDE_PROJECT_DIR\" --hook || true", "timeout": 20}]
-					},
-					{
-						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/sync-agents.py\" --hook || true", "timeout": 10}]
-					},
-					{
-						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/session-check.py\" --hook", "timeout": 30}]
-					}
-				],
-				"Stop": [
-					{
-						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/worktree-exit-check.py\"", "timeout": 15}]
-					}
-				],
-				"PreToolUse": [
-					{
-						"matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__.*__ha_.*",
-						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/guard.py\"", "timeout": 10}]
-					},
-					{
-						"matcher": "Bash",
-						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/deny-bash-reads.py\"", "timeout": 10}]
-					},
-					{
-						"matcher": "Bash",
-						"hooks": [{"type": "command", "command": "rtk hook claude"}]
-					}
-				]
-			},
-			"statusLine": {"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/statusline.py\""},
 			"permissions": {
 				"deny": [
-					"Bash(git push --force *)",
-					"Bash(git push -f *)",
-					"Bash(git push*--force*)",
-					"Bash(git push* -f)",
-					"Bash(git push* -f *)",
-					"Bash(git -C * push*--force*)",
-					"Bash(git -C * push* -f)",
-					"Bash(git -C * push* -f *)",
-					"Bash(git worktree remove --force *)",
-					"Bash(git worktree remove -f *)",
-					"Bash(git worktree remove*--force*)",
-					"Bash(git worktree remove* -f)",
-					"Bash(git worktree remove* -f *)",
-					"Bash(gh pr ready*)",
 					"mcp__ha-mcp__ha_config_set_automation",
 					"mcp__ha-mcp__ha_config_remove_automation",
 					"mcp__ha-mcp__ha_config_set_script",
@@ -154,19 +90,195 @@
 					"mcp__ha-mcp__ha_config_list_dashboard_resources"
 				],
 				"ask": [
-					"Bash(git reset --hard*)",
-					"Bash(git * reset --hard*)",
-					"Bash(git branch -D *)",
-					"Bash(git * branch -D *)",
-					"Bash(gh pr merge *)",
 					"mcp__ha-mcp__ha_get_camera_image",
 					"mcp__ha-mcp__ha_get_dashboard_screenshot",
 					"mcp__ha-mcp__ha_list_files",
 					"mcp__ha-mcp__ha_read_file",
 					"mcp__ha-mcp__ha_config_get_yaml"
 				]
+			}
+		},
+		"frappe-app": {
+			"permissions": {
+				"ask": [
+					"Bash(git commit *)",
+					"Bash(gh issue create *)",
+					"Bash(gh issue comment *)"
+				]
+			}
+		}
+	},
+	"layers": {
+		"global": {
+			"model": "opusplan",
+			"env": {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "60"},
+			"enabledPlugins": {"caveman@caveman": true},
+			"hooks": {
+				"SessionStart": [
+					{
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/sync-repos.py\" --hook", "timeout": 120}]
+					},
+					{
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/sync-skills.py\" \"$CLAUDE_PROJECT_DIR\" --hook || true", "timeout": 20}]
+					},
+					{
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/sync-agents.py\" --hook || true", "timeout": 10}]
+					},
+					{
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/session-check.py\" --hook", "timeout": 30}]
+					}
+				],
+				"Stop": [
+					{
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/worktree-exit-check.py\"", "timeout": 15}]
+					}
+				],
+				"PreToolUse": [
+					{
+						"matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__.*__ha_.*",
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/guard.py\"", "timeout": 10}]
+					},
+					{
+						"matcher": "Bash",
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/deny-bash-reads.py\"", "timeout": 10}]
+					},
+					{
+						"matcher": "Bash",
+						"hooks": [{"type": "command", "command": "rtk hook claude"}]
+					}
+				]
+			},
+			"statusLine": {"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/statusline.py\""},
+			"permissions": {
+				"deny": [
+					"Bash(git push --force *)",
+					"Bash(git push -f *)",
+					"Bash(git push*--force*)",
+					"Bash(git push* -f)",
+					"Bash(git push* -f *)",
+					"Bash(git -C * push*--force*)",
+					"Bash(git -C * push* -f)",
+					"Bash(git -C * push* -f *)",
+					"Bash(git worktree remove --force *)",
+					"Bash(git worktree remove -f *)",
+					"Bash(git worktree remove*--force*)",
+					"Bash(git worktree remove* -f)",
+					"Bash(git worktree remove* -f *)",
+					"Bash(gh pr ready*)"
+				],
+				"allow": [
+				],
+				"ask": [
+					"Bash(git reset --hard*)",
+					"Bash(git * reset --hard*)",
+					"Bash(git branch -D *)",
+					"Bash(git * branch -D *)",
+					"Bash(gh pr merge *)"
+				]
 			},
 			"worktree": {"baseRef": "head"}
+		},
+		"home-assistant": {
+			"hooks": {
+				"UserPromptSubmit": [
+					{
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/env-prompt.py\"", "timeout": 20}]
+					}
+				]
+			},
+			"permissions": {
+				"allow": [
+					"mcp__ha-mcp__ha_get_state",
+					"mcp__ha-mcp__ha_search",
+					"mcp__ha-mcp__ha_get_overview",
+					"mcp__ha-mcp__ha_list_services",
+					"mcp__ha-mcp__ha_eval_template",
+					"mcp__ha-mcp__ha_get_history",
+					"mcp__ha-mcp__ha_get_logs",
+					"mcp__ha-mcp__ha_get_automation_traces",
+					"mcp__ha-mcp__ha_get_system_health",
+					"mcp__ha-mcp__ha_get_integration",
+					"mcp__ha-mcp__ha_get_entity",
+					"mcp__ha-mcp__ha_get_device",
+					"mcp__ha-mcp__ha_get_zone",
+					"mcp__ha-mcp__ha_get_app",
+					"mcp__ha-mcp__ha_get_hacs_info",
+					"mcp__ha-mcp__ha_get_todo",
+					"mcp__ha-mcp__ha_get_operation_status",
+					"mcp__ha-mcp__ha_list_floors_areas",
+					"mcp__ha-mcp__ha_config_get_automation",
+					"mcp__ha-mcp__ha_config_get_script",
+					"mcp__ha-mcp__ha_config_get_scene",
+					"mcp__ha-mcp__ha_config_get_dashboard",
+					"mcp__ha-mcp__ha_config_get_category",
+					"mcp__ha-mcp__ha_config_get_label",
+					"mcp__ha-mcp__ha_config_get_calendar_events",
+					"mcp__ha-mcp__ha_config_list_groups",
+					"mcp__ha-mcp__ha_config_list_helpers",
+					"mcp__ha-mcp__ha_config_list_dashboard_resources",
+					"mcp__ha-mcp__ha_call_service",
+					"mcp__ha-mcp__ha_call_event",
+					"mcp__ha-mcp__ha_bulk_control"
+				],
+				"ask": [
+					"mcp__ha-mcp__ha_get_camera_image",
+					"mcp__ha-mcp__ha_get_dashboard_screenshot",
+					"mcp__ha-mcp__ha_list_files",
+					"mcp__ha-mcp__ha_read_file",
+					"mcp__ha-mcp__ha_config_get_yaml",
+					"mcp__ha-mcp__ha_config_set_automation",
+					"mcp__ha-mcp__ha_config_remove_automation",
+					"mcp__ha-mcp__ha_config_set_script",
+					"mcp__ha-mcp__ha_config_remove_script",
+					"mcp__ha-mcp__ha_config_set_scene",
+					"mcp__ha-mcp__ha_config_remove_scene",
+					"mcp__ha-mcp__ha_config_set_group",
+					"mcp__ha-mcp__ha_config_remove_group",
+					"mcp__ha-mcp__ha_config_set_helper",
+					"mcp__ha-mcp__ha_remove_helpers_integrations",
+					"mcp__ha-mcp__ha_config_set_calendar_event",
+					"mcp__ha-mcp__ha_config_remove_calendar_event",
+					"mcp__ha-mcp__ha_config_set_dashboard",
+					"mcp__ha-mcp__ha_config_delete_dashboard",
+					"mcp__ha-mcp__ha_config_set_dashboard_resource",
+					"mcp__ha-mcp__ha_config_delete_dashboard_resource",
+					"mcp__ha-mcp__ha_config_set_category",
+					"mcp__ha-mcp__ha_config_remove_category",
+					"mcp__ha-mcp__ha_config_set_label",
+					"mcp__ha-mcp__ha_config_remove_label",
+					"mcp__ha-mcp__ha_set_entity",
+					"mcp__ha-mcp__ha_remove_entity",
+					"mcp__ha-mcp__ha_set_device",
+					"mcp__ha-mcp__ha_remove_device",
+					"mcp__ha-mcp__ha_set_area_or_floor",
+					"mcp__ha-mcp__ha_remove_area_or_floor",
+					"mcp__ha-mcp__ha_set_zone",
+					"mcp__ha-mcp__ha_remove_zone",
+					"mcp__ha-mcp__ha_set_integration",
+					"mcp__ha-mcp__ha_set_todo_item",
+					"mcp__ha-mcp__ha_remove_todo_item",
+					"mcp__ha-mcp__ha_restart",
+					"mcp__ha-mcp__ha_reload_core",
+					"mcp__ha-mcp__ha_config_set_yaml",
+					"mcp__ha-mcp__ha_write_file",
+					"mcp__ha-mcp__ha_delete_file",
+					"mcp__ha-mcp__ha_manage_app",
+					"mcp__ha-mcp__ha_manage_addon",
+					"mcp__ha-mcp__ha_manage_pipeline",
+					"mcp__ha-mcp__ha_manage_backup",
+					"mcp__ha-mcp__ha_manage_blueprints",
+					"mcp__ha-mcp__ha_manage_custom_tool",
+					"mcp__ha-mcp__ha_manage_security_policy",
+					"mcp__ha-mcp__ha_manage_theme",
+					"mcp__ha-mcp__ha_manage_updates",
+					"mcp__ha-mcp__ha_manage_hacs",
+					"mcp__ha-mcp__ha_manage_logs",
+					"mcp__ha-mcp__ha_manage_radio",
+					"mcp__ha-mcp__ha_manage_energy_prefs",
+					"mcp__ha-mcp__ha_dev_manage_mcp_server",
+					"mcp__ha-mcp__ha_report_issue"
+				]
+			}
 		},
 		"frappe-app": {
 			"hooks": {

@@ -496,28 +496,87 @@ def check_edit(path, cwd):
     return decide(edit_hits(path, cwd))
 
 
-def mcp_critical_domain(rule, tool_input):
-    """True when the call names a domain of the rule, as "domain" or as an entity id."""
+def walk(value, key=""):
+    """Every (key, value) pair of a JSON value, nested ones too."""
+    if isinstance(value, dict):
+        for name, item in value.items():
+            yield from walk(item, name)
+    elif isinstance(value, list):
+        for item in value:
+            yield from walk(item, key)
+    else:
+        yield key, value
+
+
+def call_entities(tool_input):
+    """Entity ids named by a service call, in order, without repeats."""
+    found = []
+    for key, value in walk(tool_input):
+        if key in ("entity_id", "entity_ids") and isinstance(value, str) and value not in found:
+            found.append(value)
+    return found
+
+
+def call_detail(tool_input):
+    """The call for an ask message: <domain>.<service> on <entities>."""
+    domain, service = tool_input.get("domain"), tool_input.get("service")
+    name = ".".join(str(part) for part in (domain, service) if part)
+    entities = ", ".join(call_entities(tool_input))
+    return " on ".join(part for part in (name, entities) if part) or "no domain or entity named"
+
+
+def repo_critical_domains(cwd):
+    """Domains a repo adds in policy/critical-domains.yaml, a `domains:` list. A repo never removes one."""
+    root = repo_of(cwd)
+    path = root / "policy" / "critical-domains.yaml" if root else None
+    if not path or not path.is_file():
+        return []
+    return re.findall(r"^\s*-\s*([a-z0-9_]+)", path.read_text(), re.M)
+
+
+def mcp_critical_domain(rule, tool_input, cwd):
+    """The call when it names a critical domain, as "domain" or as an entity id. Else None."""
     text = json.dumps(tool_input).lower()
-    for domain in rule["domains"]:
-        if re.search(r'"domain"\s*:\s*"%s"' % re.escape(domain), text):
-            return True
-        if re.search(r"(?<![a-z0-9_.])%s\.[a-z0-9_]+" % re.escape(domain), text):
-            return True
-    return False
+    for domain in list(rule["domains"]) + repo_critical_domains(cwd):
+        if re.search(r'"domain"\s*:\s*"%s"' % re.escape(domain), text) or re.search(
+            r"(?<![a-z0-9_.])%s\.[a-z0-9_]+" % re.escape(domain), text
+        ):
+            return call_detail(tool_input)
+    return None
 
 
-MCP_CHECKS = {"critical-domain": mcp_critical_domain}
+def mcp_group_target(rule, tool_input, cwd):
+    """The call when it targets an area, a floor, a label, a device, "all" or two or more entities. Else None."""
+    group_keys = ("area_id", "floor_id", "label_id", "device_id")
+    if (
+        any(key in group_keys and value for key, value in walk(tool_input))
+        or "all" in call_entities(tool_input)
+        or len(call_entities(tool_input)) > 1
+    ):
+        return call_detail(tool_input)
+    return None
+
+
+MCP_CHECKS = {"critical-domain": mcp_critical_domain, "group-target": mcp_group_target}
 
 
 def mcp_hits(tool, tool_input, cwd):
-    """Rule hits for an MCP tool call. A rule names the tool with a regex on mcp__<server>__<tool>."""
+    """Rule hits for an MCP tool call. A rule names the tool with a regex on mcp__<server>__<tool>.
+
+    A rule with unless_layer is skipped in a repo of that layer. A check returns the call as text,
+    which goes into the message, or None."""
+    repo_layers = layers_of(cwd)
     hits = []
-    for rule in load_rules(layers_of(cwd)):
+    for rule in load_rules(repo_layers):
         if rule.get("tool") != "mcp" or not re.search(rule["name"], tool):
             continue
-        if rule.get("check") and not MCP_CHECKS[rule["check"]](rule, tool_input):
+        if rule.get("unless_layer") in repo_layers:
             continue
+        if rule.get("check"):
+            detail = MCP_CHECKS[rule["check"]](rule, tool_input, cwd)
+            if not detail:
+                continue
+            rule = dict(rule, message=rule["message"] + " Call: " + detail + ".")
         hits.append(rule)
     return hits
 
