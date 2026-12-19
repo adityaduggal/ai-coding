@@ -7,6 +7,8 @@ the sync scripts, that nothing changes:
 - the global settings (~/.claude/settings.json): hooks, deny and ask rules, status line
 - the project settings of the repo, when it has a type layer
 - plugins that the global settings enable but that are not installed
+- hook commands with a Windows path in backslashes (`C:\\npm\\caveman`): bash drops the
+  backslashes, so the hook fails with `C:npmcaveman: command not found` (exit 127)
 
 When something is missing it adds a notice to the session context. The notice
 tells the agent to give the user the fix commands in its first reply, before any
@@ -23,6 +25,7 @@ Python 3.8, no third-party dependencies.
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -58,8 +61,34 @@ def uninstalled_plugins():
     return sorted(name for name, on in enabled.items() if on and name not in installed)
 
 
+WINDOWS_PATH = re.compile(r"(?<![\w/])[A-Za-z]:\\[^\s\"']+")
+
+
+def backslash_hooks():
+    """Hook commands in ~/.claude/settings.json with an unquoted C:\\path, which bash mangles. Return (command, fixed)."""
+    try:
+        hooks = json.loads((Path.home() / ".claude" / "settings.json").read_text()).get("hooks", {})
+    except (OSError, ValueError):
+        return []
+    found = []
+    for groups in hooks.values():
+        for group in groups:
+            for hook in group.get("hooks", []):
+                command = hook.get("command", "")
+                if hook.get("type", "command") == "command" and WINDOWS_PATH.search(command):
+                    found.append(
+                        (command, WINDOWS_PATH.sub(lambda m: m.group(0).replace("\\", "/"), command))
+                    )
+    return found
+
+
 def missing(project):
     lines = []
+    for command, fixed in backslash_hooks():
+        lines.append(
+            "Hook command has a backslash path that bash breaks (exit 127): `%s`. In ~/.claude/settings.json use `%s`"
+            % (command, fixed)
+        )
     for name in uninstalled_plugins():
         lines.append("Plugin %s is enabled but not installed: `claude plugin install %s`" % (name, name))
     if drift(["--global"]):

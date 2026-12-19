@@ -55,6 +55,27 @@ class SessionCheckTest(unittest.TestCase):
         self.assertIn("claude plugin install caveman@caveman", context)
         self.assertNotIn("off@x", context)
 
+    def test_hook_with_a_backslash_windows_path_is_reported(self):
+        (self.home / ".claude" / "settings.json").write_text(
+            json.dumps(
+                {
+                    "hooks": {
+                        "PreToolUse": [
+                            {
+                                "hooks": [
+                                    {"type": "command", "command": "C:\\npm\\caveman shrink-hook"},
+                                    {"type": "command", "command": "C:/npm/caveman shrink-hook"},
+                                ]
+                            }
+                        ]
+                    }
+                }
+            )
+        )
+        context = json.loads(self.run_hook().stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("use `C:/npm/caveman shrink-hook`", context)
+        self.assertEqual(context.count("backslash path"), 1)
+
     def test_disabled_caveman_is_reported(self):
         subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "sync-settings.py"), "--global"],
