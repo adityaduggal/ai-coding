@@ -39,6 +39,13 @@ class EnvStandardTest(unittest.TestCase):
     def test_agents_md_links_the_standard(self):
         self.assertIn("standards/env.md", (ROOT / "AGENTS.md").read_text())
 
+    def test_rule_and_hint_rows_have_a_written_reason(self):
+        text = (ROOT / "standards" / "env.md").read_text()
+        rows = re.findall(r"^\| (\d+) \|.*\| (rule|hint) \|$", text, re.M)
+        self.assertTrue(rows)
+        for number, kind in rows:
+            self.assertRegex(text, rf"(?m)^- \*\*Row {number}\*\*", f"row {number} ({kind}) has no reason")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -90,4 +90,13 @@ Each repo (ai-coding, rigpl-erpnext, rohit-common) commits `ai-coding.json` at i
 
 | 21 | commitlint runs: a crashing hook blocks every commit | `check-env.py` runs `pre-commit run commitlint` on a valid message when the config has the hook | stop |
 
+### Why a row is `rule` or `hint`
+
+A `rule` or `hint` row has a step that a script cannot force. Each such row needs a written reason here: a new one fails `tests/test_env_standard.py` without it.
+
+- **Row 13** The agent's one-line note on each file is free text, so no script can judge it. `commit-summary.py` gives the data. The user chose to allow `git commit` (`standards/claude-settings.json`), so there is no ask before it, and the user sees the note in chat.
+- **Row 14** Whether a task is deterministic is a judgement. The check point is row 16: the guard asks before a new `SKILL.md`, and `find-existing.py` shows the alternatives.
+- **Row 18** The hook starts `after-merge.py` when the user says a PR is merged. The agent still writes the issue comments, which need judgement, and only the user can clear the context. A hook cannot run `/clear`.
+- **Row 20** The agent never deletes a branch: the user runs the commands in a second terminal. So there is no agent step to force. The hook checks the two things a script can: the GitHub setting `delete_branch_on_merge`, and that `gh poi` is installed. `branch-check.py` lists what is left before the next issue.
+
 When `ai-coding.json` or `.env` is missing, the hook prints the setup steps.
