@@ -89,6 +89,7 @@ Each repo (ai-coding, rigpl-erpnext, rohit-common) commits `ai-coding.json` at i
 | 20 | After a merge the merged local and remote branches are deleted, never a branch with work in progress | GitHub `delete_branch_on_merge`, `gh poi`, `scripts/branch-check.py` | hint |
 
 | 21 | commitlint runs: a crashing hook blocks every commit | `check-env.py` runs `pre-commit run commitlint` on a valid message when the config has the hook | stop |
+| 22 | Claude settings are current: new hooks and deny rules reach every repo | the guard rule `sync-drift` runs `sync-settings.py --check` and denies edits while it fails; skills and agent docs drift stay "fix first" | edit denied |
 
 ### Why a row is `rule` or `hint`
 
@@ -98,5 +99,14 @@ A `rule` or `hint` row has a step that a script cannot force. Each such row need
 - **Row 14** Whether a task is deterministic is a judgement. The check point is row 16: the guard asks before a new `SKILL.md`, and `find-existing.py` shows the alternatives.
 - **Row 18** The hook starts `after-merge.py` when the user says a PR is merged. The agent still writes the issue comments, which need judgement, and only the user can clear the context. A hook cannot run `/clear`.
 - **Row 20** The agent never deletes a branch: the user runs the commands in a second terminal. So there is no agent step to force. The hook checks the two things a script can: the GitHub setting `delete_branch_on_merge`, and that `gh poi` is installed. `branch-check.py` lists what is left before the next issue.
+
+### Skip a step for a set time
+
+The user may skip a step with one line in `.env`: `AI_CODING_SKIP=<step>:<YYYY-MM-DD>`, several steps separated by commas. The step is skipped through that date, then it is mandatory again. Each message of a skippable step ends with the exact line to add. While a skip is active, the hook says so once per session.
+
+- Skippable steps are in `standards/skippable.json`: `sync-settings`, `sync-skills`, `agent-docs`, `gh-ssh`. A step that protects data (protected branch, issue-numbered branch, the deny rules for force-push and `gh pr ready`) is not listed.
+- A step without a date, an unknown step, a bad date or a past date is not skipped.
+- Only the user sets it. The guard denies an agent edit of the variable (rules `skip-agent-edit` and `skip-agent-set`). `.env` is git-ignored, so a skip stays on one machine.
+- `.env.example` does not list it, and `env-sync.py` does not call it an extra key.
 
 When `ai-coding.json` or `.env` is missing, the hook prints the setup steps.
