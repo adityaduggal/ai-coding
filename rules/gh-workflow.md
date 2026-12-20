@@ -1,6 +1,6 @@
 # GitHub workflow
 
-These rules apply to every repo that uses ai-coding, for humans and for all agents. There is one path for every change: issue, branch, micro-commits, push, pull request, merge, after-merge update, cleanup. Do not skip a step.
+These rules apply to every repo that uses ai-coding, for humans and for all agents. There is one path for every change: issue, branch, micro-commits, push, pull request, merge, after-merge update, cleanup. Do not skip a step. A `scripts/` path in this file is relative to the ai-coding root. In another repo, run `python3 <ai-coding root>/scripts/<name>`; the session hook prints the root.
 
 ## Steps
 
