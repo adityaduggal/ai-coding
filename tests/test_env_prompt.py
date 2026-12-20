@@ -133,6 +133,25 @@ class EnvPromptTest(unittest.TestCase):
         self.assertNotIn("Do not change code", text)
         self.assertIn("sync-settings.py", self.hook())
 
+    def test_a_fix_first_line_tells_how_to_skip_it(self):
+        text = self.hook()
+        self.assertIn("AI_CODING_SKIP=sync-settings:", text)
+        self.assertIn("to .env", text)
+
+    def test_a_skipped_step_is_not_a_fix_first_line_and_is_announced_once(self):
+        self.write_env(AI_CODING_SKIP="sync-settings:2999-01-01,sync-skills:2999-01-01,agent-docs:2999-01-01")
+        (self.repo / "AGENTS.md").write_text("line\n" * 200)
+        text = self.hook()
+        self.assertNotIn("sync-settings.py", text)
+        self.assertNotIn("AGENTS.md", text)
+        self.assertIn("Skipped by AI_CODING_SKIP", text)
+        self.assertIn("2999-01-01", text)
+        self.assertNotIn("Skipped by AI_CODING_SKIP", self.hook())
+
+    def test_an_expired_skip_does_not_skip(self):
+        self.write_env(AI_CODING_SKIP="sync-settings:2000-01-01")
+        self.assertIn("sync-settings.py", self.hook())
+
     def test_md_size_limits_are_checked(self):
         (self.repo / "AGENTS.md").write_text("line\n" * 200)
         self.assertIn("AGENTS.md", self.hook())

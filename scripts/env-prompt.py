@@ -37,6 +37,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import env  # noqa: E402
 import ghssh  # noqa: E402
 import layers  # noqa: E402
+import skip  # noqa: E402
 
 SLUG_TYPES = ("frappe-app", "home-assistant")  # types whose .env has GH_REPO
 MERGED_WORD = re.compile(r"\bmerged\b", re.IGNORECASE)
@@ -63,23 +64,34 @@ def script_line(name, repo):
     return "python3 %s/scripts/%s %s" % (ROOT, name, repo)
 
 
-def sync_failures(repo):
-    """Settings, skills and agent docs checks that ai-coding controls. The user fixes them before work."""
+def sync_failures(repo, skipped=None):
+    """Settings, skills and agent docs checks that ai-coding controls. The user fixes them before work.
+
+    A step in `skipped` (AI_CODING_SKIP in .env, scripts/lib/skip.py) is left out. Each other line
+    ends with the sentence that tells the user how to skip it.
+    """
+    skipped = skip.active(env.load(repo)) if skipped is None else skipped
     lines = []
-    if script_drifts("sync-settings.py", repo):
+    if "sync-settings" not in skipped and script_drifts("sync-settings.py", repo):
         lines.append(
-            "Claude settings differ from standards/claude-settings.json: `%s`"
-            % script_line("sync-settings.py", repo)
+            "Claude settings differ from standards/claude-settings.json: `%s`. %s"
+            % (script_line("sync-settings.py", repo), skip.hint("sync-settings"))
         )
-    if script_drifts("sync-skills.py", repo):
-        lines.append("skills are not linked for this repo: `%s`" % script_line("sync-skills.py", repo))
-    lint = run([sys.executable, str(ROOT / "scripts" / "agent-docs-lint.py"), str(repo)])
+    if "sync-skills" not in skipped and script_drifts("sync-skills.py", repo):
+        lines.append(
+            "skills are not linked for this repo: `%s`. %s"
+            % (script_line("sync-skills.py", repo), skip.hint("sync-skills"))
+        )
+    lint = None
+    if "agent-docs" not in skipped:
+        lint = run([sys.executable, str(ROOT / "scripts" / "agent-docs-lint.py"), str(repo)])
     if lint and lint.returncode == 1:
         lines += [
             "agent docs: " + line
             for line in lint.stdout.strip().splitlines()
             if line.strip() and "warning (vendored)" not in line
         ]
+        lines.append("agent docs: " + skip.hint("agent-docs"))
     return lines
 
 
@@ -208,14 +220,20 @@ def message(repo, session):
         )
         if any("not found" in line and ("ai-coding.json" in line or ".env" in line) for line in failed):
             parts.append(setup_steps(repo))
-    fix_first = sync_failures(repo)
+    skipped = skip.active(env.load(repo))
+    fix_first = sync_failures(repo, skipped)
     if fix_first:
         parts.append(
             "Fix before work (ai-coding controls these). Give the user the commands:\n"
             + "\n".join("- " + line for line in fix_first)
         )
     if first_time(session, repo):
-        ssh = ghssh.diagnose(repo)
+        if skipped:
+            parts.append(
+                "Skipped by AI_CODING_SKIP in .env (the user set it): "
+                + ", ".join("%s until %s" % item for item in sorted(skipped.items()))
+            )
+        ssh = None if "gh-ssh" in skipped else ghssh.diagnose(repo)
         if ssh:
             parts.append("GitHub SSH problem: %s.\n%s" % (ssh[1], ghssh.guide(ssh[0], ghssh.key_of(ssh[1]))))
         hints = optional_hints(repo)
