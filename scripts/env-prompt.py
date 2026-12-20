@@ -11,6 +11,8 @@ which every repo type gets. Silent when all is well.
   out of date. Shown on every prompt until fixed.
 - GitHub SSH: when SSH to GitHub fails, the agent gets the docs link and the
   first-time setup steps, once per session (scripts/lib/ghssh.py).
+- After a merge: when the prompt says a PR is merged, the agent is told to run
+  `after-merge.py` for the latest merged PR, once for each PR and session.
 - Optional: commands the user may want to run (nvm use, .env drift, a branch
   that GitHub does not protect, merged branches not deleted on GitHub, gh poi). Shown once per session, so they cost no
   tokens on later prompts.
@@ -23,6 +25,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -36,6 +39,7 @@ import ghssh  # noqa: E402
 import layers  # noqa: E402
 
 SLUG_TYPES = ("frappe-app", "home-assistant")  # types whose .env has GH_REPO
+MERGED_WORD = re.compile(r"\bmerged\b", re.IGNORECASE)
 
 spec = importlib.util.spec_from_file_location("check_env", ROOT / "scripts" / "check-env.py")
 check_env = importlib.util.module_from_spec(spec)
@@ -155,6 +159,25 @@ def first_time(session, repo):
     return True
 
 
+def merged_hint(repo, prompt, session):
+    """Tells the agent to run after-merge.py when the user says a PR is merged (rules/gh-workflow.md, step 7)."""
+    gh = os.environ.get("ENV_PROMPT_GH", "gh")
+    if not MERGED_WORD.search(prompt or "") or not shutil.which(gh):
+        return ""
+    result = run([gh, "pr", "list", "--state", "merged", "--limit", "1", "--json", "number"], cwd=repo)
+    try:
+        number = json.loads(result.stdout)[0]["number"] if result and result.returncode == 0 else None
+    except (ValueError, KeyError, IndexError, TypeError):
+        number = None
+    if not number or not first_time(session, "after-merge-%s-%s" % (repo, number)):
+        return ""
+    return (
+        "PR #%s is merged. Run `python3 %s/scripts/after-merge.py %s` now, before anything else. Then comment "
+        "on each linked issue, tick the finished tasks, close an issue when its tasks are done, update the epic, "
+        "and ask the user to run /clear (rules/gh-workflow.md, step 7)." % (number, ROOT, number)
+    )
+
+
 def setup_steps(repo):
     script = lambda name, *rest: " ".join(["python3 %s/scripts/%s %s" % (ROOT, name, repo), *rest])  # noqa: E731
     return (
@@ -209,6 +232,8 @@ def main():
     if not out or out.returncode != 0:
         return 0
     repo = Path(out.stdout.strip())
+    session = data.get("session_id", "")
+    merged = merged_hint(repo, data.get("prompt", ""), session)
     if not {"frappe-app", "tooling", "home-assistant"} & set(layers.resolve(repo)):
         hints = poi_hints() if first_time(data.get("session_id", ""), repo) else []
         text = (
@@ -217,7 +242,8 @@ def main():
             else ""
         )
     else:
-        text = message(repo, data.get("session_id", ""))
+        text = message(repo, session)
+    text = "\n\n".join(part for part in (text, merged) if part)
     if text:
         print(
             json.dumps(

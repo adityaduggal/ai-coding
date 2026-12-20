@@ -31,7 +31,7 @@ class EnvPromptTest(unittest.TestCase):
     def write_env(self, **overrides):
         envfixture.write_env(self.repo, self.bench, **overrides)
 
-    def hook(self, cwd=None, session="s1"):
+    def hook(self, cwd=None, session="s1", prompt="hi"):
         env = {k: v for k, v in os.environ.items() if k not in VALUES and k != "BENCH_PATH"}
         env["ENV_PROMPT_STATE"] = str(self.state)
         env["ENV_PROMPT_GH"] = self.gh
@@ -41,7 +41,7 @@ class EnvPromptTest(unittest.TestCase):
                 "cwd": str(cwd or self.repo),
                 "session_id": session,
                 "hook_event_name": "UserPromptSubmit",
-                "prompt": "hi",
+                "prompt": prompt,
             }
         )
         result = subprocess.run(
@@ -197,6 +197,34 @@ class EnvPromptTest(unittest.TestCase):
         (self.repo / "pkg" / "hooks.py").unlink()
         (self.repo / "ai-coding.json").unlink()  # the manifest type now declares the layer
         self.assertEqual(self.hook(), "")
+
+    def fake_merged_pr(self, number):
+        Path(self.gh).write_text(
+            '#!/bin/sh\ncase "$*" in\n*"pr list"*) echo \'[{"number": %s}]\';;\n*"extension list"*) '
+            "printf 'poi\\tseachicken/gh-poi\\tv1\\n';;\n*--jq*) echo true;;\n*) exit 0;;\nesac\n" % number
+        )
+        Path(self.gh).chmod(0o755)
+
+    def test_merged_prompt_starts_after_merge_for_the_latest_merged_pr_once(self):
+        self.fake_merged_pr(64)
+        text = self.hook(prompt="merged pr.")
+        self.assertIn("PR #64 is merged", text)
+        self.assertIn("scripts/after-merge.py 64", text)
+        self.assertNotIn("PR #64 is merged", self.hook(prompt="merged again"))
+
+    def test_merged_prompt_asks_again_for_a_new_pr(self):
+        self.fake_merged_pr(64)
+        self.hook(prompt="merged")
+        self.fake_merged_pr(65)
+        self.assertIn("PR #65 is merged", self.hook(prompt="merged"))
+
+    def test_prompt_without_merged_does_not_start_after_merge(self):
+        self.fake_merged_pr(64)
+        self.assertNotIn("after-merge.py", self.hook(prompt="please merge it later"))
+
+    def test_merged_prompt_without_a_merged_pr_says_nothing(self):
+        self.fake_gh("", 0)
+        self.assertNotIn("after-merge.py", self.hook(prompt="merged"))
 
     def test_branch_cleanup_set_up_says_nothing(self):
         self.fake_gh("", 0)
