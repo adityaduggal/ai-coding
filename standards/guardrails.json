@@ -3,6 +3,17 @@
 	"layers": {
 		"global": [
 			{
+				"id": "skip-agent-set",
+				"raw": true,
+				"match": "AI_CODING_SKIP\\s*=",
+				"action": "deny",
+				"message": "Only the user sets AI_CODING_SKIP in .env. Give the user the line to add; do not write it (docs/developer/env-check.md).",
+				"tests": {
+					"deny": ["echo AI_CODING_SKIP=sync-settings:2999-01-01 >> .env", "export AI_CODING_SKIP=sync-settings:2999-01-01"],
+					"allow": ["git status", "grep AI_CODING_SKIP .env"]
+				}
+			},
+			{
 				"id": "git-push-protected",
 				"match": "^git\\b.*\\bpush\\b.*\\s(\\S+:)?(master|main|version-\\d+(-hotfix)?)(\\s|$)",
 				"action": "deny",
@@ -231,6 +242,18 @@
 		],
 		"home-assistant": [
 			{
+				"id": "sync-drift",
+				"tool": "edit",
+				"path": "^(?!.*/(\\.env[^/]*|ai-coding\\.json|\\.pre-commit-config\\.yaml)$).+",
+				"check": "sync-drift",
+				"action": "deny",
+				"message": "The Claude settings are older than ai-coding (standards/claude-settings.json), so new hooks and deny rules are missing. Sync first.",
+				"tests": {
+					"deny": ["/home/u/ha/automations.yaml", "/home/u/ha/README.md"],
+					"allow": ["/home/u/ha/.env", "/home/u/ha/ai-coding.json"]
+				}
+			},
+			{
 				"id": "ha-mcp-critical-domain",
 				"tool": "mcp",
 				"name": "^mcp__.*__ha_(call_service|call_event|bulk_control)$",
@@ -291,6 +314,18 @@
 				}
 			},
 			{
+				"id": "sync-drift",
+				"tool": "edit",
+				"path": "^(?!.*/(\\.env[^/]*|ai-coding\\.json|\\.nvmrc|\\.pre-commit-config\\.yaml|requirements[^/]*\\.txt)$).+",
+				"check": "sync-drift",
+				"action": "deny",
+				"message": "The Claude settings are older than ai-coding (standards/claude-settings.json), so new hooks and deny rules are missing. Sync first.",
+				"tests": {
+					"deny": ["/home/u/app/pkg/a.py", "/home/u/app/README.md"],
+					"allow": ["/home/u/app/.env", "/home/u/app/ai-coding.json"]
+				}
+			},
+			{
 				"id": "env-check",
 				"tool": "edit",
 				"path": "^(?!.*/(\\.env[^/]*|ai-coding\\.json|\\.nvmrc|\\.pre-commit-config\\.yaml|requirements[^/]*\\.txt)$).+",
@@ -313,6 +348,18 @@
 				"tests": {
 					"deny": ["git commit -m x", "git -C /repo commit --amend"],
 					"allow": ["git status", "git log --grep commit"]
+				}
+			},
+			{
+				"id": "sync-drift",
+				"tool": "edit",
+				"path": "^(?!.*/(\\.env[^/]*|ai-coding\\.json|\\.nvmrc|\\.pre-commit-config\\.yaml|requirements[^/]*\\.txt)$).+",
+				"check": "sync-drift",
+				"action": "deny",
+				"message": "The Claude settings are older than ai-coding (standards/claude-settings.json), so new hooks and deny rules are missing. Sync first.",
+				"tests": {
+					"deny": ["/home/u/app/pkg/a.py", "/home/u/app/README.md"],
+					"allow": ["/home/u/app/.env", "/home/u/app/ai-coding.json"]
 				}
 			},
 			{
