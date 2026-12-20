@@ -84,7 +84,7 @@ Each repo (ai-coding, rigpl-erpnext, rohit-common) commits `ai-coding.json` at i
 | 16 | Reuse first: no new skill if a better or similar one exists; more stars wins | `scripts/find-existing.py`; the guard asks before a new `SKILL.md` | ask |
 
 | 17 | A PR is always a draft; the user marks it ready and merges only after the tests pass | guard rule `gh-pr-create-not-draft`; `gh pr ready` is denied for the agent; `rules/gh-workflow.md` | deny |
-| 18 | After a merge the agent updates the issues and the epic, then asks the user to clear the context | `scripts/after-merge.py <pr>`; the `after-merge` step of every workflow | rule |
+| 18 | After a merge the agent updates the issues and the epic, then asks the user to clear the context | `scripts/env-prompt.py` tells the agent to run `scripts/after-merge.py <pr>` when the prompt says a PR is merged; the `after-merge` step of every workflow | hint |
 | 19 | Before a PR is created the agent shows what it holds and asks whether to add anything else | `scripts/pr-preview.py`; the guard asks (`gh-pr-create-ask`) | ask |
 | 20 | After a merge the merged local and remote branches are deleted, never a branch with work in progress | GitHub `delete_branch_on_merge`, `gh poi`, `scripts/branch-check.py` | hint |
 
