@@ -6,6 +6,7 @@ Caps: standards/CLAUDE-MD-STANDARD.md. Skill rules: docs/specs/skill-guidelines.
 These files load into every agent session, so each line costs tokens on
 every session. The script checks:
 
+- AGENTS.md names rules/gh-workflow.md, so every repo follows the same steps.
 - AGENTS.md and CLAUDE.md: at most --max-lines lines, and at most
   --max-chars characters when --max-chars is given.
 - Each SKILL.md in .claude/skills, .agents/skills and skills:
@@ -40,6 +41,7 @@ NAME = re.compile(r"(?=.{1,64}$)[a-z0-9]+(-[a-z0-9]+)*")
 VERSION = re.compile(r"(^|-)(v|version-?)\d+(-|$)|-\d+$|(frappe|erpnext)-?\d+")
 TRIGGERS = ("Use when", "Use this skill when")
 MAX_DESCRIPTION = 1024
+WORKFLOW_RULE = "rules/gh-workflow.md"
 LOCAL_PATH = re.compile(r"/home/|\b[A-Za-z]:\\")
 REFERENCE = re.compile(r"\]\(\s*<?((?:\./)?references/[^)#>\s]+)")
 
@@ -97,6 +99,10 @@ def main(argv):
         lines = count_lines(path)
         if lines > args.max_lines:
             failures.append(f"{name}: {lines} lines, cap is {args.max_lines}")
+        if name == "AGENTS.md" and WORKFLOW_RULE not in path.read_text(encoding="utf-8"):
+            failures.append(
+                f"AGENTS.md: add a pointer to {WORKFLOW_RULE} (adityaduggal/ai-coding), the steps for every change"
+            )
         if name == "AGENTS.md" and args.max_chars is not None:
             chars = len(path.read_text(encoding="utf-8"))
             if chars > args.max_chars:

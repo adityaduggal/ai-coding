@@ -22,7 +22,21 @@ class AgentDocsLintTest(unittest.TestCase):
     def write(self, rel, lines):
         path = self.root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("x\n" * lines)
+        pointer = "rules/gh-workflow.md\n" if rel == "AGENTS.md" else "x\n"
+        path.write_text(pointer + "x\n" * (lines - 1))
+
+    def write_agents(self, text):
+        (self.root / "AGENTS.md").write_text(text)
+
+    def test_agents_md_without_gh_workflow_pointer_fails(self):
+        self.write_agents("Shared rules: rules/frappe-rules.md\n")
+        result = run(self.root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("rules/gh-workflow.md", result.stdout)
+
+    def test_agents_md_with_gh_workflow_pointer_passes(self):
+        self.write_agents("Workflow: rules/gh-workflow.md\n")
+        self.assertEqual(run(self.root).returncode, 0)
 
     def test_empty_repo_passes(self):
         self.assertEqual(run(self.root).returncode, 0)
@@ -42,9 +56,9 @@ class AgentDocsLintTest(unittest.TestCase):
         self.assertEqual(run(self.root).returncode, 1)
 
     def test_max_chars_applies_to_agents_md(self):
-        self.write("AGENTS.md", 10)
-        self.assertEqual(run(self.root, "--max-chars", "19").returncode, 1)
-        self.assertEqual(run(self.root, "--max-chars", "20").returncode, 0)
+        self.write_agents("rules/gh-workflow.md\n")
+        self.assertEqual(run(self.root, "--max-chars", "20").returncode, 1)
+        self.assertEqual(run(self.root, "--max-chars", "21").returncode, 0)
 
     def test_skill_over_cap_fails_in_each_skills_dir(self):
         for skills_dir in (".claude/skills", ".agents/skills", "skills"):
