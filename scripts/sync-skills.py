@@ -24,6 +24,9 @@ or removed.
 Only symlinks into a store, or own-skill links, are created or removed. Real skill folders, such
 as a skill committed to the repo, are never touched.
 
+For a repo it also writes a post-checkout git hook, so that a new worktree gets
+its links (docs/developer/layers.md). A hook that this script did not write stays.
+
 Usage:
     sync-skills.py --global [--check] [--install]
     sync-skills.py <repo> [--check] [--install]
@@ -65,6 +68,48 @@ def checkouts(root):
 
 MAIN_CHECKOUT, WORKTREES = checkouts(Path(__file__).resolve().parent.parent)
 OWN_SKILLS = MAIN_CHECKOUT / "skills"
+
+
+HOOK_MARK = "# ai-coding: link skills (scripts/sync-skills.py)"
+
+
+def install_hook(repo):
+    """Write the post-checkout hook that links the skills. Return a line for the user when it cannot, else None.
+
+    git sets GIT_DIR for hooks, and this script runs git -C on ai-coding, so the hook unsets it.
+    """
+    try:
+        hooks = repo / git_output(repo, "rev-parse", "--git-path", "hooks").strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    if (
+        subprocess.run(["git", "-C", str(repo), "config", "core.hooksPath"], capture_output=True).returncode
+        == 0
+    ):
+        return None  # other repos can share that folder
+    path = hooks / "post-checkout"
+    text = (
+        "#!/bin/sh\n%s\n"
+        "top=$(git rev-parse --show-toplevel)\n"
+        "unset $(git rev-parse --local-env-vars)\n"
+        '"%s" "%s" "$top" --hook\n'
+        "exit 0\n"
+    ) % (
+        HOOK_MARK,
+        Path(sys.executable).as_posix(),
+        (MAIN_CHECKOUT / "scripts" / "sync-skills.py").as_posix(),
+    )
+    old = path.read_text(errors="replace") if path.is_file() else None
+    if old is not None and HOOK_MARK not in old:
+        return (
+            "%s is not ours, so a new worktree gets no skill links. Add the call of sync-skills.py to it."
+            % path
+        )
+    if old != text:
+        hooks.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        path.chmod(0o755)
+    return None
 
 
 def load_token_report():
@@ -304,6 +349,7 @@ def main(argv):
     if repo is not None:
         override_changes, saved = sync_overrides(config, repo, ["global"] + layer_names, check)
         changes += override_changes
+    notice = install_hook(repo) if repo is not None and not check else None
     if hook:
         if changes:
             print(
@@ -314,6 +360,8 @@ def main(argv):
         print(
             f"sync-skills: {'would save' if check else 'saves'} about {saved} tokens per message (estimate, chars / 4)"
         )
+    if notice:
+        print(f"sync-skills: {notice}")
     print(f"sync-skills: layers {', '.join(layer_names) or 'none'}")
     for change in changes:
         print(f"sync-skills: {'would ' if check else ''}{change}")
