@@ -90,6 +90,7 @@ Each repo (ai-coding, rigpl-erpnext, rohit-common) commits `ai-coding.json` at i
 
 | 21 | commitlint runs: a crashing hook blocks every commit | `check-env.py` runs `pre-commit run commitlint` on a valid message when the config has the hook | stop |
 | 22 | Claude settings are current: new hooks and deny rules reach every repo | the guard rule `sync-drift` runs `sync-settings.py --check` and denies edits while it fails; skills and agent docs drift stay "fix first" | edit denied |
+| 23 | No long command without a time limit | `scripts/guard.py` (`time-limit`) denies tests, long work and background commands without `timeout`; `rules/time-limits.md` | deny |
 
 ### Why a row is `rule` or `hint`
 

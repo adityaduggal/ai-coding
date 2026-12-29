@@ -103,6 +103,15 @@ A one-word test run loaded about 36,000 tokens before any work. The target for t
 - The loop runs as its own Linux user with its own Claude settings, no MCP servers and no plugins. The owner's `~/.claude` (rules, hooks, plugins) does not load. This matters: in the test, the owner's session hook changed `model` in `~/.claude/settings.json`.
 - The task prompt holds the epic text, the task, and the rules that the task needs.
 
+### Context size
+
+The loop has no long session, so nothing builds up.
+
+- Each task is a new `claude -p` process with an empty context. It ends with the task.
+- The memory between tasks is in files: the commits, the epic, the spec and the usage log. The script builds the prompt from them.
+- A step that needs only a result, such as the review, is a process of its own.
+- If a task passes 50% of the context **(call)**, it is too big. The script stops it, keeps no half work, and suggests on the epic to split the task.
+
 ### Rules that stop a run today
 
 The rules stay as they are for the owner's own sessions. The loop does not remove them. The script does these steps in place of the agent, and a check replaces each question.

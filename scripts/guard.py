@@ -43,6 +43,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import env  # noqa: E402
 import layers  # noqa: E402
 import skip  # noqa: E402
+import timelimit  # noqa: E402
 
 SEPARATORS = set("();<>|&\n")
 PREFIXES = {"sudo", "env", "rtk", "bypass", "command", "time", "nohup", "exec"}
@@ -687,8 +688,17 @@ def hook():
     data = json.load(sys.stdin)
     cwd = data.get("cwd") or os.getcwd()
     tool, tool_input = data.get("tool_name"), data.get("tool_input", {})
+    output = {}
     if tool in SHELL_TOOLS:
         action, reason = check_command(tool_input.get("command", ""), cwd)
+        if tool == "Bash" and action != "deny":
+            problem, seconds = timelimit.check(
+                segments(tool_input["command"]), bool(tool_input.get("run_in_background"))
+            )
+            if problem:
+                action, reason = "deny", "[time-limit] %s (rules/time-limits.md)" % problem
+            elif timelimit.notice(seconds, tool_input.get("description")):
+                output["systemMessage"] = timelimit.notice(seconds, tool_input.get("description"))
     elif tool in EDIT_TOOLS:
         path = tool_input.get("file_path") or tool_input.get("notebook_path", "")
         hits = first_in_session(edit_hits(path, cwd), data.get("session_id")) + skip_edit_hits(
@@ -700,17 +710,13 @@ def hook():
     else:
         return 0
     if action != "allow":
-        print(
-            json.dumps(
-                {
-                    "hookSpecificOutput": {
-                        "hookEventName": "PreToolUse",
-                        "permissionDecision": action,
-                        "permissionDecisionReason": reason,
-                    }
-                }
-            )
-        )
+        output["hookSpecificOutput"] = {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": action,
+            "permissionDecisionReason": reason,
+        }
+    if output:
+        print(json.dumps(output))
     return 0
 
 
