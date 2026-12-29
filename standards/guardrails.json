@@ -1,5 +1,5 @@
 {
-	"_doc": "Guardrail rules per layer, checked by scripts/guard.py before an agent runs a command or edits a file. 'match' is a regex for one shell segment, from its start. 'action' is deny or ask. Optional: 'when_branch' (regex for the current branch), 'check' (a named check in guard.py), 'tool' (bash, default; edit with 'path'; or mcp with 'name', a regex on mcp__<server>__<tool>, and optional 'domains' for the critical-domain check). Each rule has tests. See docs/developer/guardrails.md.",
+	"_doc": "Guardrail rules per layer, checked by scripts/guard.py before an agent runs a command or edits a file. 'match' is a regex for one shell segment, from its start. 'action' is deny or ask. Optional: 'when_branch' (regex for the current branch), 'check' (a named check in guard.py), 'tool' (bash, default; edit with 'path'; or mcp with 'name', a regex on mcp__<server>__<tool>, and optional 'domains' for the critical-domain check; or web with 'name' and 'unless_model', a regex for the models that may call the tool). Each rule has tests. See docs/developer/guardrails.md.",
 	"layers": {
 		"global": [
 			{
@@ -224,6 +224,18 @@
 				"tests": {
 					"deny": ["bench --site s migrate", "bench migrate", "bench --site s backup", "bench --site s reinstall", "bench --site s restore f", "bench backup", "bench drop-site s", "bench update"],
 					"allow": ["bench --site s list-apps", "bench version", "bench --site s console"]
+				}
+			},
+			{
+				"id": "web-on-haiku",
+				"tool": "web",
+				"name": "^(WebSearch|WebFetch)$",
+				"unless_model": "haiku",
+				"action": "deny",
+				"message": "Web search and page reading run on Haiku only. Start the web-lookup agent (Agent tool, subagent_type web-lookup) with the exact questions and URLs (docs/specs/web-lookup-agent.md). If that agent does not exist in this session, use web-fetch or ai-small.",
+				"tests": {
+					"deny": ["WebSearch", "WebFetch"],
+					"allow": ["Read", "mcp__x__WebSearch"]
 				}
 			},
 			{

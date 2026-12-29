@@ -50,6 +50,7 @@ import wrappers  # noqa: E402
 SEPARATORS = set("();<>|&\n")
 SHELL_TOOLS = {"Bash", "PowerShell"}
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+WEB_TOOLS = {"WebSearch", "WebFetch"}
 RANK = {"allow": 0, "ask": 1, "deny": 2}
 
 
@@ -614,6 +615,21 @@ def mcp_hits(tool, tool_input, cwd):
     return hits
 
 
+def web_hits(tool, model, cwd):
+    """Rule hits for a web tool. `model` is the model of the caller, also in a subagent.
+
+    An older Claude Code sends no model. Then no rule fires, because the caller may be allowed.
+    """
+    return [
+        rule
+        for rule in load_rules(layers_of(cwd))
+        if rule.get("tool") == "web"
+        and re.search(rule["name"], str(tool))
+        and model
+        and not re.search(rule["unless_model"], model)
+    ]
+
+
 def first_in_session(hits, session):
     """Drop the once-per-session asks that this session already got, and record the new ones.
 
@@ -649,7 +665,7 @@ def run_tests():
             for expect, cases in tests.items():
                 for case in cases:
                     count += 1
-                    if rule.get("tool") == "mcp":
+                    if rule.get("tool") in ("mcp", "web"):
                         hit = bool(re.search(rule["name"], case))
                     elif rule.get("tool") == "edit":
                         hit = bool(re.search(rule["path"], case))
@@ -709,6 +725,8 @@ def hook():
         action, reason = decide(hits)
     elif str(tool).startswith("mcp__"):
         action, reason = decide(mcp_hits(tool, tool_input, cwd))
+    elif tool in WEB_TOOLS:
+        action, reason = decide(web_hits(tool, data.get("model"), cwd))
     else:
         return 0
     if action != "allow":

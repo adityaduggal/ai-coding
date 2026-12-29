@@ -18,6 +18,9 @@ Rules aimed at keeping AI-coding sessions cheap without losing correctness.
 - Delegate large, throwaway exploration (broad searches, multi-file surveys,
   research that produces a lot of raw output you won't need again) to a
   subagent/fork so the raw output doesn't sit in the main context.
+- Run every web search and page fetch in the `web-lookup` agent, which runs on Haiku.
+  The guard blocks WebSearch and WebFetch on other models. Measure with
+  `scripts/model-usage.py`.
 - Bring back a synthesized answer from delegated work, not the raw transcript.
 - Make one subagent call for each plan task. Never give one call a whole plan or
   several issues.

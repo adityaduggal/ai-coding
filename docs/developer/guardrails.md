@@ -25,6 +25,7 @@ the rules of its layers (`docs/developer/layers.md`): every repo gets
 | global | create a new `SKILL.md` | ask |
 | global | edit a `SKILL.md`, once per session (`skill-guidelines`) | ask |
 | global | `bench run-tests` without `--skip-before-tests` (it deletes data), and `bench migrate`, `backup`, `reinstall`, `restore`, `drop-site`, `update` | deny |
+| global | WebSearch or WebFetch when the calling model is not Haiku (`web-on-haiku`, `docs/specs/web-lookup-agent.md`) | deny |
 | global | a command or `.env` edit that sets `AI_CODING_SKIP` (only the user sets it) | deny |
 | tooling | edit a file in ai-coding while `check-env.py` fails (wrong branch or manifest) | deny |
 | frappe-app | edit a file in the repo while `check-env.py` fails (`.env` and `.env.example` stay editable) | deny |
