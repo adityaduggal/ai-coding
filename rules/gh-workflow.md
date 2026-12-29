@@ -28,6 +28,8 @@ The self-improving loop (`docs/specs/self-improving-loop.md`) works without the 
 
 An agent never uses this section to skip a question in a session with the user.
 
+An agent never adds the label `approved`, in any way. It gives the owner the steps in `docs/developer/loop.md`. It also leaves the text and title of an approved epic alone: a change cancels the approval.
+
 ## What enforces it
 
 | Rule | Enforced by |

@@ -43,6 +43,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import cleargate  # noqa: E402
 import env  # noqa: E402
 import layers  # noqa: E402
+import ownerlabel  # noqa: E402
 import skip  # noqa: E402
 import timelimit  # noqa: E402
 import wrappers  # noqa: E402
@@ -299,6 +300,7 @@ def check_hook_installed(seg, cwd):
 
 
 CHECKS = {
+    "owner-label": ownerlabel.adds_approved,
     "skip-hooks": check_skip_hooks,
     "hook-installed": check_hook_installed,
     "open-drafts": check_open_drafts,
