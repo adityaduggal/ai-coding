@@ -23,9 +23,11 @@ the rules of its layers (`docs/developer/layers.md`): every repo gets
 | global | create a new `SKILL.md` | ask |
 | global | edit a `SKILL.md`, once per session (`skill-guidelines`) | ask |
 | global | `bench run-tests` without `--skip-before-tests` (it deletes data), and `bench migrate`, `backup`, `reinstall`, `restore`, `drop-site`, `update` | deny |
+| global | a command or `.env` edit that sets `AI_CODING_SKIP` (only the user sets it) | deny |
 | tooling | edit a file in ai-coding while `check-env.py` fails (wrong branch or manifest) | deny |
 | frappe-app | edit a file in the repo while `check-env.py` fails (`.env` and `.env.example` stay editable) | deny |
 | frappe-app | edit a file when no linter covers its type (`standards/linters.json`). Linter config files (`.eslintrc`, `.eslintrc.json`, `.prettierrc`, `eslint.config.*`) are exempt | deny |
+| frappe-app, tooling, home-assistant | edit a file while the Claude settings of the repo are out of date (`sync-drift`). The setup files stay editable | deny |
 
 The guard keeps only the rules that need more than a command pattern: the
 current branch, a check script, a path or a scan. Plain "never run X" rules are
@@ -33,6 +35,13 @@ Claude Code permissions in `standards/claude-settings.json` (force-push,
 `git worktree remove --force`, `reset --hard`, `branch -D`, `gh pr merge`, the
 `bench` commands the user runs, and edits in `apps/frappe` and `apps/erpnext`).
 `tests/test_settings_permissions.py` checks them. See `docs/specs/permissions-over-guard.md`.
+
+## Sync gate and skip
+
+The `sync-drift` rule runs `sync-settings.py --check`. The deny message holds the
+sync command and the line that skips the step. Skill links are not gated: a new
+worktree has none until `sync-skills.py` runs. The user can skip a step for a set
+time (`docs/developer/env-check.md`).
 
 ## How a command is checked
 
