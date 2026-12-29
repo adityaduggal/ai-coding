@@ -40,6 +40,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+import cleargate  # noqa: E402
 import env  # noqa: E402
 import layers  # noqa: E402
 import skip  # noqa: E402
@@ -180,14 +181,6 @@ def args_after(seg, word):
     return [t for t in seg[seg.index(word) + 1 :] if not t.startswith("-")]
 
 
-def temp_roots():
-    roots = {tempfile.gettempdir(), "/tmp"}
-    for var in ("CLAUDE_JOB_DIR", "TMPDIR"):
-        if os.environ.get(var):
-            roots.add(os.environ[var])
-    return [Path(r).resolve() for r in roots]
-
-
 def check_worktree_merged(seg, cwd):
     """Fire when worktree-check.py does not say the worktree is safe to remove."""
     paths = args_after(seg, "remove")
@@ -198,17 +191,6 @@ def check_worktree_merged(seg, cwd):
         [sys.executable, str(ROOT / "scripts" / "worktree-check.py"), str(path)], capture_output=True
     )
     return result.returncode != 0
-
-
-def check_paths_outside_temp(seg, cwd):
-    """Fire when a path to delete is outside every temp root."""
-    roots = temp_roots()
-    paths = [t for t in seg[1:] if not t.startswith("-")]
-    for raw in paths or ["."]:
-        path = (Path(cwd) / os.path.expanduser(raw)).resolve()
-        if not any(path == r or r in path.parents for r in roots):
-            return True
-    return False
 
 
 def check_no_pii(seg, cwd):
@@ -321,7 +303,6 @@ CHECKS = {
     "open-drafts": check_open_drafts,
     "old-branches": check_old_branches,
     "worktree-merged": check_worktree_merged,
-    "paths-outside-temp": check_paths_outside_temp,
     "no-pii": check_no_pii,
 }
 
@@ -689,12 +670,28 @@ def run_tests():
     return 1 if failures else 0
 
 
+def starts_new_work(tool, tool_input, cwd):
+    """After a merge: a new worktree or branch, a commit, or an edit in a repo. Notes outside a repo are fine."""
+    if tool == "EnterWorktree":
+        return True
+    if tool in EDIT_TOOLS:
+        path = tool_input.get("file_path") or tool_input.get("notebook_path", "")
+        return repo_of(Path(cwd) / path) is not None
+    if tool in SHELL_TOOLS:
+        commands = segments(tool_input.get("command", ""))
+        return any(cleargate.NEW_WORK.match(segment_text(seg)) for seg in commands)
+    return False
+
+
 def hook():
     data = json.load(sys.stdin)
     cwd = data.get("cwd") or os.getcwd()
     tool, tool_input = data.get("tool_name"), data.get("tool_input", {})
     output = {}
-    if tool in SHELL_TOOLS:
+    merged = cleargate.pending(data.get("session_id"))
+    if merged and starts_new_work(tool, tool_input, cwd):
+        action, reason = "deny", cleargate.denial(merged)
+    elif tool in SHELL_TOOLS:
         action, reason = check_command(tool_input.get("command", ""), cwd)
         if tool == "Bash" and action != "deny":
             background = bool(tool_input.get("run_in_background"))

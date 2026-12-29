@@ -33,6 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+import cleargate  # noqa: E402
 import repos  # noqa: E402
 
 
@@ -127,7 +128,9 @@ def main(argv):
     args = [a for a in argv if a != "--hook"]
     try:
         if hook:
-            json.load(sys.stdin)
+            data = json.load(sys.stdin)
+            if data.get("source") == "clear":
+                cleargate.lift(data.get("session_id", ""))
         project = Path(args[0] if args else os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
         lines = missing(project)
         logs = big_logs() if hook else []

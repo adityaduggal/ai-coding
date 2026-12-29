@@ -17,7 +17,9 @@ the rules of its layers (`docs/developer/layers.md`): every repo gets
 | global | `gh pr create` (shows the follow-up question) | ask |
 | global | push to `master`, `main` or `version-N`, also a bare `git push` on one | deny |
 | global | `git worktree remove` when `worktree-check.py` fails | deny |
-| global | `rm -r` outside a temp dir | deny |
+| global | `rm -r` anywhere, also in a temp dir | deny |
+| global | new work after a merge, before `/clear` (`scripts/lib/cleargate.py`) | deny |
+| global | long command without `timeout` (`rules/time-limits.md`) | deny |
 | global | PAN, Aadhaar or bank account number in a `gh` post, `gh api` call or commit message | deny |
 | global | start a branch (`checkout -b`, `switch -c`, `worktree add`, `branch <name>`) while `branch-check.py` finds an old branch | deny |
 | global | create a new `SKILL.md` | ask |

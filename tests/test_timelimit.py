@@ -30,9 +30,8 @@ class CheckTest(unittest.TestCase):
             "python3 -m unittest discover -s tests",
             "cd x && FOO=1 pytest tests | tail -3",
             "uv run --no-project python -m pytest tests",
-            "bench --site a migrate",
-            "bench --site a run-tests --app b",
             "bench build",
+            "bench get-app x",
             "pre-commit run --all-files",
             "npm ci",
             "yarn build",
@@ -40,8 +39,8 @@ class CheckTest(unittest.TestCase):
             "tail -f x.log",
             "for f in a b; do pytest $f; done",
             "if true; then ./env/bin/python -m unittest; fi",
-            "sudo -u frappe bench migrate",
-            "~/v12/env/bin/bench --site a --verbose backup",
+            "sudo -u frappe bench build",
+            "~/v12/env/bin/bench --site a --verbose install-app b",
             "bash -c 'cd x && pytest'",
         ):
             with self.subTest(command):
@@ -74,7 +73,7 @@ class CheckTest(unittest.TestCase):
             ("timeout 3m pytest", 180),
             ("timeout -k 5 -s KILL 60 pytest", 60),
             ("timeout --kill-after=5 60 pytest", 60),
-            ("X=1 timeout 10m bench --site a migrate", 600),
+            ("X=1 timeout 10m bench build", 600),
             ("timeout 5 git fetch && timeout 90 npm ci", 90),
             ("timeout 60 bash -c 'pytest tests'", 60),
             ("sudo timeout 60 nice -n 5 pytest", 60),
@@ -123,6 +122,35 @@ class WrappedCommandTest(unittest.TestCase):
             ):
                 with self.subTest(wrapper % command):
                     self.assertEqual(guard.check_command(wrapper % command, str(ROOT))[0], "deny")
+
+
+class UserOnlyTest(unittest.TestCase):
+    """The user runs these. A wrapper or a time limit does not change that."""
+
+    def test_denied_in_every_form(self):
+        for command in (
+            "bench migrate",
+            "bench --site a backup",
+            "rm -rf /tmp/x",
+            "rm -fr build",
+            "rm -r $CLAUDE_JOB_DIR/tmp/x",
+            "rm --recursive x",
+            "rm x -R",
+            "find . -name x -exec rm -rf {} +",
+            "ls | xargs rm -rf",
+            "Remove-Item -Recurse -Force x",
+        ):
+            for wrapper in ("%s", "timeout 60 %s", "sudo %s", "cd /tmp && %s"):
+                with self.subTest(wrapper % command):
+                    self.assertEqual(guard.check_command(wrapper % command, str(ROOT))[0], "deny")
+
+    def test_message_does_not_offer_a_time_limit(self):
+        self.assertNotIn("timeout", guard.check_command("bench migrate", str(ROOT))[1])
+        self.assertEqual(check("bench migrate"), (None, None))
+
+    def test_single_file_may_be_removed(self):
+        for command in ("rm a.txt", "rm -f /tmp/a.txt", "rmdir empty", "grep -r rm docs"):
+            self.assertEqual(guard.check_command(command, "/tmp")[0], "allow", command)
 
 
 class HookTest(unittest.TestCase):

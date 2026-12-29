@@ -136,7 +136,7 @@
 				],
 				"PreToolUse": [
 					{
-						"matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|mcp__.*__ha_.*",
+						"matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|EnterWorktree|mcp__.*__ha_.*",
 						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/guard.py\"", "timeout": 10}]
 					},
 					{

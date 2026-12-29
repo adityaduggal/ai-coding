@@ -169,7 +169,7 @@ def main(argv):
     )
     print_cleanup(pr.get("headRefName"))
     print(
-        "Then ask the user to run /clear: a new issue rarely needs this context, and a long context costs tokens on every message."
+        "Then stop. Ask the user to run /clear, and start nothing new until they do or say `continue without clear`: a long context costs tokens on every message."
     )
     return 0
 

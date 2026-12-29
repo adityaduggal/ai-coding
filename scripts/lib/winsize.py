@@ -11,6 +11,8 @@ MIN_FREE = 20 * GB
 FOLDER_LIMIT = 2 * GB
 # Space that a WSL disk file keeps after its files are gone.
 WSL_WASTE = 20 * GB
+USER_GUIDE = "docs/user/clean-windows.md"
+ADMIN_GUIDE = "docs/admin/clean-machine.md"
 SCRIPT = Path(__file__).resolve().parent.parent / "windows-sizes.ps1"
 # The session start waits for this once a day. It takes about 1.5 seconds.
 TIMEOUT = 8
@@ -77,12 +79,11 @@ def findings(data, distro, linux_used):
             lines.append("Windows %s: %.1f GB. Run `cleanmgr` on Windows" % (name, size / GB))
     if data.get("storage_sense") is False:
         lines.append(
-            "Windows Storage Sense is off, so old temp files stay. Turn it on in Settings > System > Storage"
+            "Windows Storage Sense is off, so old temp files stay. Turn it on: Settings > System > Storage > "
+            "Storage Sense. Steps for a user: %s, for many computers: %s" % (USER_GUIDE, ADMIN_GUIDE)
         )
     for disk in disks(data):
         if disk["name"] == distro and disk["size"] - linux_used >= WSL_WASTE:
-            text = (
-                "WSL disk %s: %.1f GB on Windows, but holds %.1f GB of files. Shrink it (rules/logs.md): %s"
-            )
-            lines.append(text % (distro, disk["size"] / GB, linux_used / GB, disk["path"]))
+            text = "WSL disk %s: %.1f GB on Windows, but holds %.1f GB of files. Shrink it (%s): %s"
+            lines.append(text % (distro, disk["size"] / GB, linux_used / GB, ADMIN_GUIDE, disk["path"]))
     return lines

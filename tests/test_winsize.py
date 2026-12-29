@@ -37,13 +37,21 @@ class FindingsTest(unittest.TestCase):
         self.assertIn("cleanmgr", text)
 
     def test_storage_sense_off(self):
-        self.assertIn("Storage Sense is off", self.findings(sense=False))
+        text = self.findings(sense=False)
+        self.assertIn("Storage Sense is off", text)
+        self.assertIn("Settings > System > Storage", text)
+        self.assertIn("docs/user/clean-windows.md", text)
+        self.assertIn("docs/admin/clean-machine.md", text)
 
     def test_wsl_disk_much_bigger_than_its_files(self):
         text = self.findings(disk=76)
         self.assertIn("76.0 GB on Windows, but holds 36.0 GB", text)
         self.assertIn(r"C:\wsl\ext4.vhdx", text)
-        self.assertIn("rules/logs.md", text)
+        self.assertIn("docs/admin/clean-machine.md", text)
+
+    def test_guides_exist(self):
+        for guide in (winsize.USER_GUIDE, winsize.ADMIN_GUIDE):
+            self.assertTrue((ROOT / guide).is_file(), guide)
 
     def test_wsl_disk_of_another_distro_or_from_windows(self):
         self.assertEqual(self.findings(disk=76, distro="other"), "")

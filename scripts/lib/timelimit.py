@@ -12,9 +12,10 @@ LIMIT = 600
 TESTS = re.compile(
     r"(\S*/)?(python[\d.]*(\s+-\S+)*\s+-m\s+(pytest|unittest)\b|pytest\b)|uv\s+run\s(.*\s)?pytest\b"
 )
+# Without bench migrate, backup, restore, reinstall and update: only the user runs those (guard rule bench-destructive).
 LONG = re.compile(
     r"(\S*/)?bench(\s+--site\s+\S+|\s+-\S+)*"
-    r"\s+(run-tests|migrate|build|update|backup|restore|reinstall|install-app|get-app)(\s|$)"
+    r"\s+(run-tests|build|install-app|get-app)(\s|$)"
     r"|pre-commit\s+run\b.*\s(--all-files|-a)\b"
     r"|(npm|yarn|pnpm)\s+(run\s+)?(ci|install|build|test)(\s|$)"
     r"|claude\s(.*\s)?(-p|--print)\b"

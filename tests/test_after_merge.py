@@ -171,7 +171,7 @@ class AfterMergeTest(unittest.TestCase):
         (self.dir / "ext").write_text("gh poi\tseachicken/gh-poi\tv0.18.0\n")
 
     def cleanup_commands(self, out):
-        lines = out[out.index("Cleanup:") : out.index("Then ask")].splitlines()[1:]
+        lines = out[out.index("Cleanup:") : out.index("Then stop")].splitlines()[1:]
         return [line for line in lines if not line.startswith("#")]
 
     def test_with_gh_poi_suggests_it_instead_of_per_branch_commands(self):

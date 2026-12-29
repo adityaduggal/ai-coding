@@ -98,7 +98,7 @@ A `rule` or `hint` row has a step that a script cannot force. Each such row need
 
 - **Row 13** The agent's one-line note on each file is free text, so no script can judge it. `commit-summary.py` gives the data. The user chose to allow `git commit` (`standards/claude-settings.json`), so there is no ask before it, and the user sees the note in chat.
 - **Row 14** Whether a task is deterministic is a judgement. The check point is row 16: the guard asks before a new `SKILL.md`, and `find-existing.py` shows the alternatives.
-- **Row 18** The hook starts `after-merge.py` when the user says a PR is merged. The agent still writes the issue comments, which need judgement, and only the user can clear the context. A hook cannot run `/clear`.
+- **Row 18** The hook starts `after-merge.py` when the user says a PR is merged. The agent still writes the issue comments, which need judgement, and only the user can clear the context. A hook cannot run `/clear`, so new work is denied until the user clears, or says `continue without clear` (`scripts/lib/cleargate.py`).
 - **Row 20** The agent never deletes a branch: the user runs the commands in a second terminal. So there is no agent step to force. The hook checks the two things a script can: the GitHub setting `delete_branch_on_merge`, and that `gh poi` is installed. `branch-check.py` lists what is left before the next issue.
 
 ### Skip a step for a set time
