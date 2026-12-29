@@ -9,6 +9,7 @@ the sync scripts, that nothing changes:
 - plugins that the global settings enable but that are not installed
 - hook commands with a Windows path in backslashes (`C:\\npm\\caveman`): bash drops the
   backslashes, so the hook fails with `C:npmcaveman: command not found` (exit 127)
+- once a day on Linux: logs without a size limit (log-check.py, rules/logs.md)
 
 When something is missing it adds a notice to the session context. The notice
 tells the agent to give the user the fix commands in its first reply, before any
@@ -106,6 +107,21 @@ def missing(project):
     return lines
 
 
+def big_logs():
+    """The log problems of this machine, at most once a day."""
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "log-check.py"), "--daily"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    return result.stdout.splitlines()
+
+
+def notice(intro, lines):
+    return intro + "\n" + "\n".join("- " + line for line in lines) if lines else ""
+
+
 def main(argv):
     hook = "--hook" in argv
     args = [a for a in argv if a != "--hook"]
@@ -114,18 +130,28 @@ def main(argv):
             json.load(sys.stdin)
         project = Path(args[0] if args else os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
         lines = missing(project)
+        logs = big_logs() if hook else []
     except Exception as error:  # fail open
         print("session-check: error, skipped: %s" % error, file=sys.stderr)
         return 0
-    if not lines:
-        return 0
     if not hook:
-        print("\n".join(lines))
-        return 1
-    text = (
-        "Settings check (scripts/session-check.py). In your first reply, before any other command, tell the user to run these, then to restart the session:\n"
-        + "\n".join("- " + line for line in lines)
-    )
+        print("".join("%s\n" % line for line in lines), end="")
+        return 1 if lines else 0
+    notices = [
+        notice(
+            "Settings check (scripts/session-check.py). In your first reply, before any other command, tell the user to run these, then to restart the session:",
+            lines,
+        ),
+        notice(
+            "Log check (scripts/log-check.py). In your first reply, tell the user about these and the fixes. "
+            "Do not run a fix that needs sudo or deletes a log. The user can compare before and after with "
+            "`python3 %s/scripts/log-check.py`:" % ROOT,
+            logs,
+        ),
+    ]
+    text = "\n\n".join(filter(None, notices))
+    if not text:
+        return 0
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}))
     return 0
 

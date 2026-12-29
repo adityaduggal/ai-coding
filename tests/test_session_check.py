@@ -21,7 +21,11 @@ class SessionCheckTest(unittest.TestCase):
 
     def run_hook(self):
         env = dict(
-            os.environ, HOME=str(self.home), USERPROFILE=str(self.home), CLAUDE_PROJECT_DIR=str(self.home)
+            os.environ,
+            HOME=str(self.home),
+            USERPROFILE=str(self.home),
+            CLAUDE_PROJECT_DIR=str(self.home),
+            AIC_LOG_DIRS=str(self.home / "log"),
         )
         return subprocess.run(
             [sys.executable, str(SCRIPT), "--hook"], input="{}", capture_output=True, text=True, env=env
@@ -44,6 +48,15 @@ class SessionCheckTest(unittest.TestCase):
         )
         result = self.run_hook()
         self.assertEqual((result.returncode, result.stdout), (0, ""))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "log-check.py is for Linux")
+    def test_big_log_is_reported_with_its_fix(self):
+        (self.home / "log").mkdir()
+        with (self.home / "log" / "worker.log").open("wb") as log:
+            log.truncate(60 * 1024 * 1024)
+        context = json.loads(self.run_hook().stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("worker.log: 60 MB", context)
+        self.assertIn("Do not run", context)
 
     def test_enabled_but_uninstalled_plugin_is_reported(self):
         (self.home / ".claude" / "settings.json").write_text(

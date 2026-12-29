@@ -11,8 +11,8 @@ import workflows  # noqa: E402
 
 class ModelsTest(unittest.TestCase):
     def test_claude_tiers(self):
-        self.assertEqual(workflows.model_for_tier("large", "claude"), "claude-opus-5-5")
-        self.assertEqual(workflows.model_for_tier("mid", "claude"), "claude-sonnet-5-5")
+        self.assertEqual(workflows.model_for_tier("large", "claude"), "claude-opus-5-6")
+        self.assertEqual(workflows.model_for_tier("mid", "claude"), "claude-sonnet-5-6")
         self.assertEqual(workflows.model_for_tier("small", "claude"), "claude-haiku-5-5")
 
     def test_every_agent_step_resolves_for_every_provider(self):

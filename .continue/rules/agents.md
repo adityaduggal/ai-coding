@@ -18,6 +18,7 @@ AI rules for working with code in this repo and the repos that use it: Frappe ap
 - Never commit `.env`, keys or backups: `standards/gitignore.txt`, applied by `scripts/sync-gitignore.py`.
 - Branches: `rules/git-branches.md`. Tokens: `rules/token-savings.md`.
 - Session names start with `aic-`, `rig-` or `rc-` by repo (`rules/session-names.md`).
+- Every log has a size limit before it is created: `rules/logs.md`.
 - Deterministic task: write a script, not a skill (`rules/scripts-over-skills.md`).
 - Before you build a skill, script or action, search for an existing one: `rules/reuse-first.md`.
 - Session start: `scripts/sync-repos.py` runs as a hook. GitHub SSH and commit summary: `docs/developer/env-check.md`.
