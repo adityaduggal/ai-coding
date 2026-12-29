@@ -49,6 +49,7 @@ class ParseTest(unittest.TestCase):
             "no seven_day": lambda info: info["unifiedWindows"].pop("seven_day"),
             "null use": lambda info: info["unifiedWindows"]["five_hour"].update(utilization=None),
             "text use": lambda info: info["unifiedWindows"]["five_hour"].update(utilization="0.1"),
+            "NaN use": lambda info: info["unifiedWindows"]["seven_day"].update(utilization=float("nan")),
             "no reset": lambda info: info["unifiedWindows"]["seven_day"].pop("resetsAt"),
         }
         for name, change in changes.items():

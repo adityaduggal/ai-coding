@@ -15,6 +15,7 @@ Needs PyYAML, Python 3.8.
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -68,9 +69,11 @@ def read_usage():
 
 
 def command():
+    # cron has a short PATH without ~/.local/bin, where the installer puts claude.
+    claude = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
     model = workflows.model_for_tier("small", "claude")
     return (
-        ["claude", "-p", "ok", "--model", model, "--output-format", "stream-json", "--verbose"]
+        [claude, "-p", "ok", "--model", model, "--output-format", "stream-json", "--verbose"]
         + ["--setting-sources", "", "--strict-mcp-config", "--tools", "", "--disable-slash-commands"]
         + ["--system-prompt", "Reply with ok.", "--no-session-persistence"]
     )

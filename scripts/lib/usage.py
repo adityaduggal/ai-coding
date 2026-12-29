@@ -1,6 +1,7 @@
 """Read the Claude limits from the output of `claude -p --output-format stream-json`."""
 
 import json
+import math
 from typing import Iterable, NamedTuple
 
 
@@ -54,7 +55,7 @@ def window(windows, name):
 
 def number(data, name, key):
     value = data.get(key)
-    # bool is an int in Python.
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    # bool is an int in Python. NaN is under every limit, so it would let a task start.
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise UsageError("%s.%s is not a number: %r" % (name, key, value))
     return value

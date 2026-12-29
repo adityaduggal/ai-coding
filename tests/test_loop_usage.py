@@ -47,7 +47,12 @@ class LoopUsageTest(unittest.TestCase):
 
     def run_script(self, path=None, **extra):
         env = {key: value for key, value in os.environ.items() if key != "ANTHROPIC_API_KEY"}
-        env.update(PATH=path or "%s:/usr/bin:/bin" % self.bin, AIC_LOOP_LOG=str(self.log), **extra)
+        env.update(
+            PATH=path or "%s:/usr/bin:/bin" % self.bin,
+            AIC_LOOP_LOG=str(self.log),
+            HOME=str(self.base),
+            **extra,
+        )
         return subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, env=env)
 
     def records(self):
@@ -102,6 +107,12 @@ class LoopUsageTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("claude", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
+
+    def test_finds_claude_in_the_home_folder_under_cron(self):
+        home_bin = self.base / ".local" / "bin"
+        home_bin.mkdir(parents=True)
+        (self.bin / "claude").rename(home_bin / "claude")
+        self.assertEqual(self.run_script(path="/usr/bin:/bin").returncode, 0)
 
     def test_refuses_an_api_key(self):
         result = self.run_script(ANTHROPIC_API_KEY="x")
