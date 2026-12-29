@@ -12,7 +12,6 @@ Exit codes: 0 an epic is approved, 1 none is, 2 an error. Python 3.8.
 """
 
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
@@ -34,7 +33,7 @@ def main():
     try:
         return find()
     except Exception as error:  # any failure stops the run and goes to the owner
-        tell_owner("approval check stopped: %s: %s" % (type(error).__name__, error))
+        notify.tell_owner("approval check stopped: %s: %s" % (type(error).__name__, error))
         return 2
 
 
@@ -43,7 +42,7 @@ def find():
         history = approval.events(epic["number"])
         reason = approval.refusal(epic, history)
         if reason is None:
-            tell_owner(
+            notify.tell_owner(
                 "accepted epic #%d, approved at %s. If that was not you, remove the label `%s`"
                 % (epic["number"], approval.approved_at(history), approval.LABEL)
             )
@@ -52,12 +51,6 @@ def find():
         print("#%d is not approved: %s" % (epic["number"], reason), file=sys.stderr)
     print(STEPS)
     return 1
-
-
-def tell_owner(text):
-    text = "ai-coding loop: %s" % text
-    print(text, file=sys.stderr)
-    notify.alert(text, int(time.time()), Path.home() / ".local" / "state" / "aic-loop" / "alerts.json")
 
 
 if __name__ == "__main__":

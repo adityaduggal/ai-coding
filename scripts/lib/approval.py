@@ -18,7 +18,7 @@ query($owner: String!, $repo: String!, $label: String!) {
   repository(owner: $owner, name: $repo) {
     issues(first: 50, states: OPEN, labels: [$label], orderBy: {field: CREATED_AT, direction: ASC}) {
       nodes {
-        number title state
+        number title state body
         author { login }
         labels(first: 100) { nodes { name } }
         userContentEdits(first: 100) { totalCount nodes { editor { login } editedAt } }

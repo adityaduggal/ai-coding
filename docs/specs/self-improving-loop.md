@@ -147,6 +147,8 @@ A machine that is off cannot send a message. Phase 3 adds an alert from another 
 
 ### Auto-merge
 
+**Changed by the owner on 2026-12-30, as a test in ai-coding:** a session with an approved epic pushes, opens and merges with `scripts/approved-pr.py`, also code. The files in `standards/autonomous.json` wait for the owner. The rules are in `docs/developer/loop.md`. The text below stays the design for the unattended loop on the VM.
+
 Off until 5 loop PRs in a row were merged by the owner with no change **(call)**. The owner then turns it on. A PR merges without the owner only if CI is green, a review by Opus in a fresh session found no problem, and **every** changed file is low-risk:
 
 - docs: the `README.md` at the root, `docs/user/` and `docs/admin/`. Not `docs/developer/`, because `AGENTS.md` sends agents there for rules
@@ -237,6 +239,11 @@ Phase 2, watched runs, on the VM:
 - [x] `open-pr.yml` ignores pushes by the loop, so there is one PR and not two
 - [x] "Loop runs" section in `rules/gh-workflow.md`
 - [ ] One watched run on a small approved epic
+
+Before the VM, asked by the owner on 2026-12-30:
+
+- [x] `scripts/approved-pr.py` and the flag `autonomous` in `ai-coding.json`
+- [ ] A GitHub identity of its own for the agents on the PC of the owner
 
 Phase 3, scheduled runs:
 

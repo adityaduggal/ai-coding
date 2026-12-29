@@ -8,6 +8,7 @@ Reads ~/.config/aic-loop/telegram.env:
 import json
 import os
 import sys
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -18,6 +19,13 @@ DAY = 86400
 TIMEOUT = 20
 # In memory, for a full disk: without a state, the same alert would come on every run.
 FALLBACK = Path("/dev/shm/aic-loop-alerts-%d.json" % os.getuid())
+
+
+def tell_owner(text):
+    """Print the text on stderr and send it."""
+    text = "ai-coding loop: %s" % text
+    print(text, file=sys.stderr)
+    alert(text, int(time.time()), Path.home() / ".local" / "state" / "aic-loop" / "alerts.json")
 
 
 def alert(text, now, state):

@@ -26,7 +26,17 @@ The self-improving loop (`docs/specs/self-improving-loop.md`) works without the 
 | Ask before a PR | One draft PR for each epic |
 | The user marks ready and merges | No change |
 
-An agent never uses this section to skip a question in a session with the user.
+An agent never uses this section to skip a question in a session with the user, except as the next section says.
+
+## Work on an approved epic
+
+Only in a repo whose `ai-coding.json` on the base branch has `"autonomous": true` (today only ai-coding), and only while `scripts/loop-approval.py` prints the epic:
+
+1. The agent works on the tasks of that epic, on one branch. It shows the commit summary and commits without a question.
+2. It pushes and opens the pull request with `approved-pr.py open`, and merges with `approved-pr.py merge` (`docs/developer/loop.md`). It uses no other way: `gh pr ready` and `gh pr merge` stay blocked.
+3. When the script refuses, the agent tells the user the reason and does not look for another way. A pull request with rule files waits for the user.
+4. `approved-pr.py` does the after-merge comments. The agent does not edit the epic. The stop before `/clear` does not apply to these merges.
+
 
 An agent never adds the label `approved`, in any way. It gives the owner the steps in `docs/developer/loop.md`. It also leaves the text and title of an approved epic alone: a change cancels the approval.
 
