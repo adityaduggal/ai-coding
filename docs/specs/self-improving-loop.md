@@ -203,10 +203,10 @@ Phase 0, owner setup (the agent prepares the commands, the owner runs them):
 
 Phase 1, usage and pacing. Plan below: "Plan for phase 1".
 
-- [ ] 1.1 Current models in `standards/models.yml`
-- [ ] 1.2 Usage reader
-- [ ] 1.3 Pacing rules
-- [ ] 1.4 Command and log
+- [x] 1.1 Current models in `standards/models.yml`
+- [x] 1.2 Usage reader
+- [x] 1.3 Pacing rules
+- [x] 1.4 Command and log
 - [ ] 1.5 One week of baseline data in `docs/developer/token-budget.md` (#112). Check that the weekly reset time does not move
 
 Phase 2, watched runs:
@@ -257,9 +257,9 @@ Phase 5, auto-merge:
 
 Files: `standards/models.yml`, `tests/test_models.py`, `tests/test_sync_agents.py`.
 
-- [ ] In both tests, change the expected ids to `claude-opus-5-6` and `claude-sonnet-5-6`. Haiku stays `claude-haiku-5-5`. Run `python3 -m pytest tests/test_models.py tests/test_sync_agents.py -q`: it fails.
-- [ ] Change the same two ids in `models.yml`. Replace the Fable comment with `# The loop never uses a model above Opus. Use Fable (claude-fable-5-2) only when the owner asks.` Run again: it passes.
-- [ ] Commit: `fix: current Opus and Sonnet in models.yml (#207)`
+- [x] In both tests, change the expected ids to `claude-opus-5-6` and `claude-sonnet-5-6`. Haiku stays `claude-haiku-5-5`. Run `python3 -m pytest tests/test_models.py tests/test_sync_agents.py -q`: it fails.
+- [x] Change the same two ids in `models.yml`. Replace the Fable comment with `# The loop never uses a model above Opus. Use Fable (claude-fable-5-2) only when the owner asks.` Run again: it passes.
+- [x] Commit: `fix: current Opus and Sonnet in models.yml (#207)`
 
 ### Task 1.2: Usage reader
 
@@ -273,15 +273,15 @@ Produces:
 
 Steps:
 
-- [ ] Fixture: three lines, `{"type": "system", "subtype": "init"}`, a line `not json`, and this event:
+- [x] Fixture: three lines, `{"type": "system", "subtype": "init"}`, a line `not json`, and this event:
 
 ```json
 {"type": "rate_limit_event", "rate_limit_info": {"isUsingOverage": false, "unifiedWindows": {"five_hour": {"utilization": 0.1, "resetsAt": 1798585800}, "seven_day": {"utilization": 0.03, "resetsAt": 1798617600}}}}
 ```
 
-- [ ] Tests: the fixture gives `five_hour.used` 10.0, `five_hour.resets_at` 1798585800, `seven_day.used` 3.0, `seven_day.resets_at` 1798617600 and `overage` False (`assertAlmostEqual` for the percent values). `UsageError` for: no lines, no `seven_day`, `utilization` null, `utilization` "0.1" as text. `isUsingOverage` true gives `overage` True. Run `python3 -m pytest tests/test_usage.py -q`: it fails.
-- [ ] Write the module. Run again: it passes.
-- [ ] Commit: `feat: read the Claude limits from the rate limit event (#207)`
+- [x] Tests: the fixture gives `five_hour.used` 10.0, `five_hour.resets_at` 1798585800, `seven_day.used` 3.0, `seven_day.resets_at` 1798617600 and `overage` False (`assertAlmostEqual` for the percent values). `UsageError` for: no lines, no `seven_day`, `utilization` null, `utilization` "0.1" as text. `isUsingOverage` true gives `overage` True. Run `python3 -m pytest tests/test_usage.py -q`: it fails.
+- [x] Write the module. Run again: it passes.
+- [x] Commit: `feat: read the Claude limits from the rate limit event (#207)`
 
 ### Task 1.3: Pacing rules
 
@@ -308,11 +308,11 @@ A record is a dict with `at`, `kind` (`"check"` or `"task"`), `five_hour`, `five
 
 The owner is active when `five_hour.used` is more than 1.0 above the last record. If the last record has another `five_hour_resets_at`, compare with 0. With no records, the owner is not active.
 
-- [ ] Tests for `week_line`: 0 gives 0, 0.5 gives 25, 0.7 gives 47.5, 0.9 gives 70, 0.95 gives 80, 1 gives 90, -1 gives 0, 2 gives 90.
-- [ ] Tests for `task_cost`: 9 task records give 3.0. 10 with cost 0 give 1.0. 10 with cost 4 give 4.0. `check` records do not count.
-- [ ] Tests for `decide` at half of the week, with no records and `five_hour.used` 10: weekly 22 starts, weekly 23 gives `weekly`. With weekly 0: 5-hour 69 starts, 70 gives `5-hour`, 84 with 1800 seconds left starts, 85 gives `5-hour`. One test for each other row. Owner: a last record at 10 and now 11 starts, now 12 gives `owner`. A new window with 2 used gives `owner`.
-- [ ] Run `python3 -m pytest tests/test_pacing.py -q`: it fails. Write the module. Run again: it passes.
-- [ ] Commit: `feat: pacing rules for the loop (#207)`
+- [x] Tests for `week_line`: 0 gives 0, 0.5 gives 25, 0.7 gives 47.5, 0.9 gives 70, 0.95 gives 80, 1 gives 90, -1 gives 0, 2 gives 90.
+- [x] Tests for `task_cost`: 9 task records give 3.0. 10 with cost 0 give 1.0. 10 with cost 4 give 4.0. `check` records do not count.
+- [x] Tests for `decide` at half of the week, with no records and `five_hour.used` 10: weekly 22 starts, weekly 23 gives `weekly`. With weekly 0: 5-hour 69 starts, 70 gives `5-hour`, 84 with 1800 seconds left starts, 85 gives `5-hour`. One test for each other row. Owner: a last record at 10 and now 11 starts, now 12 gives `owner`. A new window with 2 used gives `owner`.
+- [x] Run `python3 -m pytest tests/test_pacing.py -q`: it fails. Write the module. Run again: it passes.
+- [x] Commit: `feat: pacing rules for the loop (#207)`
 
 ### Task 1.4: Command and log
 
@@ -332,10 +332,10 @@ Tested on 2026-12-30: about 660 tokens, and no change to `~/.claude/settings.jso
 - Output: one line, for example `start: no (weekly 26% + 3% is above the line 25%) | 5-hour 10%, resets 04:40 | week 26%, resets Wed 13:30`.
 - Exit codes: 0 a task may start, 1 it may not, 2 the usage could not be read. On 2, nothing goes in the log.
 
-- [ ] Tests run the script with a fake `claude` first in `PATH` (a small shell script that prints the fixture with reset times in the future) and a temp `AIC_LOOP_LOG`: exit 0 and one record with `kind` `check`. A damaged line in the log does not stop it. A fake that prints nothing gives exit 2 and no record. No `claude` in `PATH` gives exit 2. `ANTHROPIC_API_KEY` set gives exit 2, `ANTHROPIC_API_KEY` in stderr, and the fake is not called. For the hang, import the module and patch `subprocess.run` to raise `TimeoutExpired`: exit 2.
-- [ ] Run `python3 -m pytest tests/test_loop_usage.py -q`: it fails. Write the script. Run again: it passes. Then run `python3 -m pytest tests -q -n auto`: all pass.
-- [ ] Run `python3 scripts/loop-usage.py` once for real and compare it with `claude.ai/settings/usage`.
-- [ ] Commit: `feat: loop-usage.py reads, logs and checks the Claude limits (#207)`
+- [x] Tests run the script with a fake `claude` first in `PATH` (a small shell script that prints the fixture with reset times in the future) and a temp `AIC_LOOP_LOG`: exit 0 and one record with `kind` `check`. A damaged line in the log does not stop it. A fake that prints nothing gives exit 2 and no record. No `claude` in `PATH` gives exit 2. `ANTHROPIC_API_KEY` set gives exit 2, `ANTHROPIC_API_KEY` in stderr, and the fake is not called. For the hang, import the module and patch `subprocess.run` to raise `TimeoutExpired`: exit 2.
+- [x] Run `python3 -m pytest tests/test_loop_usage.py -q`: it fails. Write the script. Run again: it passes. Then run `python3 -m pytest tests -q -n auto`: all pass.
+- [x] Run `python3 scripts/loop-usage.py` once for real and compare it with `claude.ai/settings/usage`.
+- [x] Commit: `feat: loop-usage.py reads, logs and checks the Claude limits (#207)`
 
 ### Task 1.5: Baseline
 
