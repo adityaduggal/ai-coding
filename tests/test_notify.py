@@ -28,6 +28,9 @@ class NotifyTest(unittest.TestCase):
         env = mock.patch.dict(os.environ, HOME=str(self.base))
         env.start()
         self.addCleanup(env.stop)
+        fallback = mock.patch.object(notify, "FALLBACK", self.base / "memory.json", create=True)
+        fallback.start()
+        self.addCleanup(fallback.stop)
         patch = mock.patch.object(notify.urllib.request, "urlopen")
         self.urlopen = patch.start()
         self.addCleanup(patch.stop)
@@ -75,8 +78,15 @@ class NotifyTest(unittest.TestCase):
                 self.state.write_bytes(damaged)
                 self.assertTrue(self.alert("a")[0])
 
-    def test_state_that_cannot_be_written_does_not_stop_the_alert(self):
+    def test_state_that_cannot_be_written_does_not_repeat_the_alert(self):
         self.state.parent.write_text("a file, not a folder")
+        self.assertTrue(self.alert("a")[0])
+        self.assertFalse(self.alert("a", now=1)[0])
+        self.assertEqual(self.urlopen.call_count, 1)
+
+    def test_no_place_for_the_state_does_not_stop_the_alert(self):
+        self.state.parent.write_text("a file, not a folder")
+        notify.FALLBACK = self.state
         self.assertTrue(self.alert("a")[0])
 
 

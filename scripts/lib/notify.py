@@ -6,6 +6,7 @@ Reads ~/.config/aic-loop/telegram.env:
 """
 
 import json
+import os
 import sys
 import urllib.parse
 import urllib.request
@@ -15,22 +16,21 @@ import env
 
 DAY = 86400
 TIMEOUT = 20
+# In memory, for a full disk: without a state, the same alert would come on every run.
+FALLBACK = Path("/dev/shm/aic-loop-alerts-%d.json" % os.getuid())
 
 
 def alert(text, now, state):
     """Send text, unless it was sent in the last 24 hours. An alert never raises: it runs when things fail."""
-    sent = read_state(state)
+    sent = {**read_state(FALLBACK), **read_state(state)}
     if now - sent.get(text, -DAY) < DAY:
         return False
     if not send(text):
         return False
     recent = {key: at for key, at in sent.items() if now - at < DAY}
     recent[text] = now
-    try:
-        state.parent.mkdir(parents=True, exist_ok=True)
-        state.write_text(json.dumps(recent))
-    except OSError as error:
-        print("cannot save the sent alerts: %s" % error, file=sys.stderr)
+    if not save_state(state, recent) and not save_state(FALLBACK, recent):
+        print("cannot save the sent alerts in %s or %s" % (state, FALLBACK), file=sys.stderr)
     return True
 
 
@@ -58,6 +58,15 @@ def read_config(path):
     except (OSError, ValueError):
         return {}
     return {match.group(1): match.group(2).strip("\"'") for match in matches if match}
+
+
+def save_state(path, sent):
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(sent))
+    except OSError:
+        return False
+    return True
 
 
 def read_state(path):

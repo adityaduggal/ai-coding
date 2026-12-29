@@ -36,6 +36,9 @@ def main(argv):
     now = int(time.time())
     if argv == ["--test-alert"]:
         return 0 if notify.send("ai-coding loop: test from %s" % platform.node()) else 2
+    if argv:
+        print("usage: loop-usage.py [--test-alert]", file=sys.stderr)
+        return 2
     try:
         return check(now)
     except Exception as error:  # any failure stops the run and goes to the owner

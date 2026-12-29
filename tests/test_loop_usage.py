@@ -52,7 +52,7 @@ class LoopUsageTest(unittest.TestCase):
         )
         fake.chmod(0o755)
 
-    def run_script(self, path=None, **extra):
+    def run_script(self, *args, path=None, **extra):
         env = {
             key: value for key, value in os.environ.items() if not key.startswith(("ANTHROPIC_", "TELEGRAM_"))
         }
@@ -62,7 +62,7 @@ class LoopUsageTest(unittest.TestCase):
             HOME=str(self.base),
             **extra,
         )
-        return subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, env=env)
+        return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=env)
 
     def records(self):
         return [json.loads(line) for line in self.log.read_text().splitlines()]
@@ -174,11 +174,18 @@ class LoopUsageTest(unittest.TestCase):
         self.assertIn("telegram.env", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
+    def test_unknown_argument_makes_no_check(self):
+        result = self.run_script("--test-alerts")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--test-alert", result.stderr)
+        self.assertFalse(self.called.exists())
+
     def test_claude_hangs(self):
         spec = importlib.util.spec_from_file_location("loop_usage", str(SCRIPT))
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        hang = subprocess.TimeoutExpired("claude", 60)
+        login = subprocess.CompletedProcess([], 0, stdout='{"loggedIn": true, "loginExpiresAt": null}')
+        hang = [login, subprocess.TimeoutExpired("claude", 60)]
         env = {"AIC_LOOP_LOG": str(self.log), "ANTHROPIC_API_KEY": "", "HOME": str(self.base)}
         with mock.patch.dict(os.environ, env), mock.patch.object(subprocess, "run", side_effect=hang):
             with contextlib.redirect_stderr(io.StringIO()) as stderr:
