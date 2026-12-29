@@ -13,6 +13,8 @@ permissions:
 
 jobs:
   open-pr:
+    # The loop pushes as a GitHub App and opens its own pull request.
+    if: ${{ !endsWith(github.actor, '[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

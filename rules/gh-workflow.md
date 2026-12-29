@@ -13,6 +13,21 @@ These rules apply to every repo that uses ai-coding, for humans and for all agen
 7. **After the merge.** Once the user has merged, the agent runs `python3 <ai-coding root>/scripts/after-merge.py <pr>`. `scripts/env-prompt.py` gives the agent this command with the absolute path when the user says a PR is merged. It lists the linked issues and the epic, and prints the cleanup commands for the merged branch and its worktree (step 8). The agent gives those commands to the user and never runs them. On each issue the agent comments with the PR link and what is done, ticks the finished tasks, and closes the issue when all its tasks are done. On the epic it ticks the sub-issue and comments the progress. The epic stays open until all its sub-issues are done. **Hard stop.** Then the agent stops and asks the user to run `/clear`, with the first message for the new session. It starts no new work, plan or research, also when the same message asks for it. `scripts/env-prompt.py` repeats this on every prompt, and the guard denies a new worktree or branch, a commit and an edit in a repo. The stop ends with `/clear`, or when the user says `continue without clear`. A long context costs tokens on every message, and the agent cannot clear it itself.
 8. **Cleanup.** After the merge, delete the merged branches, local and remote. Delete only a branch whose PR is merged, never a branch with work in progress: `branch-check.py` prints a draft-PR command for such a branch instead. GitHub deletes the remote branch on merge (the repo setting `delete_branch_on_merge`). The local branches go with `gh poi`, which deletes only the branches whose PR is merged, and their clean, unlocked worktrees. `after-merge.py` and `branch-check.py` print `gh poi` when the extension is installed. End the session that owns the worktree first: a Claude session locks it, and `gh poi` keeps a locked or dirty worktree. Without the extension they print the commands for each merged branch. For a worktree branch: run `scripts/worktree-check.py`, end the session that owns the worktree (a Claude session locks it, and `git worktree remove` fails on the lock; `remove -f -f` is not the fix), remove the worktree, then delete the branch (`rules/git-branches.md`). An empty branch (no PR, no commits of its own, such as the one Claude Code makes for a worktree) may go too. The user runs the delete commands in a second terminal, from the main checkout (`rules/git-branches.md`). Run `scripts/branch-check.py` before the next issue.
 
+## Loop runs
+
+The self-improving loop (`docs/specs/self-improving-loop.md`) works without the user present. The steps above stay as they are for every other session. In a loop run, the script `scripts/loop.py` does these steps, and not the agent:
+
+| Step above | In a loop run |
+|---|---|
+| Ask before an issue | The owner approved the epic with the label `approved` |
+| Ask before a commit | The script commits after the checks pass. The commit summary goes in the PR |
+| The user runs the tests | The script runs them in a sandbox, and CI runs them again |
+| The user pushes | The script pushes only the branch of the epic |
+| Ask before a PR | One draft PR for each epic |
+| The user marks ready and merges | No change |
+
+An agent never uses this section to skip a question in a session with the user.
+
 ## What enforces it
 
 | Rule | Enforced by |

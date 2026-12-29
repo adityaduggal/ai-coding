@@ -20,6 +20,8 @@ The file keeps the last 1000 lines ([`rules/logs.md`](../../rules/logs.md)).
 You get a message when a check fails for any reason, and each day in the last 3
 days before the Claude login ends. The same text comes at most once in 24 hours.
 
+Until `telegram.env` exists, `scripts/after-merge.py` reminds you after every merge.
+
 Set it up once on each machine:
 
 1. In Telegram, open `@BotFather`, send `/newbot`, and follow the steps. It gives you a token.

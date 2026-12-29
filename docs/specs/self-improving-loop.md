@@ -194,7 +194,7 @@ ai-coding holds the standard, the templates and the check. The other repos get t
 
 - Anthropic's terms assume "ordinary, individual usage" of a Pro plan. One owner who runs their own work appears to be allowed, but no source confirms it for a timer. If Anthropic objects, the loop stops.
 - The last 10% of the week is about 17 hours. The 5-hour limits may not allow 20% of the weekly limit in that time. Phase 1 measures this.
-- WSL sleeps with the PC, so scheduled runs on WSL have gaps.
+- WSL sleeps with the PC, so the usage checks of phase 1, which run on WSL, have gaps.
 
 ### Later, each with its own epic
 
@@ -211,9 +211,10 @@ The layout of the code, names in the log, the sandbox tool, the turn and time li
 
 Phase 0, owner setup (the agent prepares the commands, the owner runs them):
 
+- [ ] Create the VM on the home server (Proxmox), and set up Telegram on it. The owner chose on 2026-12-30 to start there and not on WSL: users, keys, login and sandbox belong to one machine, so WSL first means the setup twice
 - [ ] Create the GitHub App and the label `approved`
 - [ ] Replace the branch protection of `master` with the ruleset, with `CODEOWNERS` and required owner review on the protected paths
-- [ ] Delete the repo secret `ANTHROPIC_API_KEY`. No workflow uses it, and it allows paid API use
+- [x] Delete the repo secret `ANTHROPIC_API_KEY`. No workflow uses it, and it allows paid API use. Checked on 2026-12-30: the repo has no secrets
 - [ ] Create the Claude token for the loop with `claude setup-token`
 
 Phase 1, usage and pacing. Plan below: "Plan for phase 1".
@@ -225,22 +226,21 @@ Phase 1, usage and pacing. Plan below: "Plan for phase 1".
 - [x] 1.6 Telegram alerts, login check, and a log that survives damage. Done before 1.5
 - [ ] 1.5 One week of baseline data in `docs/developer/token-budget.md` (#112). Check that the weekly reset time does not move
 
-Phase 2, watched runs:
+Phase 2, watched runs, on the VM:
 
-- [ ] `ci.yml`: read-only token, not left on disk
-- [ ] Linux users, loop settings and lean start. Measure the startup tokens
+- [x] `ci.yml`: read-only token, not left on disk
+- [ ] Linux users, loop settings and lean start. Measure the startup tokens. Check that a `claude setup-token` login still gives the usage limits and its end date
 - [ ] Approval check, with tests for a label or an epic by another person
 - [ ] Task runner, sandbox, commit, push and draft PR
-- [ ] `open-pr.yml` ignores pushes by the loop, so there is one PR and not two
-- [ ] "Loop runs" section in `rules/gh-workflow.md`
+- [x] `open-pr.yml` ignores pushes by the loop, so there is one PR and not two
+- [x] "Loop runs" section in `rules/gh-workflow.md`
 - [ ] One watched run on a small approved epic
 
 Phase 3, scheduled runs:
 
-- [ ] Timer on WSL, stop switch, stop after 3 failures
+- [ ] Timer on the VM, stop switch, stop after 3 failures
 - [ ] Alert when no check ran for some hours, sent from another machine than the loop
 - [ ] Issue cap, weekly list of issues to close, scorecard
-- [ ] Move to a VM on the home server
 
 Phase 4, documentation standard:
 

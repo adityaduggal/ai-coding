@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 WORKFLOW = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "open-pr.yml"
 TEMPLATE = "## Linked issue\n\nCloses #\n\n## Doc impact\n"
 FAKE_GH = """#!/bin/sh
@@ -25,6 +27,23 @@ def workflow_script():
     """The `run:` block of the workflow, with its YAML indent removed."""
     block = WORKFLOW.read_text().split("run: |\n", 1)[1]
     return "\n".join(line[10:] for line in block.splitlines()) + "\n"
+
+
+class LoopRunsTest(unittest.TestCase):
+    """The loop pushes code that nobody has read yet (docs/specs/self-improving-loop.md, "Safety")."""
+
+    def test_open_pr_skips_a_push_by_a_bot(self):
+        job = yaml.safe_load(WORKFLOW.read_text())["jobs"]["open-pr"]
+        self.assertEqual(job["if"], "${{ !endsWith(github.actor, '[bot]') }}")
+
+    def test_ci_has_a_read_only_token_that_is_not_on_disk(self):
+        ci = yaml.safe_load(WORKFLOW.with_name("ci.yml").read_text())
+        self.assertEqual(ci["permissions"], {"contents": "read"})
+        steps = ci["jobs"]["lint"]["steps"]
+        checkouts = [step for step in steps if step.get("uses", "").startswith("actions/checkout@")]
+        self.assertTrue(checkouts)
+        for step in checkouts:
+            self.assertIs(step["with"]["persist-credentials"], False)
 
 
 class OpenPrWorkflowTest(unittest.TestCase):

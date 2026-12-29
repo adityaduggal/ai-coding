@@ -10,6 +10,7 @@ user has merged the PR, then:
 - prints the commands that remove the merged branch and its worktree (it only
   prints, the user runs them): `gh poi` when that gh extension is installed,
   else the commands for this branch
+- reminds the user to set up Telegram, until ~/.config/aic-loop/telegram.env exists
 - asks the user to run /clear, because a new issue rarely needs this context
 
 Usage:
@@ -94,6 +95,17 @@ def print_cleanup(branch):
     print("git fetch --prune && git pull")
 
 
+def print_telegram_reminder():
+    """Without the file, an error in the loop reaches nobody."""
+    if (Path.home() / ".config" / "aic-loop" / "telegram.env").exists():
+        return
+    guide = Path(__file__).resolve().parent.parent / "docs" / "developer" / "loop.md"
+    print(
+        'Remind the user: Telegram alerts are not set up on this machine. Steps: "Telegram alerts" in %s. Never ask for the bot token in chat.'
+        % guide
+    )
+
+
 def get_issue(number):
     return gh_json("issue", "view", str(number), "--json", "number,title,state,labels,body,url")
 
@@ -167,6 +179,7 @@ def main(argv):
     print(
         "- On each epic: tick the sub-issue this PR finished, and comment the progress. Keep the epic open until all its sub-issues are done."
     )
+    print_telegram_reminder()
     print_cleanup(pr.get("headRefName"))
     print(
         "Then stop. Ask the user to run /clear, and start nothing new until they do or say `continue without clear`: a long context costs tokens on every message."

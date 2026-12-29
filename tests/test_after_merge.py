@@ -81,6 +81,7 @@ class AfterMergeTest(unittest.TestCase):
             FIND_GH=str(self.dir / "gh"),
             AFTER_MERGE_GH=str(self.dir / "gh"),
             FAKE_GH_DIR=str(self.dir),
+            HOME=str(self.dir),
         )
         return subprocess.run(
             [sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=env, cwd=cwd
@@ -146,6 +147,15 @@ class AfterMergeTest(unittest.TestCase):
         self.assertIn("tick", text)
         self.assertIn("epic", text.lower())
         self.assertIn("/clear", lines[-1])
+
+    def test_reminds_about_telegram_until_the_file_exists(self):
+        out = self.run_script("84").stdout
+        self.assertIn("Telegram", out)
+        self.assertIn(str(ROOT / "docs" / "developer" / "loop.md"), out)
+        config = self.dir / ".config" / "aic-loop" / "telegram.env"
+        config.parent.mkdir(parents=True)
+        config.touch()
+        self.assertNotIn("Telegram", self.run_script("84").stdout)
 
     def merged_pr_on(self, branch):
         data = json.loads((self.dir / "pr-84.json").read_text())
