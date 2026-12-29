@@ -48,7 +48,8 @@ def window(windows, name):
     data = windows.get(name)
     if not isinstance(data, dict):
         raise UsageError("no %s window in the rate limit event" % name)
-    return Window(number(data, name, "utilization") * 100, int(number(data, name, "resetsAt")))
+    used = round(number(data, name, "utilization") * 100, 2)
+    return Window(used, int(number(data, name, "resetsAt")))
 
 
 def number(data, name, key):

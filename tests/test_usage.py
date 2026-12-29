@@ -30,6 +30,10 @@ class ParseTest(unittest.TestCase):
         later = event(lambda info: info["unifiedWindows"]["five_hour"].update(utilization=0.4))
         self.assertAlmostEqual(usage.parse(FIXTURE + [later]).five_hour.used, 40.0)
 
+    def test_percent_has_no_float_noise(self):
+        line = event(lambda info: info["unifiedWindows"]["five_hour"].update(utilization=0.07))
+        self.assertEqual(usage.parse([line]).five_hour.used, 7.0)
+
     def test_reports_overage(self):
         line = event(lambda info: info.update(isUsingOverage=True))
         self.assertIs(usage.parse([line]).overage, True)
