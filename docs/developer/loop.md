@@ -2,7 +2,7 @@
 
 Design and rules: [`docs/specs/self-improving-loop.md`](../specs/self-improving-loop.md). Epic: #207.
 
-Phase 1 only measures. Nothing starts work yet.
+Nothing starts work yet: the loop can measure the limits and check an approval.
 
 ## Check the limits
 
@@ -14,6 +14,30 @@ It prints one line: may a task start, why, and the 5-hour and weekly use. Exit
 codes: 0 yes, 1 no, 2 error. Each run adds a line to
 `~/.local/state/aic-loop/usage.jsonl`. A damaged line in that file is skipped.
 The file keeps the last 1000 lines ([`rules/logs.md`](../../rules/logs.md)).
+
+## Approve an epic
+
+Only you approve, on the GitHub website. Agents are blocked from it.
+
+1. Open the epic and read the text. The loop works on its checklist without more questions.
+2. On the right side, open **Labels** and choose `approved`.
+3. Check it:
+
+   ```sh
+   python3 scripts/loop-approval.py
+   ```
+
+It prints the epic that goes first, the lowest number, or why an epic is refused.
+Exit codes: 0 approved, 1 none, 2 error.
+
+- **A change of the text or the title cancels the approval**, also your own. Remove the label and add it again.
+- **To stop the work**, remove the label.
+- You get a Telegram message for each accepted epic. If you did not approve it, remove the label.
+
+GitHub cannot tell you from an agent that uses your login. The guard denies the
+label in `gh` and `curl` commands, but it cannot see inside a script that an agent
+runs, or a click in a browser. The message is the second check. On the VM the loop
+has its own GitHub identity, and its Claude has no shell, so it cannot approve.
 
 ## Telegram alerts
 

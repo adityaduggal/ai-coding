@@ -59,6 +59,8 @@ A systemd timer starts `scripts/loop.py` every 30 minutes **(call)**. The script
 ### Approval
 
 - The owner puts the label `approved` on an epic. The script accepts the label only if the GitHub event shows that `adityaduggal` added it and `adityaduggal` wrote the epic.
+- Any change of the text or the title after the label cancels the approval, also by `adityaduggal`. An agent in the owner's session uses the owner's login, so GitHub cannot tell them apart.
+- An agent never adds the label. The guard rule `owner-approves` denies it and gives the steps for the owner. The owner gets a Telegram message for each accepted epic. What is left: a script or a browser that an agent runs in the owner's session. On the VM this is closed, because the loop has its own identity and its Claude has no shell.
 - An approved epic covers its checklist tasks. The loop needs no approval for each task.
 - If the loop finds work outside the epic, it writes a suggestion in a comment. It does not start the work.
 - One approved epic at a time **(call)**. The lowest issue number goes first.
@@ -230,7 +232,7 @@ Phase 2, watched runs, on the VM:
 
 - [x] `ci.yml`: read-only token, not left on disk
 - [ ] Linux users, loop settings and lean start. Measure the startup tokens. Check that a `claude setup-token` login still gives the usage limits and its end date
-- [ ] Approval check, with tests for a label or an epic by another person
+- [x] Approval check, with tests for a label or an epic by another person (`scripts/loop-approval.py`), and the guard rule `owner-approves`
 - [ ] Task runner, sandbox, commit, push and draft PR
 - [x] `open-pr.yml` ignores pushes by the loop, so there is one PR and not two
 - [x] "Loop runs" section in `rules/gh-workflow.md`
