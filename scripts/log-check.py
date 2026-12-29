@@ -6,23 +6,26 @@ Usage:
     log-check.py --daily      only the problems, at most once a day (for session-check.py)
     log-check.py --logrotate  print a logrotate config for the Frappe benches in ~
 
-Checks /var/log and the logs folder of each bench in the home folder. It never
-deletes a log and never uses sudo: the user runs the fixes. Limits: rules/logs.md.
+Linux: /var/log and the logs folder of each bench in the home folder. Windows, also
+from WSL: free space, temp folders, Storage Sense and the WSL disk files. It never
+deletes anything and never uses sudo: the user runs the fixes. Limits: rules/logs.md.
 
 Exit codes: 0 no problem (always with --daily), 1 a problem. Does nothing on
-Windows and macOS. Set AIC_LOG_DIRS (separated by :) to check other folders.
+macOS. Set AIC_LOG_DIRS (separated by :) to check only these folders.
 Python 3.8, no third-party dependencies.
 """
 
 import getpass
 import json
 import os
+import shutil
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import logsize  # noqa: E402
+import winsize  # noqa: E402
 
 DAY = 86400
 STATE = Path.home() / ".local" / "state" / "ai-coding" / "log-check.json"
@@ -40,7 +43,7 @@ CONFIG = """%(folder)s/*.log {
 
 
 def main(argv):
-    if not sys.platform.startswith("linux"):
+    if sys.platform == "darwin":
         return 0
     if "--logrotate" in argv:
         for folder in logsize.benches(Path.home().resolve()):
@@ -54,7 +57,11 @@ def main(argv):
     chosen = os.environ.get("AIC_LOG_DIRS")
     folders = [Path(name) for name in chosen.split(":")] if chosen else standard_folders()
     sizes = {str(folder): logsize.total(folder) for folder in folders}
-    problems = logsize.findings(folders) + ([] if chosen else logsize.logrotate_problem())
+    problems = logsize.findings(folders)
+    if not chosen:
+        windows = winsize.read() or {}
+        sizes.update(winsize.sizes(windows) if windows else {})
+        problems += logsize.logrotate_problem() + windows_problems(windows)
     save_state({"at": now, "sizes": sizes})
     if not daily:
         for folder, size in sizes.items():
@@ -63,7 +70,14 @@ def main(argv):
     return 1 if problems and not daily else 0
 
 
+def windows_problems(windows):
+    distro = os.environ.get("WSL_DISTRO_NAME")
+    return winsize.findings(windows, distro, shutil.disk_usage("/").used if distro else None)
+
+
 def standard_folders():
+    if sys.platform == "win32":
+        return []
     return [Path("/var/log")] + logsize.benches(Path.home())
 
 

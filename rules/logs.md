@@ -28,6 +28,24 @@ A new log gets a row here in the same pull request.
 
 It reports a journal over 200 MB, a file over 50 MB, 20 or more files of one program over 100 MB together, and a failed `logrotate`.
 
+## Windows
+
+The same check runs on Windows, and from WSL for the Windows it runs on. It reports under 20 GB free on `C:`, a temp folder over 2 GB, Storage Sense that is off, and a WSL disk file 20 GB bigger than its files. Storage Sense (Settings > System > Storage) deletes old temp files by itself, so we add no clean-up tool.
+
+**Shrink a WSL disk.** The disk file grows, but does not shrink when you delete files in Linux. Back up first: commit and push your work. Step 2 stops everything in WSL, also Claude and bench.
+
+1. In WSL: `sudo fstrim -av`
+2. In PowerShell as administrator: `wsl --shutdown`, then `diskpart`
+3. In diskpart, with the path from the check:
+
+   ```
+   select vdisk file="D:\wsl\coding\ext4.vhdx"
+   attach vdisk readonly
+   compact vdisk
+   detach vdisk
+   exit
+   ```
+
 ## Known causes
 
 | Problem | Cause | Fix |

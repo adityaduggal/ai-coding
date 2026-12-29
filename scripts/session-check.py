@@ -9,7 +9,7 @@ the sync scripts, that nothing changes:
 - plugins that the global settings enable but that are not installed
 - hook commands with a Windows path in backslashes (`C:\\npm\\caveman`): bash drops the
   backslashes, so the hook fails with `C:npmcaveman: command not found` (exit 127)
-- once a day on Linux: logs without a size limit (log-check.py, rules/logs.md)
+- once a day: logs without a size limit, and what fills Windows (log-check.py, rules/logs.md)
 
 When something is missing it adds a notice to the session context. The notice
 tells the agent to give the user the fix commands in its first reply, before any
@@ -42,7 +42,7 @@ def drift(args):
         [sys.executable, str(ROOT / "scripts" / "sync-settings.py"), *args, "--check"],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=25,
     )
     return result.returncode == 1
 
@@ -113,7 +113,7 @@ def big_logs():
         [sys.executable, str(ROOT / "scripts" / "log-check.py"), "--daily"],
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=25,
     )
     return result.stdout.splitlines()
 
