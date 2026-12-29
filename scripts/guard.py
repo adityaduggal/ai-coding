@@ -40,7 +40,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+import env  # noqa: E402
 import layers  # noqa: E402
+import skip  # noqa: E402
 
 SEPARATORS = set("();<>|&\n")
 PREFIXES = {"sudo", "env", "rtk", "bypass", "command", "time", "nohup", "exec"}
@@ -433,6 +435,31 @@ def edit_env_failures(path, cwd):
     return result.stdout.strip().splitlines() + [setup]
 
 
+def edit_sync_failures(path, cwd):
+    """One line when the Claude settings of the repo are older than standards/claude-settings.json, else [].
+
+    The user may skip it for a set time with AI_CODING_SKIP=sync-settings:<date> in .env (scripts/lib/skip.py).
+    Skill links are not gated: a new worktree has none until sync-skills.py runs. env-prompt.py reports them.
+    """
+    root = repo_root(cwd).resolve()
+    target = (Path(cwd) / Path(os.path.expanduser(str(path)))).resolve()
+    if root != target and root not in target.parents:
+        return []
+    if "sync-settings" in skip.active(env.load(root)):
+        return []
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "sync-settings.py"), str(root), "--check"],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 1:
+        return []
+    return [
+        "run python3 %s %s to bring the settings up to date" % (ROOT / "scripts" / "sync-settings.py", root),
+        skip.hint("sync-settings"),
+    ]
+
+
 def edit_linter_failures(path, cwd):
     """One line when the repo defines no linter for the file, else []. Files outside the repo are free."""
     root = repo_root(cwd).resolve()
@@ -469,6 +496,7 @@ def edit_new_file(path, cwd):
 
 EDIT_CHECKS = {
     "env-check": edit_env_failures,
+    "sync-drift": edit_sync_failures,
     "linter-defined": edit_linter_failures,
     "new-file": edit_new_file,
 }
@@ -491,6 +519,23 @@ def edit_hits(path, cwd, only=None):
             rule = dict(rule, message=rule["message"] + " " + "; ".join(lines))
         hits.append(rule)
     return hits
+
+
+SKIP_ASSIGN = re.compile(skip.VARIABLE + r"\s*=")
+SKIP_RULE = {
+    "id": "skip-agent-edit",
+    "action": "deny",
+    "message": "Only the user sets %s in .env. Give the user the line to add; do not write it."
+    % skip.VARIABLE,
+}
+
+
+def skip_edit_hits(path, tool_input):
+    """A hit when an edit writes AI_CODING_SKIP into an .env file. Only the user may skip a step."""
+    name = Path(str(path)).name
+    if (name == ".env" or name.startswith(".env.")) and SKIP_ASSIGN.search(json.dumps(tool_input)):
+        return [SKIP_RULE]
+    return []
 
 
 def check_edit(path, cwd):
@@ -646,7 +691,10 @@ def hook():
         action, reason = check_command(tool_input.get("command", ""), cwd)
     elif tool in EDIT_TOOLS:
         path = tool_input.get("file_path") or tool_input.get("notebook_path", "")
-        action, reason = decide(first_in_session(edit_hits(path, cwd), data.get("session_id")))
+        hits = first_in_session(edit_hits(path, cwd), data.get("session_id")) + skip_edit_hits(
+            path, tool_input
+        )
+        action, reason = decide(hits)
     elif str(tool).startswith("mcp__"):
         action, reason = decide(mcp_hits(tool, tool_input, cwd))
     else:

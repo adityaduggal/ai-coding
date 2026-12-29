@@ -19,6 +19,9 @@ class LinterGateTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.bench, self.repo = envfixture.build(self.tmp.name)
+        envfixture.write_env(
+            self.repo, self.bench, AI_CODING_SKIP="sync-settings:2999-01-01"
+        )  # settings drift
 
     def tearDown(self):
         self.tmp.cleanup()

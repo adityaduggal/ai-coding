@@ -1,0 +1,4 @@
+{
+	"_doc": "Steps the user may skip for a set time with AI_CODING_SKIP=<step>:<YYYY-MM-DD> in .env (docs/developer/env-check.md). A step that protects data (protected branch, issue-numbered branch, force-push and gh pr ready denies) is not listed and cannot be skipped.",
+	"steps": ["sync-settings", "sync-skills", "agent-docs", "gh-ssh"]
+}

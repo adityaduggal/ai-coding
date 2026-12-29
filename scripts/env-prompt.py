@@ -11,6 +11,8 @@ which every repo type gets. Silent when all is well.
   out of date. Shown on every prompt until fixed.
 - GitHub SSH: when SSH to GitHub fails, the agent gets the docs link and the
   first-time setup steps, once per session (scripts/lib/ghssh.py).
+- After a merge: when the prompt says a PR is merged, the agent is told to run
+  `after-merge.py` for the latest merged PR, once for each PR and session.
 - Optional: commands the user may want to run (nvm use, .env drift, a branch
   that GitHub does not protect, merged branches not deleted on GitHub, gh poi). Shown once per session, so they cost no
   tokens on later prompts.
@@ -23,6 +25,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -34,8 +37,10 @@ sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import env  # noqa: E402
 import ghssh  # noqa: E402
 import layers  # noqa: E402
+import skip  # noqa: E402
 
 SLUG_TYPES = ("frappe-app", "home-assistant")  # types whose .env has GH_REPO
+MERGED_WORD = re.compile(r"\bmerged\b", re.IGNORECASE)
 
 spec = importlib.util.spec_from_file_location("check_env", ROOT / "scripts" / "check-env.py")
 check_env = importlib.util.module_from_spec(spec)
@@ -59,23 +64,34 @@ def script_line(name, repo):
     return "python3 %s/scripts/%s %s" % (ROOT, name, repo)
 
 
-def sync_failures(repo):
-    """Settings, skills and agent docs checks that ai-coding controls. The user fixes them before work."""
+def sync_failures(repo, skipped=None):
+    """Settings, skills and agent docs checks that ai-coding controls. The user fixes them before work.
+
+    A step in `skipped` (AI_CODING_SKIP in .env, scripts/lib/skip.py) is left out. Each other line
+    ends with the sentence that tells the user how to skip it.
+    """
+    skipped = skip.active(env.load(repo)) if skipped is None else skipped
     lines = []
-    if script_drifts("sync-settings.py", repo):
+    if "sync-settings" not in skipped and script_drifts("sync-settings.py", repo):
         lines.append(
-            "Claude settings differ from standards/claude-settings.json: `%s`"
-            % script_line("sync-settings.py", repo)
+            "Claude settings differ from standards/claude-settings.json: `%s`. %s"
+            % (script_line("sync-settings.py", repo), skip.hint("sync-settings"))
         )
-    if script_drifts("sync-skills.py", repo):
-        lines.append("skills are not linked for this repo: `%s`" % script_line("sync-skills.py", repo))
-    lint = run([sys.executable, str(ROOT / "scripts" / "agent-docs-lint.py"), str(repo)])
+    if "sync-skills" not in skipped and script_drifts("sync-skills.py", repo):
+        lines.append(
+            "skills are not linked for this repo: `%s`. %s"
+            % (script_line("sync-skills.py", repo), skip.hint("sync-skills"))
+        )
+    lint = None
+    if "agent-docs" not in skipped:
+        lint = run([sys.executable, str(ROOT / "scripts" / "agent-docs-lint.py"), str(repo)])
     if lint and lint.returncode == 1:
         lines += [
             "agent docs: " + line
             for line in lint.stdout.strip().splitlines()
             if line.strip() and "warning (vendored)" not in line
         ]
+        lines.append("agent docs: " + skip.hint("agent-docs"))
     return lines
 
 
@@ -155,6 +171,25 @@ def first_time(session, repo):
     return True
 
 
+def merged_hint(repo, prompt, session):
+    """Tells the agent to run after-merge.py when the user says a PR is merged (rules/gh-workflow.md, step 7)."""
+    gh = os.environ.get("ENV_PROMPT_GH", "gh")
+    if not MERGED_WORD.search(prompt or "") or not shutil.which(gh):
+        return ""
+    result = run([gh, "pr", "list", "--state", "merged", "--limit", "1", "--json", "number"], cwd=repo)
+    try:
+        number = json.loads(result.stdout)[0]["number"] if result and result.returncode == 0 else None
+    except (ValueError, KeyError, IndexError, TypeError):
+        number = None
+    if not number or not first_time(session, "after-merge-%s-%s" % (repo, number)):
+        return ""
+    return (
+        "PR #%s is merged. Run `python3 %s/scripts/after-merge.py %s` now, before anything else. Then comment "
+        "on each linked issue, tick the finished tasks, close an issue when its tasks are done, update the epic, "
+        "and ask the user to run /clear (rules/gh-workflow.md, step 7)." % (number, ROOT, number)
+    )
+
+
 def setup_steps(repo):
     script = lambda name, *rest: " ".join(["python3 %s/scripts/%s %s" % (ROOT, name, repo), *rest])  # noqa: E731
     return (
@@ -185,14 +220,20 @@ def message(repo, session):
         )
         if any("not found" in line and ("ai-coding.json" in line or ".env" in line) for line in failed):
             parts.append(setup_steps(repo))
-    fix_first = sync_failures(repo)
+    skipped = skip.active(env.load(repo))
+    fix_first = sync_failures(repo, skipped)
     if fix_first:
         parts.append(
             "Fix before work (ai-coding controls these). Give the user the commands:\n"
             + "\n".join("- " + line for line in fix_first)
         )
     if first_time(session, repo):
-        ssh = ghssh.diagnose(repo)
+        if skipped:
+            parts.append(
+                "Skipped by AI_CODING_SKIP in .env (the user set it): "
+                + ", ".join("%s until %s" % item for item in sorted(skipped.items()))
+            )
+        ssh = None if "gh-ssh" in skipped else ghssh.diagnose(repo)
         if ssh:
             parts.append("GitHub SSH problem: %s.\n%s" % (ssh[1], ghssh.guide(ssh[0], ghssh.key_of(ssh[1]))))
         hints = optional_hints(repo)
@@ -209,6 +250,8 @@ def main():
     if not out or out.returncode != 0:
         return 0
     repo = Path(out.stdout.strip())
+    session = data.get("session_id", "")
+    merged = merged_hint(repo, data.get("prompt", ""), session)
     if not {"frappe-app", "tooling", "home-assistant"} & set(layers.resolve(repo)):
         hints = poi_hints() if first_time(data.get("session_id", ""), repo) else []
         text = (
@@ -217,7 +260,8 @@ def main():
             else ""
         )
     else:
-        text = message(repo, data.get("session_id", ""))
+        text = message(repo, session)
+    text = "\n\n".join(part for part in (text, merged) if part)
     if text:
         print(
             json.dumps(

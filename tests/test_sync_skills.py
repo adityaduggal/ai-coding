@@ -149,6 +149,41 @@ class SyncSkillsTest(unittest.TestCase):
         self.run_sync(str(self.repo))
         self.assertEqual(self.run_sync(str(self.repo), "--check").returncode, 0)
 
+    def add_app_worktree(self):
+        git(self.repo, "add", "-A")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "init")
+        worktree = self.repo.parent / "app_worktree"
+        env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home))
+        subprocess.run(
+            ["git", "worktree", "add", "-q", str(worktree), "-b", "w"],
+            cwd=self.repo,
+            check=True,
+            capture_output=True,
+            env=env,
+        )
+        return worktree
+
+    def test_new_worktree_has_the_skill_links(self):
+        self.run_sync(str(self.repo))
+        worktree = self.add_app_worktree()
+        self.assertTrue((worktree / ".claude" / "skills" / "frappe-app-dev").is_symlink())
+        self.assertEqual(self.run_sync(str(worktree), "--check").returncode, 0)
+
+    def test_post_checkout_hook_of_the_repo_stays(self):
+        hook = self.repo / ".git" / "hooks" / "post-checkout"
+        hook.write_text("#!/bin/sh\necho mine\n")
+        result = self.run_sync(str(self.repo))
+        self.assertEqual(hook.read_text(), "#!/bin/sh\necho mine\n")
+        self.assertIn("post-checkout", result.stdout)
+
+    def test_check_and_hooks_path_write_no_hook(self):
+        hook = self.repo / ".git" / "hooks" / "post-checkout"
+        self.run_sync(str(self.repo), "--check")
+        self.assertFalse(hook.exists())
+        git(self.repo, "config", "core.hooksPath", str(self.repo.parent / "shared-hooks"))
+        self.run_sync(str(self.repo))
+        self.assertFalse((self.repo.parent / "shared-hooks").exists())
+
     def test_global_removes_type_links_and_keeps_real_dirs(self):
         target = self.home / ".claude" / "skills"
         target.mkdir(parents=True)

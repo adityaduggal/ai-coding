@@ -134,7 +134,7 @@ def sync(repo, check):
         messages.append("created %s from .env.example" % path.name)
     for key, _ in additions:
         messages.append("added %s (example value, review it)" % key)
-    known = {k for k, _ in wanted}
+    known = {k for k, _ in wanted} | {"AI_CODING_SKIP"}  # the user's temporary skip: scripts/lib/skip.py
     for key in sorted(have - known):
         messages.append("extra key %s is not in .env.example" % key)
     ignore = repo / ".gitignore"

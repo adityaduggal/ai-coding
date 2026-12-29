@@ -6,7 +6,7 @@ import shutil
 import tempfile
 import unittest
 import unittest.mock
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 ROOT = Path(__file__).resolve().parent.parent
 SPEC = importlib.util.spec_from_file_location("new_repo", ROOT / "scripts" / "new-repo.py")
@@ -162,6 +162,15 @@ class NewRepoTest(unittest.TestCase):
         )
         head, tail = original.rsplit("\n\t]", 1)
         self.assertEqual(self.config.read_text(), "%s,\n\t\t%s\n\t]%s" % (head, entry, tail))
+
+
+class ScriptPathTest(unittest.TestCase):
+    def test_bash_gets_a_path_with_forward_slashes(self):
+        root = PureWindowsPath("D:/coding/ai-coding")
+        with unittest.mock.patch.object(new_repo, "ROOT", root):
+            with unittest.mock.patch.object(new_repo, "run") as run:
+                new_repo.script("gh-labels-sync.sh", "o/r")
+        run.assert_called_once_with(["bash", "D:/coding/ai-coding/scripts/gh-labels-sync.sh", "o/r"])
 
 
 if __name__ == "__main__":

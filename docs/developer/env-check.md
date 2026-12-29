@@ -17,7 +17,7 @@ Only a `frappe-app`, `home-assistant` or `tooling` (ai-coding) repo is checked. 
 
 - **Stop.** `check-env.py` fails. The agent sees the failure lines on every prompt. It is told not to change code and to tell the user the fix. The guard (`docs/developer/guardrails.md`) also denies file edits until the check passes.
 - **Setup.** When `ai-coding.json` or `.env` is missing, the message has the setup steps. The one command is `setup-repo.py <repo> --site <site>`. The guard keeps these setup files editable while the check fails: `.env*`, `ai-coding.json`, `.nvmrc`, `.pre-commit-config.yaml` and `requirements*.txt`, and its deny message names the command.
-- **Fix first.** Claude settings, skill links or md size caps are out of date. Shown on every prompt until fixed.
+- **Fix first.** Claude settings, skill links or md size caps are out of date. Shown on every prompt until fixed. Old settings also make the guard deny file edits (rule `sync-drift`), so a repo cannot keep working on old rules. The message gives the sync command and, as an escape, the `.env` line `AI_CODING_SKIP=<step>:<date>` that skips the step until that date (`standards/env.md`, "Skip a step for a set time"). Only the user adds the line. A repo whose settings are too old to hold the guard needs one manual `sync-settings.py` run first.
 - **Optional.** Shown once per session: `nvm install && nvm use`, `.env` drift, a protected branch that GitHub does not protect. The agent does not run them. The user decides.
 
 If the hook fails, it prints nothing and the prompt goes on.

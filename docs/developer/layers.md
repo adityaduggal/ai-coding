@@ -84,8 +84,11 @@ agent to give the user the fix commands in its first reply, before any other
 command. Nothing is printed when all is in sync. Repos in `standards/repos.json`
 are reported by `sync-repos.py` instead.
 
-Run the repo sync in each new worktree too, because a worktree has its own
-`.claude/skills` folder.
+A worktree has its own `.claude/skills` folder. The repo sync writes a
+`post-checkout` git hook, so `git worktree add` links the skills of the new
+worktree. A `post-checkout` hook that is already there stays: add the call to it
+by hand. With `core.hooksPath` set, no hook is written. Then run the repo sync in
+each new worktree.
 
 The script changes only symlinks into the store. A skill folder committed to
 a repo stays as it is. The `frappe-app-rules` skill is a link into `skills/` of

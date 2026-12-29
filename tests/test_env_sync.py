@@ -55,6 +55,11 @@ class EnvSyncTest(unittest.TestCase):
         self.assertIn("OLD_KEY", result.stdout)
         self.assertIn("OLD_KEY=1", (self.repo / ".env").read_text())
 
+    def test_the_skip_variable_is_not_an_extra_key(self):
+        (self.repo / ".env.example").write_text(EXAMPLE)
+        (self.repo / ".env").write_text(EXAMPLE + "AI_CODING_SKIP=sync-settings:2999-01-01\n")
+        self.assertNotIn("AI_CODING_SKIP", self.run_sync().stdout)
+
     def test_in_sync_prints_nothing(self):
         (self.repo / ".env.example").write_text(EXAMPLE)
         (self.repo / ".env").write_text(EXAMPLE)

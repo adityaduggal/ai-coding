@@ -48,7 +48,7 @@ def run(args, cwd=None):
 
 def script(name, *args):
     command = ["bash"] if name.endswith(".sh") else [sys.executable]
-    return run(command + [str(ROOT / "scripts" / name), *map(str, args)])
+    return run(command + [(ROOT / "scripts" / name).as_posix(), *map(str, args)])
 
 
 class NewRepo:
