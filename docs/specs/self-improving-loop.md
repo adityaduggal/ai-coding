@@ -1,6 +1,6 @@
 ---
 title: Self-improving ai-coding loop
-status: draft
+status: in-progress
 created: 2026-12-30
 updated: 2026-12-30
 ---
@@ -87,7 +87,7 @@ One task runs at a time, with a turn limit and a time limit.
 
 The part of the week that has passed comes from `resetsAt` minus 7 days. This is right only if the reset time stays the same during the week. Phase 1 checks that. If it moves, the pacing goes back to the owner before phase 3.
 
-**How the usage is read.** A `claude -p` run with `--output-format stream-json --verbose` prints a `rate_limit_event`. Tested on 2026-12-30 with Claude Code 2.1.358. The fields are `rate_limit_info.unifiedWindows.five_hour` and `.seven_day`, each with `utilization` (0 to 1) and `resetsAt` (Unix seconds). The script gets them from one very small Haiku call. If the event or a field is missing, the script does not start a task.
+**How the usage is read.** A `claude -p` run with `--output-format stream-json --verbose` prints a `rate_limit_event`. Tested on 2026-12-30 with Claude Code 2.1.358. The fields are `rate_limit_info.unifiedWindows.five_hour` and `.seven_day`, each with `utilization` (0 to 1) and `resetsAt` (Unix seconds). The script gets them from one very small Haiku call (about 660 tokens). If the event or a field is missing, the script does not start a task.
 
 **Money.** The script stops if `isUsingOverage` is true. It refuses to start if `ANTHROPIC_API_KEY` is set. It never turns on usage credits.
 
@@ -201,12 +201,13 @@ Phase 0, owner setup (the agent prepares the commands, the owner runs them):
 - [ ] Delete the repo secret `ANTHROPIC_API_KEY`. No workflow uses it, and it allows paid API use
 - [ ] Create the Claude token for the loop with `claude setup-token`
 
-Phase 1, usage and pacing:
+Phase 1, usage and pacing. Plan below: "Plan for phase 1".
 
-- [ ] `standards/models.yml` and its tests: Opus 5.6 and Sonnet 5.6
-- [ ] Usage reader and log, with tests on a saved `rate_limit_event`
-- [ ] Pacing rules, with tests for each row of the table and for missing data
-- [ ] One week of baseline data in `docs/developer/token-budget.md` (#112). Check that the weekly reset time does not move
+- [ ] 1.1 Current models in `standards/models.yml`
+- [ ] 1.2 Usage reader
+- [ ] 1.3 Pacing rules
+- [ ] 1.4 Command and log
+- [ ] 1.5 One week of baseline data in `docs/developer/token-budget.md` (#112). Check that the weekly reset time does not move
 
 Phase 2, watched runs:
 
@@ -233,6 +234,115 @@ Phase 5, auto-merge:
 
 - [ ] Low-risk check, with tests for each protected path
 - [ ] The owner turns it on after 5 clean PRs
+
+## Plan for phase 1
+
+> For agents: use superpowers:subagent-driven-development or superpowers:executing-plans, one task at a time.
+
+**Goal:** a command that reads the Pro limits, logs them, and says if the loop may start a task.
+
+**Architecture:** two modules without side effects in `scripts/lib/` (`usage.py` reads the event, `pacing.py` decides) and one command, `scripts/loop-usage.py`, that calls Claude and writes the log. Nothing in this phase starts work.
+
+**Constraints for every task**
+
+- Python 3.8, standard library only, plus PyYAML through `scripts/lib/workflows.py`. Tests use `unittest`, like the other files in `tests/`.
+- No test calls Claude or the network. The tests use a saved event.
+- Percent values are 0 to 100. The event gives 0 to 1.
+- Do not read `~/.claude/.credentials.json` or call an API that is not documented.
+- Tokens by model for #112 come from the existing tool `ccusage`, not from new code.
+
+**Cases that are easy to miss.** Each has a test below: a missing or malformed event, a window whose reset time has passed, a damaged line in the log, `claude` missing or hanging, and `ANTHROPIC_API_KEY` set.
+
+### Task 1.1: Current models
+
+Files: `standards/models.yml`, `tests/test_models.py`, `tests/test_sync_agents.py`.
+
+- [ ] In both tests, change the expected ids to `claude-opus-5-6` and `claude-sonnet-5-6`. Haiku stays `claude-haiku-5-5`. Run `python3 -m pytest tests/test_models.py tests/test_sync_agents.py -q`: it fails.
+- [ ] Change the same two ids in `models.yml`. Replace the Fable comment with `# The loop never uses a model above Opus. Use Fable (claude-fable-5-2) only when the owner asks.` Run again: it passes.
+- [ ] Commit: `fix: current Opus and Sonnet in models.yml (#207)`
+
+### Task 1.2: Usage reader
+
+Files: create `scripts/lib/usage.py`, `tests/test_usage.py`, `tests/fixtures/rate_limit_event.jsonl`.
+
+Produces:
+
+- `Window(used: float, resets_at: int)` and `Usage(five_hour: Window, seven_day: Window, overage: bool)`, both `NamedTuple`
+- `class UsageError(Exception)`
+- `parse(lines: Iterable[str]) -> Usage`: uses the last `rate_limit_event`, skips lines that are not JSON, raises `UsageError` if the event, a window or a number is missing
+
+Steps:
+
+- [ ] Fixture: three lines, `{"type": "system", "subtype": "init"}`, a line `not json`, and this event:
+
+```json
+{"type": "rate_limit_event", "rate_limit_info": {"isUsingOverage": false, "unifiedWindows": {"five_hour": {"utilization": 0.1, "resetsAt": 1798585800}, "seven_day": {"utilization": 0.03, "resetsAt": 1798617600}}}}
+```
+
+- [ ] Tests: the fixture gives `five_hour.used` 10.0, `five_hour.resets_at` 1798585800, `seven_day.used` 3.0, `seven_day.resets_at` 1798617600 and `overage` False (`assertAlmostEqual` for the percent values). `UsageError` for: no lines, no `seven_day`, `utilization` null, `utilization` "0.1" as text. `isUsingOverage` true gives `overage` True. Run `python3 -m pytest tests/test_usage.py -q`: it fails.
+- [ ] Write the module. Run again: it passes.
+- [ ] Commit: `feat: read the Claude limits from the rate limit event (#207)`
+
+### Task 1.3: Pacing rules
+
+Files: create `scripts/lib/pacing.py`, `tests/test_pacing.py`.
+
+Uses `Usage` and `Window` from task 1.2. Produces:
+
+- `WEEK = 604800`, `LINE = ((0.0, 0.0), (0.5, 25.0), (0.9, 70.0), (1.0, 90.0))`
+- `week_line(passed: float) -> float`: straight line between the points, `passed` limited to 0 to 1
+- `task_cost(records: list) -> float`: median `weekly_cost` of the last 10 records with `kind` `"task"`, at least 1.0. With fewer than 10, 3.0
+- `decide(usage: Usage, now: int, records: list) -> Tuple[bool, str]`: may a task start, and the reason
+
+A record is a dict with `at`, `kind` (`"check"` or `"task"`), `five_hour`, `five_hour_resets_at`, `seven_day` and `seven_day_resets_at`. A task record holds the reading after the task, and also `weekly_cost`.
+
+`decide` says no at the first rule that matches, in this order:
+
+| Rule | Reason starts with |
+|---|---|
+| `overage` is true | `overage` |
+| a `resets_at` is not after `now` | `stale` |
+| `seven_day.used + task_cost` is above `week_line` | `weekly` |
+| `five_hour.used` is 70 or more, or 85 or more when the window ends in 1800 seconds or less | `5-hour` |
+| the owner is active | `owner` |
+
+The owner is active when `five_hour.used` is more than 1.0 above the last record. If the last record has another `five_hour_resets_at`, compare with 0. With no records, the owner is not active.
+
+- [ ] Tests for `week_line`: 0 gives 0, 0.5 gives 25, 0.7 gives 47.5, 0.9 gives 70, 0.95 gives 80, 1 gives 90, -1 gives 0, 2 gives 90.
+- [ ] Tests for `task_cost`: 9 task records give 3.0. 10 with cost 0 give 1.0. 10 with cost 4 give 4.0. `check` records do not count.
+- [ ] Tests for `decide` at half of the week, with no records and `five_hour.used` 10: weekly 22 starts, weekly 23 gives `weekly`. With weekly 0: 5-hour 69 starts, 70 gives `5-hour`, 84 with 1800 seconds left starts, 85 gives `5-hour`. One test for each other row. Owner: a last record at 10 and now 11 starts, now 12 gives `owner`. A new window with 2 used gives `owner`.
+- [ ] Run `python3 -m pytest tests/test_pacing.py -q`: it fails. Write the module. Run again: it passes.
+- [ ] Commit: `feat: pacing rules for the loop (#207)`
+
+### Task 1.4: Command and log
+
+Files: create `scripts/loop-usage.py`, `tests/test_loop_usage.py`.
+
+Uses `parse`, `decide` and `workflows.model_for_tier("small", "claude")`. The command:
+
+```sh
+claude -p ok --model <small tier> --output-format stream-json --verbose \
+  --setting-sources "" --strict-mcp-config --tools "" --disable-slash-commands \
+  --system-prompt "Reply with ok." --no-session-persistence
+```
+
+Tested on 2026-12-30: about 660 tokens, and no change to `~/.claude/settings.json`. Run it in an empty temp directory, with stdin closed (`subprocess.DEVNULL`) and a time limit of 60 seconds.
+
+- Log: `~/.local/state/aic-loop/usage.jsonl`, or the path in `AIC_LOOP_LOG`. One `check` record for each run, written after the decision. A line that is not JSON is skipped when the log is read.
+- Output: one line, for example `start: no (weekly 26% + 3% is above the line 25%) | 5-hour 10%, resets 04:40 | week 26%, resets Wed 13:30`.
+- Exit codes: 0 a task may start, 1 it may not, 2 the usage could not be read. On 2, nothing goes in the log.
+
+- [ ] Tests run the script with a fake `claude` first in `PATH` (a small shell script that prints the fixture with reset times in the future) and a temp `AIC_LOOP_LOG`: exit 0 and one record with `kind` `check`. A damaged line in the log does not stop it. A fake that prints nothing gives exit 2 and no record. No `claude` in `PATH` gives exit 2. `ANTHROPIC_API_KEY` set gives exit 2, `ANTHROPIC_API_KEY` in stderr, and the fake is not called. For the hang, import the module and patch `subprocess.run` to raise `TimeoutExpired`: exit 2.
+- [ ] Run `python3 -m pytest tests/test_loop_usage.py -q`: it fails. Write the script. Run again: it passes. Then run `python3 -m pytest tests -q -n auto`: all pass.
+- [ ] Run `python3 scripts/loop-usage.py` once for real and compare it with `claude.ai/settings/usage`.
+- [ ] Commit: `feat: loop-usage.py reads, logs and checks the Claude limits (#207)`
+
+### Task 1.5: Baseline
+
+- [ ] The owner runs `loop-usage.py` every 30 minutes for one week with a user cron entry. The agent gives the line. A check costs about 660 tokens.
+- [ ] After the week, write in `docs/developer/token-budget.md`: weekly use at reset, the highest weekly use that one 5-hour window gives, and if `seven_day_resets_at` stayed the same during the week.
+- [ ] If the reset time moved, stop and ask the owner about the pacing.
+- [ ] Commit: `docs: one-week baseline of the Claude limits (#207)`
 
 ## Open Questions
 
