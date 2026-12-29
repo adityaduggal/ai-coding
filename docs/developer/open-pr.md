@@ -5,7 +5,8 @@ pushed and has none. It never merges. Spec: `docs/specs/open-pr-workflow.md`.
 
 ## What it does
 
-On a push to any branch except `master`, `main` and `version-*`:
+On a push to any branch except `master`, `main` and `version-*`, unless a bot pushed it
+(the loop opens its own pull request, `docs/specs/self-improving-loop.md`):
 
 1. It skips the branch if a pull request exists in any state.
 1a. It skips the branch if the pusher has another open draft PR, and prints a notice. The user then adds the work to that draft, or opens a PR by hand. The agent never decides between the two (`rules/gh-workflow.md` step 5).
