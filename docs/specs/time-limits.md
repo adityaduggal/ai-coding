@@ -17,6 +17,7 @@ Rules and limits: `rules/time-limits.md`.
 
 - `scripts/lib/timelimit.py` decides from the parsed command. The guard calls it for the Bash tool in every folder.
 - The guard denies and gives the fix. It does not rewrite the command, because the `rtk` hook already rewrites it.
+- `scripts/lib/wrappers.py` takes `timeout`, `sudo -u x`, `env`, `nice` and shell words such as `do` off a command before any guard rule looks at it. Before this, `timeout 60 git push origin master` passed the guard.
 - The line for the user is the `systemMessage` of the hook.
 - `scripts/run-tests.py` runs the tests in parallel and stops them with their child processes.
 
@@ -34,3 +35,4 @@ Rejected: settings alone, because they cannot stop a background command. A watch
 
 - A loop in the shell (`while ...; do sleep 5; done`) is not found. It moves to the background after 60 seconds.
 - The PowerShell tool is not checked.
+- `xargs pytest` is not found.

@@ -20,7 +20,7 @@ import timelimit  # noqa: E402
 
 
 def check(command, background=False):
-    return timelimit.check(guard.segments(command), background)
+    return timelimit.check(command, background, guard.raw_segments)
 
 
 class CheckTest(unittest.TestCase):
@@ -38,6 +38,11 @@ class CheckTest(unittest.TestCase):
             "yarn build",
             "claude -p hello",
             "tail -f x.log",
+            "for f in a b; do pytest $f; done",
+            "if true; then ./env/bin/python -m unittest; fi",
+            "sudo -u frappe bench migrate",
+            "~/v12/env/bin/bench --site a --verbose backup",
+            "bash -c 'cd x && pytest'",
         ):
             with self.subTest(command):
                 problem, _ = check(command)
@@ -53,6 +58,12 @@ class CheckTest(unittest.TestCase):
             "tail -20 x.log",
             "npm --version",
             "git commit -m 'run pytest and bench migrate'",
+            "bench --site a mariadb -e 'update tabItem set build = 1'",
+            "bench --site a execute x.update",
+            "pytest --version",
+            "command -v pytest",
+            "npm run ci-lint",
+            "npm test -- --help",
         ):
             with self.subTest(command):
                 self.assertEqual(check(command), (None, None))
@@ -65,6 +76,8 @@ class CheckTest(unittest.TestCase):
             ("timeout --kill-after=5 60 pytest", 60),
             ("X=1 timeout 10m bench --site a migrate", 600),
             ("timeout 5 git fetch && timeout 90 npm ci", 90),
+            ("timeout 60 bash -c 'pytest tests'", 60),
+            ("sudo timeout 60 nice -n 5 pytest", 60),
         ):
             with self.subTest(command):
                 self.assertEqual(check(command), (None, seconds))
@@ -72,12 +85,44 @@ class CheckTest(unittest.TestCase):
     def test_limit_that_is_too_high(self):
         self.assertIn("180", check("timeout 181 pytest")[0])
         self.assertIn("600", check("timeout 1h bench build")[0])
-        self.assertIn("600", check("timeout 0 bench build")[0], "0 means no limit")
+        self.assertIn("0 means no limit", check("timeout 0 bench build")[0])
+        for wrapped in ("nice pytest", "bash -c pytest", "env X=1 pytest"):
+            self.assertIn("180", check("timeout 600 " + wrapped)[0], wrapped)
         self.assertIn("600", check("timeout 601 ./job.sh")[0])
 
     def test_background_command_needs_a_limit(self):
         self.assertIn("timeout 600", check("./job.sh", background=True)[0])
         self.assertEqual(check("timeout 600 ./job.sh", background=True), (None, 600))
+
+
+class NoticeTest(unittest.TestCase):
+    def test_rounds_up(self):
+        self.assertIn("at most 3 min", timelimit.notice(150, "x"))
+        self.assertEqual(timelimit.notice(59, "x"), "")
+
+
+class WrappedCommandTest(unittest.TestCase):
+    """A wrapper such as timeout must not hide a command from the other rules."""
+
+    def test_guard_sees_the_command_behind_the_wrapper(self):
+        for command in (
+            "git push origin master",
+            "gh pr ready 5",
+        ):
+            for wrapper in (
+                "timeout 60 %s",
+                "timeout -k 5 -s KILL 1m %s",
+                "nice -n 5 %s",
+                "sudo -u me %s",
+                "env -u A B=1 %s",
+                "sudo timeout 60 env X=1 %s",
+                "timeout 60 bash -c '%s'",
+                "for i in 1; do %s; done",
+                "if true; then %s; fi",
+                "! %s",
+            ):
+                with self.subTest(wrapper % command):
+                    self.assertEqual(guard.check_command(wrapper % command, str(ROOT))[0], "deny")
 
 
 class HookTest(unittest.TestCase):
@@ -107,12 +152,20 @@ class HookTest(unittest.TestCase):
         self.assertEqual(self.hook(command="git status", description="Show status"), {})
         self.assertEqual(self.hook(command="timeout 20 git fetch", description="Fetch"), {})
 
+    def test_says_nothing_when_the_user_is_asked(self):
+        with mock.patch.object(guard, "check_command", return_value=("ask", "sure?")):
+            data = {"cwd": "/", "tool_name": "Bash", "tool_input": {"command": "timeout 90 x"}}
+            with mock.patch.object(sys, "stdin", io.StringIO(json.dumps(data))):
+                with contextlib.redirect_stdout(io.StringIO()) as stdout:
+                    guard.hook()
+        self.assertNotIn("systemMessage", json.loads(stdout.getvalue()))
+
     def test_other_shell_is_not_checked(self):
         self.assertEqual(self.hook(tool="PowerShell", command="pytest tests"), {})
 
     def test_machine_without_the_timeout_command(self):
         with mock.patch.object(timelimit.shutil, "which", return_value=None):
-            self.assertEqual(timelimit.check([["pytest"]], False), (None, None))
+            self.assertEqual(check("pytest"), (None, None))
 
 
 class RunTestsTest(unittest.TestCase):

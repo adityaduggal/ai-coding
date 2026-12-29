@@ -1,36 +1,50 @@
 """Find shell commands that can run for a long time without a limit. Rules: rules/time-limits.md."""
 
+import math
 import re
 import shutil
 
+import wrappers
+
 TEST_LIMIT = 180
 LIMIT = 600
-UNITS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
 
-TESTS = re.compile(r"\S*python[\d.]*\s(.*\s)?-m\s+(pytest|unittest)\b|\S*pytest\b|uv\s+run\s(.*\s)?pytest\b")
+TESTS = re.compile(
+    r"(\S*/)?(python[\d.]*(\s+-\S+)*\s+-m\s+(pytest|unittest)\b|pytest\b)|uv\s+run\s(.*\s)?pytest\b"
+)
 LONG = re.compile(
-    r"bench\s(.*\s)?(run-tests|migrate|build|update|backup|restore|reinstall|install-app|get-app)\b"
+    r"(\S*/)?bench(\s+--site\s+\S+|\s+-\S+)*"
+    r"\s+(run-tests|migrate|build|update|backup|restore|reinstall|install-app|get-app)(\s|$)"
     r"|pre-commit\s+run\b.*\s(--all-files|-a)\b"
-    r"|(npm|yarn|pnpm)\s+(run\s+)?(ci|install|build|test)\b"
+    r"|(npm|yarn|pnpm)\s+(run\s+)?(ci|install|build|test)(\s|$)"
     r"|claude\s(.*\s)?(-p|--print)\b"
     r"|(tail|journalctl)\s(.*\s)?(-f|-F|--follow)\b"
     r"|watch\s"
 )
+QUICK = {"--version", "--help", "-h"}
 
 
-def check(segments, background):
-    """(problem, None) when a command needs a limit, else (None, its highest limit in seconds or None)."""
+def check(command, background, split):
+    """(problem, None) when a command needs a limit, else (None, its highest limit in seconds or None).
+
+    split(command) gives the simple commands as token lists, with their wrappers.
+    """
     if shutil.which("timeout") is None:  # macOS has no timeout command
         return None, None
     limits = []
-    for segment in segments:
-        seconds, command = split_limit(segment)
-        top = TEST_LIMIT if TESTS.match(command) else LIMIT
-        if seconds is None and (TESTS.match(command) or LONG.match(command)):
-            return "This command can run for a long time. Start it with `timeout %d`." % top, None
-        if seconds is not None and not 0 < seconds <= top:
+    for seconds, segment in commands(command, split, None):
+        text = " ".join(segment)
+        tests = bool(TESTS.match(text))
+        top = TEST_LIMIT if tests else LIMIT
+        if seconds is None:
+            if (tests or LONG.match(text)) and not QUICK & set(segment):
+                return "This command can run for a long time. Start it with `timeout %d`." % top, None
+            continue
+        if seconds == 0:
+            return "In `timeout`, 0 means no limit. Use at most `timeout %d` here." % top, None
+        if seconds > top:
             return "The time limit is too high. Use at most `timeout %d` here." % top, None
-        limits += [seconds] if seconds else []
+        limits.append(seconds)
     if background and not limits:
         return (
             "A background command has no limit of its own. Start it with `timeout %d` or less." % LIMIT,
@@ -39,20 +53,20 @@ def check(segments, background):
     return None, max(limits, default=None)
 
 
-def split_limit(segment):
-    """(seconds, the rest as text) of `timeout [options] 3m command`. Seconds is None without a timeout."""
-    if not segment or segment[0] != "timeout":
-        return None, " ".join(segment)
-    rest = segment[1:]
-    while rest and rest[0].startswith("-"):
-        rest = rest[2:] if rest[0] in ("-k", "-s", "--kill-after", "--signal") else rest[1:]
-    duration = re.match(r"(\d+(?:\.\d+)?)([smhd]?)$", rest[0]) if rest else None
-    seconds = float(duration.group(1)) * UNITS[duration.group(2)] if duration else None
-    return seconds, " ".join(rest[1:])
+def commands(command, split, outer):
+    """(seconds, tokens) of each simple command. `timeout 60 bash -c "a; b"` limits a and b."""
+    for segment in split(command):
+        tokens, own = wrappers.strip(segment)
+        seconds = outer if own is None else own
+        inner = wrappers.shell_command(tokens)
+        if inner is not None:
+            yield from commands(inner, split, seconds)
+        elif tokens:
+            yield seconds, tokens
 
 
 def notice(seconds, description):
     """The line for the user before a command of a minute or more, or an empty text."""
     if not seconds or seconds < 60:
         return ""
-    return "Running, at most %.0f min: %s" % (seconds / 60, description or "a long command")
+    return "Running, at most %d min: %s" % (math.ceil(seconds / 60), description or "a long command")

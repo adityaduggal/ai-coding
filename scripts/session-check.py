@@ -42,7 +42,7 @@ def drift(args):
         [sys.executable, str(ROOT / "scripts" / "sync-settings.py"), *args, "--check"],
         capture_output=True,
         text=True,
-        timeout=25,
+        timeout=12,
     )
     return result.returncode == 1
 
@@ -113,7 +113,7 @@ def big_logs():
         [sys.executable, str(ROOT / "scripts" / "log-check.py"), "--daily"],
         capture_output=True,
         text=True,
-        timeout=25,
+        timeout=12,
     )
     return result.stdout.splitlines()
 

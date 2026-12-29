@@ -44,10 +44,9 @@ import env  # noqa: E402
 import layers  # noqa: E402
 import skip  # noqa: E402
 import timelimit  # noqa: E402
+import wrappers  # noqa: E402
 
 SEPARATORS = set("();<>|&\n")
-PREFIXES = {"sudo", "env", "rtk", "bypass", "command", "time", "nohup", "exec"}
-SHELLS = {"bash", "sh", "zsh"}
 SHELL_TOOLS = {"Bash", "PowerShell"}
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 RANK = {"allow": 0, "ask": 1, "deny": 2}
@@ -114,10 +113,11 @@ def parse(command, keep_env=False):
             current.append(token)
     cleaned = []
     for seg, written in result:
-        while seg and not keep_env and (seg[0] in PREFIXES or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", seg[0])):
-            seg = seg[1:]
-        if seg and seg[0] in SHELLS and "-c" in seg[1:-1]:
-            cleaned += parse(seg[seg.index("-c") + 1], keep_env)
+        if not keep_env:
+            seg, _ = wrappers.strip(seg)
+        inner = wrappers.shell_command(seg)
+        if inner is not None:
+            cleaned += parse(inner, keep_env)
             cleaned.append(([], written))
             continue
         cleaned.append((seg, written))
@@ -127,6 +127,11 @@ def parse(command, keep_env=False):
 def segments(command, keep_env=False):
     """Return each simple command as a token list, prefixes removed."""
     return [seg for seg, _ in parse(command, keep_env) if seg]
+
+
+def raw_segments(command):
+    """Each simple command with its wrappers, such as `timeout 60`."""
+    return segments(command, keep_env=True)
 
 
 def segment_text(seg):
@@ -692,13 +697,13 @@ def hook():
     if tool in SHELL_TOOLS:
         action, reason = check_command(tool_input.get("command", ""), cwd)
         if tool == "Bash" and action != "deny":
-            problem, seconds = timelimit.check(
-                segments(tool_input["command"]), bool(tool_input.get("run_in_background"))
-            )
+            background = bool(tool_input.get("run_in_background"))
+            problem, seconds = timelimit.check(tool_input["command"], background, raw_segments)
+            line = timelimit.notice(seconds, tool_input.get("description"))
             if problem:
                 action, reason = "deny", "[time-limit] %s (rules/time-limits.md)" % problem
-            elif timelimit.notice(seconds, tool_input.get("description")):
-                output["systemMessage"] = timelimit.notice(seconds, tool_input.get("description"))
+            elif line and action == "allow":
+                output["systemMessage"] = line
     elif tool in EDIT_TOOLS:
         path = tool_input.get("file_path") or tool_input.get("notebook_path", "")
         hits = first_in_session(edit_hits(path, cwd), data.get("session_id")) + skip_edit_hits(

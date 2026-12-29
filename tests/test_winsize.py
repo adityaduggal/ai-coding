@@ -50,7 +50,19 @@ class FindingsTest(unittest.TestCase):
         self.assertEqual(self.findings(disk=76, distro=None, linux_used=None), "")
 
     def test_damaged_data(self):
-        self.assertEqual(winsize.findings({}, "coding", GB), [])
+        for broken in (
+            {},
+            {"folders": None, "wsl_disks": None, "free": None, "used": "x"},
+            {"folders": {"User temp": None}, "wsl_disks": [None, {"name": None, "size": None}]},
+        ):
+            with self.subTest(broken):
+                self.assertEqual(winsize.findings(broken, "coding", GB), [])
+                self.assertEqual(winsize.sizes(broken), {})
+
+    def test_powershell_shapes_of_a_list(self):
+        disk = data(disk=76)["wsl_disks"][0]
+        for shape in (disk, {"value": [disk], "Count": 1}):
+            self.assertEqual(len(winsize.findings({"wsl_disks": shape}, "coding", GB)), 1)
 
 
 class ReadTest(unittest.TestCase):

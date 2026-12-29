@@ -40,6 +40,8 @@ def run(command, limit):
     except subprocess.TimeoutExpired:
         print("run-tests: stopped after %d seconds" % limit, file=sys.stderr)
         return 124
+    except KeyboardInterrupt:
+        return 130
     finally:
         # Also after Ctrl+C: the tests run in their own process group.
         if process.poll() is None:
