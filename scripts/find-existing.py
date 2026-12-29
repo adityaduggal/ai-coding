@@ -21,6 +21,7 @@ import sys
 
 
 def main(argv):
+    sys.stdout.reconfigure(errors="replace")  # a console code page cannot print every description
     args = argv[1:]
     limit = "10"
     if "--limit" in args:
@@ -45,7 +46,7 @@ def main(argv):
         "fullName,stargazersCount,description,pushedAt,url",
     ]
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+        result = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
         found = json.loads(result.stdout) if result.returncode == 0 else None
     except (OSError, ValueError, subprocess.TimeoutExpired):
         found = None

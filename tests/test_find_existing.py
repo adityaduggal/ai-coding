@@ -62,6 +62,20 @@ class FindExistingTest(unittest.TestCase):
         self.assertIn("c/mid", lines[1])
         self.assertIn("a/small", lines[2])
 
+    def test_non_ascii_output_under_a_narrow_code_page(self):
+        self.fake_gh([])
+        data = Path(self.tmp.name) / "data.json"
+        data.write_text(
+            json.dumps([dict(RESULTS[0], description="big \u2014 tool")], ensure_ascii=False), "utf-8"
+        )
+        env = dict(
+            os.environ, FIND_EXISTING_GH=str(self.gh), LC_ALL="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0"
+        )
+        env.pop("PYTHONIOENCODING", None)
+        result = subprocess.run([sys.executable, str(SCRIPT), "x"], capture_output=True, env=env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(b"a/small", result.stdout)
+
     def test_searches_by_stars_with_the_keywords(self):
         self.fake_gh(RESULTS)
         self.run_script("frappe", "skill", "--limit", "5")
