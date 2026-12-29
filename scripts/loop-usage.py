@@ -29,6 +29,8 @@ import notify  # noqa: E402
 import pacing  # noqa: E402
 import usage  # noqa: E402
 
+# About 3 weeks at one check each 30 minutes, and under 200 KB (rules/logs.md).
+MAX_LINES = 1000
 READING = ("five_hour", "five_hour_resets_at", "seven_day", "seven_day_resets_at")
 
 
@@ -111,13 +113,14 @@ def is_complete(record):
 
 
 def append(path, record):
+    """Add the record and keep the last MAX_LINES lines."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    line = json.dumps(record) + "\n"
-    # After half a line, start a new one: else this record is lost too.
-    if path.exists() and not path.read_bytes().endswith(b"\n") and path.stat().st_size:
-        line = "\n" + line
-    with path.open("a") as log:
-        log.write(line)
+    lines = path.read_text(errors="replace").splitlines() if path.exists() else []
+    lines.append(json.dumps(record))
+    # Replace the file in one step: a power cut leaves the old log or the new one.
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text("\n".join(lines[-MAX_LINES:]) + "\n")
+    temporary.replace(path)
 
 
 def check_record(reading, now):

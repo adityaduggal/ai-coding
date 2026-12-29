@@ -144,6 +144,17 @@ class LoopUsageTest(unittest.TestCase):
         self.run_script()
         self.assertEqual(json.loads(self.log.read_text().splitlines()[1])["kind"], "check")
 
+    def test_log_keeps_only_the_last_1000_lines(self):
+        self.assertEqual(self.run_script().returncode, 0)
+        record = self.log.read_text()
+        self.log.write_text("old\n" + record * 1000)
+        self.assertEqual(self.run_script().returncode, 0)
+        lines = self.log.read_text().splitlines()
+        self.assertEqual(len(lines), 1000)
+        self.assertNotIn("old", lines)
+        self.assertGreaterEqual(json.loads(lines[-1])["at"], json.loads(record)["at"])
+        self.assertEqual([path.name for path in self.log.parent.iterdir()], ["usage.jsonl"])
+
     def test_log_that_cannot_be_written(self):
         self.log.parent.write_text("a file, not a folder")
         self.assert_error("FileExistsError")

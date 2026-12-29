@@ -13,6 +13,7 @@ python3 scripts/loop-usage.py
 It prints one line: may a task start, why, and the 5-hour and weekly use. Exit
 codes: 0 yes, 1 no, 2 error. Each run adds a line to
 `~/.local/state/aic-loop/usage.jsonl`. A damaged line in that file is skipped.
+The file keeps the last 1000 lines ([`rules/logs.md`](../../rules/logs.md)).
 
 ## Telegram alerts
 

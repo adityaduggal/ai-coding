@@ -158,7 +158,7 @@ ai-coding had 56 open issues on 2026-12-30, before #207.
 
 ### Scorecard
 
-The usage log is a JSON Lines file on the machine: date, epic, task, model, tokens, limit use before and after, result. Once a week the script updates one comment on the epic with:
+The usage log is a JSON Lines file on the machine, limited to 1000 lines (`rules/logs.md`): date, epic, task, model, tokens, limit use before and after, result. Once a week the script updates one comment on the epic with:
 
 - PRs merged without a change, merged with changes, closed and reverted
 - weekly use at reset, split between loop and owner
