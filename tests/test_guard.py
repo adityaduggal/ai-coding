@@ -111,9 +111,9 @@ class RepoTest(unittest.TestCase):
         self.assertIn("[d]", reason)
         self.assertNotIn("[a]", reason)
 
-    def test_rm_inside_temp_is_allowed(self):
+    def test_rm_rf_is_denied_also_inside_temp(self):
         target = Path(tempfile.gettempdir()) / "guard-test-dir"
-        self.assertEqual(run("--check", f"rm -rf {target}", "--cwd", str(self.plain)).returncode, 0)
+        self.assertEqual(run("--check", f"rm -rf {target}", "--cwd", str(self.plain)).returncode, 2)
         self.assertEqual(run("--check", "rm -rf /home/nobody/build", "--cwd", str(self.plain)).returncode, 2)
 
     def test_worktree_remove_runs_the_check(self):

@@ -36,6 +36,15 @@ These rules override `superpowers:subagent-driven-development`.
 
 The main agent asks for each task. It does not continue to the next task first.
 
+## Context size
+
+Each message sends the whole context again, so a long session costs more for the same work.
+
+- Run `/clear` after each merged pull request, and before a new issue.
+- The status line says when: from 45% it shows `-> /clear (work saved)` or `-> /compact (work open)`.
+- At 60% Claude Code compacts by itself. That is the safety net, not the plan.
+- Before `/clear`, the state must be in files: commits, the spec with its ticked tasks, and a comment on the issue.
+
 ## Working memory
 
 - Summarize findings before acting on them instead of carrying full tool

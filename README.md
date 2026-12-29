@@ -12,6 +12,12 @@ CLAUDE.md/AGENTS.md conventions, and reusable templates.
 - `templates/` — starter CLAUDE.md/AGENTS.md snippets meant to be copied
   into other repos as a baseline.
 
+## Guides
+
+- For everyone: [keep your Windows computer clean](docs/user/clean-windows.md)
+- For power users and administrators: [clean a machine](docs/admin/clean-machine.md)
+- For developers: [`docs/developer/`](docs/developer/)
+
 ## Usage
 
 Pull a template from `templates/` into a new project's `CLAUDE.md`, then

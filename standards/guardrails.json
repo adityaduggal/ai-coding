@@ -175,14 +175,13 @@
 				}
 			},
 			{
-				"id": "rm-recursive-outside-temp",
-				"match": "^rm\\s+(.*\\s)?(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)(\\s|$)",
-				"check": "paths-outside-temp",
+				"id": "rm-recursive",
+				"match": "^(xargs\\b.*\\s|find\\b.*\\s-(exec|execdir|ok)\\s+)?rm\\s+(.*\\s)?(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)(\\s|$)|^(?i:(remove-item|ri|rd|rmdir|del|erase)\\s+(.*\\s)?(-r|-rec|-recurse|/s)(\\s|$))",
 				"action": "deny",
-				"message": "Recursive delete outside a temp dir. Ask the user to run it.",
+				"message": "An agent never deletes a folder with its content, also not in a temp folder. Give the user the command. To remove one file of your own use rm <file>, for an empty folder rmdir.",
 				"tests": {
-					"match": ["rm -rf /home/x/repo", "rm -r build", "rm --recursive x"],
-					"allow": ["rm file.txt", "rm -f a.pyc"]
+					"deny": ["rm -rf /home/x/repo", "rm -rf /tmp/x", "rm -r build", "rm --recursive x", "timeout 60 rm -rf x", "find . -name x -exec rm -rf {} +", "ls | xargs rm -rf", "Remove-Item -Recurse -Force x"],
+					"allow": ["rm file.txt", "rm -f a.pyc", "rmdir empty", "grep -r rm docs"]
 				}
 			},
 			{

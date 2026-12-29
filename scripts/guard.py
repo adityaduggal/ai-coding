@@ -40,13 +40,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+import cleargate  # noqa: E402
 import env  # noqa: E402
 import layers  # noqa: E402
 import skip  # noqa: E402
+import timelimit  # noqa: E402
+import wrappers  # noqa: E402
 
 SEPARATORS = set("();<>|&\n")
-PREFIXES = {"sudo", "env", "rtk", "bypass", "command", "time", "nohup", "exec"}
-SHELLS = {"bash", "sh", "zsh"}
 SHELL_TOOLS = {"Bash", "PowerShell"}
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 RANK = {"allow": 0, "ask": 1, "deny": 2}
@@ -113,10 +114,11 @@ def parse(command, keep_env=False):
             current.append(token)
     cleaned = []
     for seg, written in result:
-        while seg and not keep_env and (seg[0] in PREFIXES or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", seg[0])):
-            seg = seg[1:]
-        if seg and seg[0] in SHELLS and "-c" in seg[1:-1]:
-            cleaned += parse(seg[seg.index("-c") + 1], keep_env)
+        if not keep_env:
+            seg, _ = wrappers.strip(seg)
+        inner = wrappers.shell_command(seg)
+        if inner is not None:
+            cleaned += parse(inner, keep_env)
             cleaned.append(([], written))
             continue
         cleaned.append((seg, written))
@@ -126,6 +128,11 @@ def parse(command, keep_env=False):
 def segments(command, keep_env=False):
     """Return each simple command as a token list, prefixes removed."""
     return [seg for seg, _ in parse(command, keep_env) if seg]
+
+
+def raw_segments(command):
+    """Each simple command with its wrappers, such as `timeout 60`."""
+    return segments(command, keep_env=True)
 
 
 def segment_text(seg):
@@ -174,14 +181,6 @@ def args_after(seg, word):
     return [t for t in seg[seg.index(word) + 1 :] if not t.startswith("-")]
 
 
-def temp_roots():
-    roots = {tempfile.gettempdir(), "/tmp"}
-    for var in ("CLAUDE_JOB_DIR", "TMPDIR"):
-        if os.environ.get(var):
-            roots.add(os.environ[var])
-    return [Path(r).resolve() for r in roots]
-
-
 def check_worktree_merged(seg, cwd):
     """Fire when worktree-check.py does not say the worktree is safe to remove."""
     paths = args_after(seg, "remove")
@@ -192,17 +191,6 @@ def check_worktree_merged(seg, cwd):
         [sys.executable, str(ROOT / "scripts" / "worktree-check.py"), str(path)], capture_output=True
     )
     return result.returncode != 0
-
-
-def check_paths_outside_temp(seg, cwd):
-    """Fire when a path to delete is outside every temp root."""
-    roots = temp_roots()
-    paths = [t for t in seg[1:] if not t.startswith("-")]
-    for raw in paths or ["."]:
-        path = (Path(cwd) / os.path.expanduser(raw)).resolve()
-        if not any(path == r or r in path.parents for r in roots):
-            return True
-    return False
 
 
 def check_no_pii(seg, cwd):
@@ -315,7 +303,6 @@ CHECKS = {
     "open-drafts": check_open_drafts,
     "old-branches": check_old_branches,
     "worktree-merged": check_worktree_merged,
-    "paths-outside-temp": check_paths_outside_temp,
     "no-pii": check_no_pii,
 }
 
@@ -683,12 +670,37 @@ def run_tests():
     return 1 if failures else 0
 
 
+def starts_new_work(tool, tool_input, cwd):
+    """After a merge: a new worktree or branch, a commit, or an edit in a repo. Notes outside a repo are fine."""
+    if tool == "EnterWorktree":
+        return True
+    if tool in EDIT_TOOLS:
+        path = tool_input.get("file_path") or tool_input.get("notebook_path", "")
+        return repo_of(Path(cwd) / path) is not None
+    if tool in SHELL_TOOLS:
+        commands = segments(tool_input.get("command", ""))
+        return any(cleargate.NEW_WORK.match(segment_text(seg)) for seg in commands)
+    return False
+
+
 def hook():
     data = json.load(sys.stdin)
     cwd = data.get("cwd") or os.getcwd()
     tool, tool_input = data.get("tool_name"), data.get("tool_input", {})
-    if tool in SHELL_TOOLS:
+    output = {}
+    merged = cleargate.pending(data.get("session_id"))
+    if merged and starts_new_work(tool, tool_input, cwd):
+        action, reason = "deny", cleargate.denial(merged)
+    elif tool in SHELL_TOOLS:
         action, reason = check_command(tool_input.get("command", ""), cwd)
+        if tool == "Bash" and action != "deny":
+            background = bool(tool_input.get("run_in_background"))
+            problem, seconds = timelimit.check(tool_input["command"], background, raw_segments)
+            line = timelimit.notice(seconds, tool_input.get("description"))
+            if problem:
+                action, reason = "deny", "[time-limit] %s (rules/time-limits.md)" % problem
+            elif line and action == "allow":
+                output["systemMessage"] = line
     elif tool in EDIT_TOOLS:
         path = tool_input.get("file_path") or tool_input.get("notebook_path", "")
         hits = first_in_session(edit_hits(path, cwd), data.get("session_id")) + skip_edit_hits(
@@ -700,17 +712,13 @@ def hook():
     else:
         return 0
     if action != "allow":
-        print(
-            json.dumps(
-                {
-                    "hookSpecificOutput": {
-                        "hookEventName": "PreToolUse",
-                        "permissionDecision": action,
-                        "permissionDecisionReason": reason,
-                    }
-                }
-            )
-        )
+        output["hookSpecificOutput"] = {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": action,
+            "permissionDecisionReason": reason,
+        }
+    if output:
+        print(json.dumps(output))
     return 0
 
 
