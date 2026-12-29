@@ -2,12 +2,15 @@
 """Read the Claude Pro limits, log them, and say if the loop may start a task.
 
 Usage:
-    loop-usage.py
+    loop-usage.py [--test-alert]
 
 Makes one very small Claude call (about 660 tokens) on the subscription.
-Rules: docs/specs/self-improving-loop.md, "Pacing".
+Rules: docs/specs/self-improving-loop.md, "Pacing" and "Alerts".
 
-Exit codes: 0 a task may start, 1 it may not, 2 the usage could not be read.
+--test-alert  only send a test message to the owner on Telegram
+
+Exit codes: 0 a task may start, 1 it may not, 2 an error. On an error, and when
+the Claude login ends soon, the owner gets a Telegram message (scripts/lib/notify.py).
 
 Set AIC_LOOP_LOG to use another log (default ~/.local/state/aic-loop/usage.jsonl).
 Needs PyYAML, Python 3.8.
@@ -15,65 +18,63 @@ Needs PyYAML, Python 3.8.
 
 import json
 import os
-import shutil
-import subprocess
+import platform
 import sys
-import tempfile
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import claude_login  # noqa: E402
+import notify  # noqa: E402
 import pacing  # noqa: E402
 import usage  # noqa: E402
-import workflows  # noqa: E402
 
-TIMEOUT = 60
 READING = ("five_hour", "five_hour_resets_at", "seven_day", "seven_day_resets_at")
 
 
-def main():
-    try:
-        now_usage = read_usage()
-    except usage.UsageError as error:
-        print("loop-usage: %s" % error, file=sys.stderr)
-        return 2
+def main(argv):
     now = int(time.time())
+    if argv == ["--test-alert"]:
+        return 0 if notify.send("ai-coding loop: test from %s" % platform.node()) else 2
+    try:
+        return check(now)
+    except Exception as error:  # any failure stops the run and goes to the owner
+        tell_owner("stopped: %s: %s" % (type(error).__name__, error), now)
+        return 2
+
+
+def check(now):
+    refuse_api_key()
+    ends_soon = claude_login.warning(claude_login.read_status(), now)
+    if ends_soon:
+        tell_owner(ends_soon, now)
+    reading = usage.parse(claude_login.run(arguments()).splitlines())
     log = log_path()
-    start, reason = pacing.decide(now_usage, now, read_log(log))
-    append(log, check_record(now_usage, now))
-    print(summary(now_usage, start, reason))
+    start, reason = pacing.decide(reading, now, read_log(log))
+    append(log, check_record(reading, now))
+    print(summary(reading, start, reason))
     return 0 if start else 1
 
 
-def read_usage():
+def tell_owner(text, now):
+    text = "ai-coding loop: %s" % text
+    print(text, file=sys.stderr)
+    notify.alert(text, now, log_path().with_name("alerts.json"))
+
+
+def refuse_api_key():
     # With a key, claude bills the API and not the subscription.
     if os.environ.get("ANTHROPIC_API_KEY"):
         raise usage.UsageError("ANTHROPIC_API_KEY is set: unset it, the loop never uses the paid API")
-    # An empty directory: no CLAUDE.md or project settings add tokens.
-    with tempfile.TemporaryDirectory() as empty:
-        try:
-            result = subprocess.run(
-                command(),
-                cwd=empty,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                universal_newlines=True,
-                timeout=TIMEOUT,
-            )
-        except subprocess.TimeoutExpired:
-            raise usage.UsageError("claude did not answer in %d seconds" % TIMEOUT)
-        except OSError as error:
-            raise usage.UsageError("cannot run claude: %s" % error)
-    return usage.parse(result.stdout.splitlines())
 
 
-def command():
-    # cron has a short PATH without ~/.local/bin, where the installer puts claude.
-    claude = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
+def arguments():
+    # Imported here, so that a missing PyYAML also reaches the owner.
+    import workflows
+
     model = workflows.model_for_tier("small", "claude")
     return (
-        [claude, "-p", "ok", "--model", model, "--output-format", "stream-json", "--verbose"]
+        ["-p", "ok", "--model", model, "--output-format", "stream-json", "--verbose"]
         + ["--setting-sources", "", "--strict-mcp-config", "--tools", "", "--disable-slash-commands"]
         + ["--system-prompt", "Reply with ok.", "--no-session-persistence"]
     )
@@ -85,11 +86,11 @@ def log_path():
 
 
 def read_log(path):
-    """The complete records. A crash can leave half a line."""
+    """The complete records. A damaged line is skipped: a power cut can leave half a line or odd bytes."""
     if not path.exists():
         return []
     records = []
-    for line in path.read_text().splitlines():
+    for line in path.read_text(errors="replace").splitlines():
         try:
             record = json.loads(line)
         except ValueError:
@@ -108,8 +109,12 @@ def is_complete(record):
 
 def append(path, record):
     path.parent.mkdir(parents=True, exist_ok=True)
+    line = json.dumps(record) + "\n"
+    # After half a line, start a new one: else this record is lost too.
+    if path.exists() and not path.read_bytes().endswith(b"\n") and path.stat().st_size:
+        line = "\n" + line
     with path.open("a") as log:
-        log.write(json.dumps(record) + "\n")
+        log.write(line)
 
 
 def check_record(reading, now):
@@ -130,4 +135,4 @@ def summary(reading, start, reason):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

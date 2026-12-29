@@ -37,16 +37,25 @@ class LoopUsageTest(unittest.TestCase):
         self.called = self.base / "called"
         self.bin = self.base / "bin"
         self.bin.mkdir()
+        self.login({"loggedIn": True, "loginExpiresAt": None})
         self.fake_claude(event())
+
+    def login(self, status):
+        (self.base / "status").write_text(json.dumps(status))
 
     def fake_claude(self, output):
         (self.base / "output").write_text(output + "\n")
         fake = self.bin / "claude"
-        fake.write_text('#!/bin/sh\necho "$@" > %s\ncat %s\n' % (self.called, self.base / "output"))
+        fake.write_text(
+            '#!/bin/sh\nif [ "$1" = auth ]; then cat %s; exit; fi\necho "$@" > %s\ncat %s\n'
+            % (self.base / "status", self.called, self.base / "output")
+        )
         fake.chmod(0o755)
 
     def run_script(self, path=None, **extra):
-        env = {key: value for key, value in os.environ.items() if key != "ANTHROPIC_API_KEY"}
+        env = {
+            key: value for key, value in os.environ.items() if not key.startswith(("ANTHROPIC_", "TELEGRAM_"))
+        }
         env.update(
             PATH=path or "%s:/usr/bin:/bin" % self.bin,
             AIC_LOOP_LOG=str(self.log),
@@ -120,15 +129,60 @@ class LoopUsageTest(unittest.TestCase):
         self.assertIn("ANTHROPIC_API_KEY", result.stderr)
         self.assertFalse(self.called.exists())
 
+    def test_unreadable_characters_in_the_log(self):
+        self.assertEqual(self.run_script().returncode, 0)
+        with self.log.open("ab") as log:
+            log.write(b"\x00\xff\xfe\n")
+        self.fake_claude(event(five=0.2))
+        result = self.run_script()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("owner", result.stdout)
+
+    def test_half_a_line_does_not_damage_the_next_record(self):
+        self.log.parent.mkdir()
+        self.log.write_text('{"kind": "che')
+        self.run_script()
+        self.assertEqual(json.loads(self.log.read_text().splitlines()[1])["kind"], "check")
+
+    def test_log_that_cannot_be_written(self):
+        self.log.parent.write_text("a file, not a folder")
+        self.assert_error("FileExistsError")
+
+    def test_broken_python_setup(self):
+        broken = self.base / "broken"
+        broken.mkdir()
+        (broken / "yaml.py").write_text("raise ImportError('no yaml')\n")
+        self.assert_error("no yaml", PYTHONPATH=str(broken))
+
+    def test_logged_out(self):
+        self.login({"loggedIn": False, "loginExpiresAt": None})
+        self.assert_error("claude auth login")
+        self.assertFalse(self.called.exists())
+
+    def test_login_that_ends_soon_warns_and_still_checks(self):
+        soon = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(NOW + 86400))
+        self.login({"loggedIn": True, "loginExpiresAt": soon})
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("claude auth login", result.stderr)
+
+    def assert_error(self, text, **env):
+        """Exit 2, the reason, a try to alert the owner, and no traceback."""
+        result = self.run_script(**env)
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn(text, result.stderr)
+        self.assertIn("telegram.env", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_claude_hangs(self):
         spec = importlib.util.spec_from_file_location("loop_usage", str(SCRIPT))
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         hang = subprocess.TimeoutExpired("claude", 60)
-        env = {"AIC_LOOP_LOG": str(self.log), "ANTHROPIC_API_KEY": ""}
-        with mock.patch.dict(os.environ, env), mock.patch.object(module.subprocess, "run", side_effect=hang):
+        env = {"AIC_LOOP_LOG": str(self.log), "ANTHROPIC_API_KEY": "", "HOME": str(self.base)}
+        with mock.patch.dict(os.environ, env), mock.patch.object(subprocess, "run", side_effect=hang):
             with contextlib.redirect_stderr(io.StringIO()) as stderr:
-                self.assertEqual(module.main(), 2)
+                self.assertEqual(module.main([]), 2)
         self.assertIn("60 seconds", stderr.getvalue())
 
 

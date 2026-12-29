@@ -128,6 +128,12 @@ The rules stay as they are for the owner's own sessions. The loop does not remov
 - **The machine** holds no production or Home Assistant passwords. On the server it is a VM of its own.
 - **Stop switch.** Remove the label `approved`, or create the file `~/.config/aic-loop/stop`. After 3 failed tasks in a row the script creates the file itself and comments on the epic.
 
+### Alerts
+
+Any error stops the run and sends the owner a Telegram message with the reason and the machine. The owner also gets a message each day in the last 3 days before the Claude login ends **(call)**. The same text comes at most once in 24 hours. Telegram and not the Claude app, because the Claude app cannot help when the Claude login has ended. Setup: `docs/developer/loop.md`.
+
+A machine that is off cannot send a message. Phase 3 adds an alert from another machine when no check ran for some hours.
+
 ### Auto-merge
 
 Off until 5 loop PRs in a row were merged by the owner with no change **(call)**. The owner then turns it on. A PR merges without the owner only if CI is green, a review by Opus in a fresh session found no problem, and **every** changed file is low-risk:
@@ -207,6 +213,7 @@ Phase 1, usage and pacing. Plan below: "Plan for phase 1".
 - [x] 1.2 Usage reader
 - [x] 1.3 Pacing rules
 - [x] 1.4 Command and log
+- [x] 1.6 Telegram alerts, login check, and a log that survives damage. Done before 1.5
 - [ ] 1.5 One week of baseline data in `docs/developer/token-budget.md` (#112). Check that the weekly reset time does not move
 
 Phase 2, watched runs:
@@ -222,6 +229,7 @@ Phase 2, watched runs:
 Phase 3, scheduled runs:
 
 - [ ] Timer on WSL, stop switch, stop after 3 failures
+- [ ] Alert when no check ran for some hours, sent from another machine than the loop
 - [ ] Issue cap, weekly list of issues to close, scorecard
 - [ ] Move to a VM on the home server
 
