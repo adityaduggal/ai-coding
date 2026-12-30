@@ -10,6 +10,10 @@ give a push, delete or finish command, read the remote with
 branch) or `git remote`. Never write `origin` from memory. A push command names
 the remote, the branch and `-u`.
 
+When a command fails on a remote that you do not expect, ask the user if the remote is
+needed before you change it or its URL. `check-env.py` names each remote other than
+`GIT_REMOTE` that is not in `allowed_remotes` (`standards/env.md`).
+
 ## Keep only the long-lived branches
 
 - The long-lived branches are `master` (or `main`), the `version-N` branches

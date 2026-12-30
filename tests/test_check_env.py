@@ -279,6 +279,59 @@ class ToolingRepoTest(unittest.TestCase):
         self.assertIn("protected", result.stdout)
 
 
+class ExtraRemoteTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name)
+        self.git("init", "-q")
+        self.git("remote", "add", "origin", "git@github.com:o/r.git")
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True)
+
+    def lines(self, allowed=None):
+        code = (
+            "import importlib.util, json, sys\n"
+            "spec = importlib.util.spec_from_file_location('c', sys.argv[1])\n"
+            "c = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(c)\n"
+            "print(json.dumps(c.check_extra_remotes(json.loads(sys.argv[2]), sys.argv[3])))\n"
+        )
+        manifest = json.dumps({"base_branch": "master", "allowed_remotes": allowed or {}})
+        script = Path(__file__).resolve().parent.parent / "scripts" / "check-env.py"
+        done = subprocess.run(
+            [sys.executable, "-c", code, str(script), manifest, str(self.repo)],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return json.loads(done.stdout)
+
+    def test_only_the_remote_of_the_repo_passes(self):
+        self.assertEqual(self.lines(), [])
+        self.git("remote", "add", "extra", "https://github.com/x/r.git")
+        self.assertIn("remote extra: not expected", self.lines()[0])
+
+    def test_gh_poi_gets_a_warning_without_origin(self):
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import poi; print(poi.warning(sys.argv[2]))"
+        lib = str(Path(__file__).resolve().parent.parent / "scripts" / "lib")
+        command = [sys.executable, "-c", code, lib, str(self.repo)]
+        run = lambda: subprocess.run(command, capture_output=True, text=True, check=True).stdout
+        self.git("remote", "add", "extra", "https://github.com/x/r.git")
+        self.assertEqual(run().strip(), "None")
+        self.git("remote", "rename", "origin", "upstream")
+        self.assertIn("2 remotes and no origin", run())
+
+    def test_an_allowed_remote_is_read_only_over_https(self):
+        self.git("remote", "add", "extra", "git@github.com:x/r.git")
+        found = self.lines({"extra": "source"})
+        self.assertEqual(len(found), 2, found)
+        self.git("remote", "set-url", "extra", "https://github.com/x/r.git")
+        self.git("remote", "set-url", "--push", "extra", "DISABLED")
+        self.assertEqual(self.lines({"extra": "source"}), [])
+
+
 class HomeAssistantRepoTest(ToolingRepoTest):
     """Type home-assistant: the common checks and the .env checks, no requirements, no bench."""
 

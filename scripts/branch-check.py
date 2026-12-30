@@ -86,6 +86,8 @@ def main(argv):
         return 0
     if any(kind == "merged" for _, kind, _, _ in results):
         print("\nTo delete every merged branch in one step, the user runs: gh poi")
+        if poi.warning(repo):
+            print(poi.warning(repo))
         if has_poi is False:
             print(f"gh poi is not installed. The user installs it once: {poi.INSTALL}")
     print("Then update the base branch: git fetch --prune && git pull")

@@ -220,4 +220,4 @@ Each epic and sub-issue is a GitHub issue in ai-coding:
 ## Open Questions
 
 - Which open models and providers come first: Ollama local, OpenRouter, or both?
-- Should `rohit-common` keep the read-only `erpnext-apps` remote?
+- Decided (#205): `rohit-common` does not keep the `erpnext-apps` remote. It is removed.
