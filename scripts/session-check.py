@@ -17,8 +17,13 @@ other command. It prints nothing when all is fine, and always exits 0, so a bug
 here never blocks a session. Repos in standards/repos.json are skipped for the
 project check: sync-repos.py already reports them.
 
+With --prompt it is a UserPromptSubmit hook. At the first prompt after /clear, in
+a session that is still in a worktree, it tells the agent to call ExitWorktree
+first (docs/specs/exit-worktree-error.md). It always exits 0.
+
 Usage:
     session-check.py --hook     SessionStart hook
+    session-check.py --prompt   UserPromptSubmit hook
     session-check.py [repo]     print the missing settings and the fix commands
 
 Python 3.8, no third-party dependencies.
@@ -35,6 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import cleargate  # noqa: E402
 import repos  # noqa: E402
+import worktreestate  # noqa: E402
 
 
 def drift(args):
@@ -123,7 +129,39 @@ def notice(intro, lines):
     return intro + "\n" + "\n".join("- " + line for line in lines) if lines else ""
 
 
+def cleared(path):
+    """True when the transcript has a /clear command and no answer yet."""
+    clear = False
+    for row in worktreestate.rows(path):
+        if row.get("type") == "assistant":
+            return False
+        if row.get("type") == "user":
+            content = str(row.get("message", {}).get("content"))
+            clear = clear or "<command-name>/clear</command-name>" in content
+    return clear
+
+
+def prompt():
+    try:
+        path = json.load(sys.stdin).get("transcript_path")
+        if not (cleared(path) and worktreestate.in_worktree(path)):
+            return 0
+    except Exception as error:  # fail open
+        print("session-check: error, skipped: %s" % error, file=sys.stderr)
+        return 0
+    text = (
+        "This session is still in a worktree after /clear. Call `ExitWorktree` (action `keep`) first, "
+        "before any other tool call (rules/git-branches.md)."
+    )
+    print(
+        json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}})
+    )
+    return 0
+
+
 def main(argv):
+    if "--prompt" in argv:
+        return prompt()
     hook = "--hook" in argv
     args = [a for a in argv if a != "--hook"]
     try:

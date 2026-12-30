@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import transcripts
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "session-check.py"
 
@@ -102,6 +104,55 @@ class SessionCheckTest(unittest.TestCase):
         path.write_text(json.dumps(data))
         context = json.loads(self.run_hook().stdout)["hookSpecificOutput"]["additionalContext"]
         self.assertIn("sync-settings.py --global", context)
+
+
+class PromptTest(unittest.TestCase):
+    """--prompt: ask for ExitWorktree only at the first prompt after /clear, in a worktree."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "t.jsonl"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_prompt(self, payload):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--prompt"], input=payload, capture_output=True, text=True
+        )
+        self.assertEqual(result.returncode, 0)
+        return result.stdout
+
+    def output(self, *rows):
+        transcripts.write(self.path, *rows)
+        return self.run_prompt(json.dumps({"transcript_path": str(self.path)}))
+
+    def test_after_clear_in_a_worktree_asks_to_exit(self):
+        context = json.loads(self.output(transcripts.IN_WORKTREE, transcripts.CLEAR))["hookSpecificOutput"]
+        self.assertEqual(context["hookEventName"], "UserPromptSubmit")
+        self.assertIn("`ExitWorktree` (action `keep`) first", context["additionalContext"])
+
+    def test_clear_with_list_content_counts(self):
+        clear = {
+            "type": "user",
+            "message": {"content": [{"type": "text", "text": "<command-name>/clear</command-name>"}]},
+        }
+        self.assertIn("ExitWorktree", self.output(transcripts.IN_WORKTREE, clear))
+
+    def test_no_worktree_prints_nothing(self):
+        self.assertEqual(self.output(transcripts.CLEAR), "")
+        self.assertEqual(self.output(transcripts.IN_WORKTREE, transcripts.LEFT, transcripts.CLEAR), "")
+
+    def test_no_clear_prints_nothing(self):
+        self.assertEqual(self.output(transcripts.IN_WORKTREE), "")
+
+    def test_later_prompt_prints_nothing(self):
+        self.assertEqual(self.output(transcripts.IN_WORKTREE, transcripts.CLEAR, transcripts.ASSISTANT), "")
+
+    def test_bad_input_prints_nothing(self):
+        self.assertEqual(self.run_prompt("not json"), "")
+        self.assertEqual(self.run_prompt("{}"), "")
+        self.assertEqual(self.run_prompt(json.dumps({"transcript_path": str(self.path)})), "")
 
 
 if __name__ == "__main__":

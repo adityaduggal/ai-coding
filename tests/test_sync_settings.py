@@ -140,6 +140,11 @@ class FrappeAppLayerTest(unittest.TestCase):
 
 
 class GlobalVerboseAndShellTest(unittest.TestCase):
+    def test_global_layer_checks_the_worktree_at_each_prompt(self):
+        entries = sync.layer_settings(["global"])["hooks"]["UserPromptSubmit"]
+        commands = [h["command"] for entry in entries for h in entry["hooks"]]
+        self.assertIn('python3 "$HOME/ai-coding/scripts/session-check.py" --prompt', commands)
+
     def test_global_layer_turns_verbose_off(self):
         self.assertIs(sync.layer_settings(["global"])["verbose"], False)
 
