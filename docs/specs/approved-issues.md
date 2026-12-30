@@ -30,18 +30,8 @@ because only an epic could be approved and nearly all files waited for the owner
 
 `Notification` fires too, but it does not say which kind of wait it is.
 
-1. The hook writes the wait of the session (kind and start) and starts a process that
-   sleeps 2 minutes. The hook itself returns at once.
-2. The process sends a message only when no newer wait of this session was written, and
-   `claude agents --json` still shows the session as waiting (for the end of an answer: or idle).
-3. A `Stop` with running background tasks or planned wake-ups is not a wait. It
-   cancels an older end of an answer. So a session with a server in the background gives no
-   message at the end of an answer.
-
-So each wait gives at most one message, and an answer within 2 minutes gives none.
-The message has: the repo, the kind of wait, the issue, the pull request with its title
-and result, the session id, and "waiting for your input since" with the local time. It
-never has the question, the answer, code or a command. The hook does not even store them.
+Since #224 the reminders, the messages and the rule for background tasks are in
+[`telegram-messages.md`](telegram-messages.md).
 
 ### Telegram setup
 

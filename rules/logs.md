@@ -16,6 +16,7 @@ Every log has a size limit from the first day. This holds for every machine: WSL
 | Log | Limit | Kept by |
 |---|---|---|
 | Loop usage (`~/.local/state/aic-loop/usage.jsonl`) | 1000 lines, about 3 weeks, under 200 KB | `scripts/loop-usage.py` |
+| Alerts that were not sent (`~/.local/state/aic-loop/wait.log`) | 500 lines | `scripts/wait-alert.py` |
 | Next sessions (`~/.local/state/aic-loop/next.json`) | The last 20 issues, 5 sessions each | `scripts/loop-next.py` |
 | Output of a cron job of ours | None: send it to `/dev/null`. The job keeps its own log and alerts on errors | the cron line |
 | Bench logs (`<bench>/logs/`) | 10 MB for each file, 5 old files, compressed | `logrotate`, with the config from `log-check.py --logrotate` |

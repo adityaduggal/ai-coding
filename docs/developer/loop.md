@@ -106,13 +106,20 @@ could add the label. A GitHub identity of its own for the agents closes this.
 
 You get a message:
 
-- when a session waits for you for 2 minutes: for a permission, an answer, a plan or your next message. One message for each wait, from every repo on this machine
-- when a pull request was merged without you, or the next session does not start
+- when an answer has a `result:` line ("Work done", at once), and when you merged a pull request and the agent ran `after-merge.py`
+- while a session waits for you: after 2 minutes, then every 10 minutes, the last after 62 minutes. No reminder from 22:00 to 08:00. One reminder lists all sessions that wait
+- when you approve an issue, when a pull request was merged without you, or the next session does not start
 - when a check fails for any reason, and each day in the last 3 days before the Claude login ends. The same text comes at most once in 24 hours
 
-The message about a wait has the repo, the issue, the pull request with its title and result,
-the session id and the local time. It never has the question, code or a command, because
-Telegram is another company. Answer in the session: `claude attach <id>`.
+Any message that you send in the session stops its reminders. A reply on Telegram does
+nothing, because no program reads it.
+
+A message has an emoji headline, the repo, links to the issue and the pull request, and
+the local time. It never has the question, code or a command, because Telegram is another
+company. Answer in the session: `claude attach <id>`.
+
+One sample of each kind: `python3 scripts/wait-alert.py --samples`. When a message did
+not come, read `~/.local/state/aic-loop/wait.log`.
 
 Set it up once on each machine. Until then `scripts/after-merge.py` reminds you after every merge.
 

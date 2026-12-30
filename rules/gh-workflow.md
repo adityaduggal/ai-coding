@@ -62,7 +62,7 @@ An agent never adds the label `approved`, in any way. It gives the owner the ste
 | A PR is always created as a draft | guard rule `gh-pr-create-not-draft` |
 | The agent never marks a PR ready | guard rule `gh-pr-ready`, and the `gh pr ready` deny rule in `standards/claude-settings.json` |
 | No merge by the agent, except of approved work | the `gh pr merge` ask rule in `standards/claude-settings.json`; `scripts/approved-pr.py` checks the approval, the files and CI |
-| The user knows that a session waits | the `PermissionRequest` and `Stop` hook `scripts/wait-alert.py` sends a Telegram message after 2 minutes |
+| The user knows that a session waits | the `scripts/wait-alert.py` hook sends "work done" at once and reminds by Telegram while a session waits (`docs/specs/telegram-messages.md`) |
 | No merge before the tests pass | GitHub refuses to merge a draft, and branch protection requires the `lint` check (`docs/developer/branch-protection.md`) |
 | The user can add work to an open draft PR (one PR, several issues) | `scripts/pr-preview.py` lists the drafts; the question comes from the guard rule `gh-pr-create-ask` |
 | A new PR while a draft PR is open needs the user's go-ahead | `scripts/pr-preview.py`, the guard rule `gh-pr-create-draft-exists`, and the draft check in `open-pr.yml` |
