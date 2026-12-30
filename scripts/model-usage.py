@@ -113,6 +113,8 @@ class Usage:
             usage, model = message["usage"], message["model"]
         except (ValueError, KeyError, TypeError):
             return
+        if not isinstance(usage, dict):
+            return
         if not self.since <= row.get("timestamp", "")[:10] <= self.until:
             return
         agent = "main" if place == "main" else row.get("attributionAgent") or "unknown"

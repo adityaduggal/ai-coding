@@ -66,6 +66,12 @@ class ModelUsageTest(unittest.TestCase):
             [{**main, "cache_read": 60, "output": 7}, {**digest, "cache_read": 30, "output": 3}],
         )
 
+    def test_a_row_with_no_usage_is_skipped(self):
+        row = answer("m1")
+        row["message"]["usage"] = None
+        self.write("p/s.jsonl", row)
+        self.assertEqual(self.report()["tokens"], [])
+
     def test_counts_web_calls_for_each_model_and_place(self):
         self.write("p/s.jsonl", call("WebSearch", "1"), call("WebSearch", "2"), call("Read", "3"))
         self.write("p/s/subagents/agent-a.jsonl", call("WebFetch", "4", "claude-haiku-5-5"))
