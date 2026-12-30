@@ -1,22 +1,19 @@
 #!/usr/bin/env python3
-"""Write the Claude Code subagents: one for each model tier, and those of standards/agents.yml.
+"""Write the Claude Code subagents of standards/agents.yml to ~/.claude/agents/.
 
-A workflow step has a tier (large, mid, small). Claude Code runs a step in the
-subagent of its tier, so the model comes from standards/models.yml and not from
-the session model. The files are ~/.claude/agents/ai-large.md, ai-mid.md and
-ai-small.md; the model is the tier value of the `claude` provider. Each agent in
-standards/agents.yml, such as web-lookup, gets a file too. A file that this script
-wrote before and that is no longer in the data goes. Other files in that
-directory stay. Open-model providers have no subagents (see
-how_to_read in standards/models.yml).
+Each agent has a tier (large, mid, small). Its model is the tier value of the
+`claude` provider in standards/models.yml, so it does not follow the session
+model. A file that this script wrote before and that is no longer in the data
+goes. Other files in that directory stay. Open-model providers have no
+subagents (see how_to_read in standards/models.yml).
 
 Usage:
     sync-agents.py [--check]
     sync-agents.py --hook
 
 --check  change nothing, exit 1 when a file is missing, differs or must go
---hook   for SessionStart: write the files, then print one line that names the
-         tier subagents (stdout goes into the session context). Exit 0.
+--hook   for SessionStart: write the files, then print which agent runs which
+         tier (stdout goes into the session context). Exit 0.
 
 Set SYNC_AGENTS_DIR to use another directory (for tests). Needs PyYAML, Python 3.8.
 """
@@ -31,26 +28,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import workflows  # noqa: E402
 
 PROVIDER = "claude"
-TIERS = ("large", "mid", "small")
-TEMPLATE = """---
-name: ai-{tier}
-description: Run a workflow step of tier {tier} ({model}). Use it for each step whose tier is {tier} in standards/WORKFLOWS.md.
-model: {model}
----
-<!-- Written by scripts/sync-agents.py from standards/models.yml. Do not edit. -->
-Do one task of one issue. If the prompt holds more, do the first one and list the others as not started.
-Start from the files and the spec section in the prompt. Read more only when the task needs it.
-Do not commit unless the prompt says that the user approved this commit.
-Return 10 lines or less: the changed paths, the test result and the blockers.
-"""
 AGENT_TEMPLATE = """---
 {header}---
 <!-- Written by scripts/sync-agents.py from standards/agents.yml. Do not edit. -->
 {prompt}"""
 MARK = "<!-- Written by scripts/sync-agents.py "
 HINT = (
-    "Model tiers (standards/WORKFLOWS.md): run each workflow step in the subagent of its tier: ai-large, ai-mid or ai-small."
-    " Web search and page reading: only in the web-lookup subagent."
+    "Model tiers (standards/WORKFLOWS.md): run each workflow step in an agent of its tier."
+    " Small: chores, digest, Explore, patcher. Mid: builder. Large: thinker, reviewer."
+    " Web search and page reading: only in web-lookup."
 )
 
 
@@ -75,14 +61,9 @@ def agent_text(name, agent):
 
 
 def wanted():
-    """File name to content, for the three tiers and the agents of standards/agents.yml."""
-    files = {
-        "ai-%s.md" % tier: TEMPLATE.format(tier=tier, model=workflows.model_for_tier(tier, PROVIDER))
-        for tier in TIERS
-    }
+    """File name to content, for each agent of standards/agents.yml."""
     agents = yaml.safe_load((workflows.STANDARDS / "agents.yml").read_text())["agents"]
-    files.update({name + ".md": agent_text(name, agent) for name, agent in agents.items()})
-    return files
+    return {name + ".md": agent_text(name, agent) for name, agent in agents.items()}
 
 
 def stale(directory, files):

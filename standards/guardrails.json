@@ -243,7 +243,7 @@
 				"name": "^(WebSearch|WebFetch)$",
 				"unless_model": "haiku",
 				"action": "deny",
-				"message": "Web search and page reading run on Haiku only. Start the web-lookup agent (Agent tool, subagent_type web-lookup) with the exact questions and URLs (docs/specs/web-lookup-agent.md). If that agent does not exist in this session, use web-fetch or ai-small.",
+				"message": "Web search and page reading run on Haiku only. Start the web-lookup agent (Agent tool, subagent_type web-lookup) with the exact questions and URLs (docs/specs/web-lookup-agent.md). If that agent does not exist in this session, use web-fetch.",
 				"tests": {
 					"deny": ["WebSearch", "WebFetch"],
 					"allow": ["Read", "mcp__x__WebSearch"]

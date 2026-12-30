@@ -1,3 +1,4 @@
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -21,9 +22,23 @@ class AgentsDataTest(unittest.TestCase):
             with self.subTest(agent=name):
                 yield name, agent, set(agent["tools"])
 
-    def test_small_agents_exist(self):
-        small = {name for name, agent in self.agents.items() if agent["tier"] == "small"}
-        self.assertEqual(small, {"web-lookup", "Explore", "digest", "chores", "patcher"})
+    def test_agents_of_each_tier(self):
+        tiers = {
+            "small": {"web-lookup", "Explore", "digest", "chores", "patcher"},
+            "mid": {"builder"},
+            "large": {"thinker", "reviewer"},
+        }
+        for tier, names in tiers.items():
+            self.assertEqual({n for n, agent in self.agents.items() if agent["tier"] == tier}, names)
+
+    def test_no_text_names_the_removed_tier_agents(self):
+        files = subprocess.run(
+            ["git", "grep", "-lE", r"\bai-(small|mid|large)\b", "--", ".", ":!docs/specs", ":!tests"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(files.stdout, "")
 
     def test_values_are_known(self):
         for _, agent, tools in self.each():
