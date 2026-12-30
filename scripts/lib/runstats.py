@@ -24,9 +24,9 @@ def facts(transcript, start_limits, now_limits):
         lines.append("⏱ Total %s, AI worked %s" % (duration(total), duration(worked)))
         lines.append("🚶 Without you, since your last message: %s" % duration(last))
     agents = agent_runs(Path(transcript)) if transcript else []
-    if agents:
+    if times:
         each = ", ".join("%s %s" % (name, duration(seconds)) for name, seconds in agents)
-        lines.append("🤖 Agents: %d (%s)" % (len(agents), each))
+        lines.append("🤖 Agents: %d (%s)" % (len(agents), each) if agents else "🤖 Agents: none")
     if now_limits:
         lines.append(limit_line(start_limits, now_limits))
     return lines
