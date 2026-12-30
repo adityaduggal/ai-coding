@@ -134,6 +134,36 @@ Baseline, 2026-12-17 to 2026-12-30, before the guard rule. Web searches on the m
 
 In the same days Haiku subagents on WSL made 18 web searches and 53 page fetches.
 
+## Where work waits for the owner (#215)
+
+Tokens are one cost, the time of the owner is the other. Measure with:
+
+```sh
+python3 scripts/wait-report.py              # by step. Also: --by repo, --by week
+```
+
+**Total = wait + work.** Wait is the time from the last answer to the next message of the
+owner, or the time that a dialog was open. Work is the rest, without the dialogs.
+
+Baseline, WSL, all repos, 2026-12-17 to 2026-12-30, before the changes of #215:
+
+| Step at the end of the work | Waits | Wait | Work | Total | Wait share |
+|---|---|---|---|---|---|
+| Nothing asked, the owner wrote the next message | 91 | 10.3 h | 1.3 h | 11.6 h | 89% |
+| Run a command for the agent | 73 | 9.0 h | 1.2 h | 10.2 h | 89% |
+| Allow a commit or a push | 43 | 7.0 h | 3.0 h | 9.9 h | 70% |
+| Merge a PR and clean up | 84 | 4.3 h | 2.4 h | 6.7 h | 64% |
+| Approve a spec or a plan | 34 | 2.4 h | 1.5 h | 3.9 h | 61% |
+| Question in the text | 42 | 2.5 h | 0.9 h | 3.4 h | 74% |
+| Question dialog | 31 | 7.2 h | in the rows above | 7.2 h | |
+| Plan dialog | 45 | 2.6 h | in the rows above | 2.6 h | |
+| **Sum** | **443** | **45.4 h** | **10.2 h** | **55.6 h** | **82%** |
+
+The baseline was measured in the morning of 2026-12-30, so a run over the same days now shows
+a few more waits. Waits and work times of 4 hours or more are left out. The step comes from a
+text search in the last answer, so the split is an estimate. Sessions that ran side by side
+count twice, and a wait also holds the time in which the owner read, tested or did other work.
+
 ## One real task for each agent (#109)
 
 Each agent ran one real task on 2026-12-30 (UTC). All runs were in one session on WSL.
