@@ -11,6 +11,8 @@ user has merged the PR, then:
   global settings (scripts/lib/cleanup.py). A step that is not safe is skipped and
   named, and for a branch that stays it prints the commands for the user: `gh poi`
   when that gh extension is installed, else the commands for this branch
+- suggests the next issues and the command for a new session (scripts/next-issue.py).
+  It starts nothing
 - reminds the user to set up Telegram, until ~/.config/aic-loop/telegram.env exists
 - asks the user to run /clear, because a new issue rarely needs this context
 
@@ -56,13 +58,27 @@ def gh_json(*args):
         return None
 
 
-def load_finish_commands():
-    """finish-commands.py has a hyphen in its name, so load it by path."""
-    path = Path(__file__).resolve().parent / "finish-commands.py"
-    spec = importlib.util.spec_from_file_location("finish_commands", path)
+def load_script(name):
+    """A script with a hyphen in its name is loaded by path."""
+    path = Path(__file__).resolve().parent / (name + ".py")
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def load_finish_commands():
+    return load_script("finish-commands")
+
+
+def print_next_issues(closed):
+    """The issues that the PR closes count as closed, also when GitHub still lists them."""
+    next_issue = load_script("next-issue")
+    found = gh_json("issue", "list", "--state", "open", "--limit", "500", "--json", next_issue.FIELDS)
+    if found is None:
+        print("Next issue: gh could not list the issues. Run next-issue.py later.")
+        return
+    print("\n".join(next_issue.report(found, set(closed))))
 
 
 def clean_up(pr):
@@ -225,6 +241,7 @@ def main(argv):
     )
     if any(has_label(found, APPROVED) for found, _ in list(issues.values()) + list(epics.values())):
         print("- An edit of an approved issue cancels the approval: tick no box there, only comment.")
+    print_next_issues(closing)
     print_telegram_reminder()
     tell_merged(pr, list(issues))
     clean_up(pr)
