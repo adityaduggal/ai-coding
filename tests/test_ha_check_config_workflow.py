@@ -42,7 +42,7 @@ class ReusableWorkflowTest(unittest.TestCase):
     def test_the_stub_script_comes_from_the_same_ai_coding_commit(self):
         checkout = [s for s in self.job["steps"] if s.get("with", {}).get("repository")][0]
         self.assertEqual(checkout["with"]["repository"], "adityaduggal/ai-coding")
-        self.assertEqual(checkout["with"]["ref"], "${{ github.job_workflow_sha }}")
+        self.assertEqual(checkout["with"]["ref"], "${{ job.workflow_sha }}")
         self.assertTrue(checkout["with"]["path"].startswith("."))  # the stub script skips dot folders
 
     def test_a_repo_without_configuration_yaml_passes_with_a_notice(self):

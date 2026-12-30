@@ -1,0 +1,56 @@
+name: docs check (reusable)
+
+# The docs checks of each app (docs/specs/doc-generator.md). A repo calls it from a
+# workflow whose job id is `docs`. GitHub then names the check `docs / run`. The caller
+# runs it on push and on pull_request with the types opened, synchronize, reopened,
+# labeled and unlabeled, so that the label no-docs-needed counts at once.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # The script and the lint config come from the same ai-coding commit as this workflow.
+      - uses: actions/checkout@v4
+        with:
+          repository: adityaduggal/ai-coding
+          ref: ${{ job.workflow_sha }}
+          path: .ai-coding
+          sparse-checkout: |
+            scripts/docs-check.py
+            standards/.markdownlint-cli2.jsonc
+          sparse-checkout-cone-mode: false
+      - name: Use the shared lint config when the repo has none
+        run: |
+          if ! compgen -G '.markdownlint-cli2.*' >/dev/null && ! compgen -G '.markdownlint.*' >/dev/null; then
+            cp .ai-coding/standards/.markdownlint-cli2.jsonc .
+          fi
+      - name: Check asset sizes and that docs changed with the code
+        env:
+          # A pull request checks out the merge commit. Its first parent is the base.
+          PR_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+          NO_DOCS: ${{ contains(github.event.pull_request.labels.*.name, 'no-docs-needed') }}
+        run: |
+          set --
+          if [ -n "$PR_BASE" ]; then set -- --base "$PR_BASE"; fi
+          if [ "$NO_DOCS" = true ]; then set -- "$@" --no-docs-needed; fi
+          python3 .ai-coding/scripts/docs-check.py "$@"
+      - uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
+        if: ${{ !cancelled() }}
+        with:
+          globs: |
+            README.md
+            docs/**/*.md
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        if: ${{ !cancelled() }}
+        with:
+          args: --no-progress README.md docs
+          fail: true

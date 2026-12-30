@@ -8,7 +8,8 @@
 		"technical-writing": "frappe/skills",
 		"ui-design": "frappe/skills",
 		"find-skills": "vercel-labs/skills",
-		"home-assistant-best-practices": "homeassistant-ai/skills"
+		"home-assistant-best-practices": "homeassistant-ai/skills",
+		"documentation-writer": "github/awesome-copilot"
 	},
 	"layers": {
 		"global": ["code-style", "technical-writing", "find-skills", "ui-design"],
@@ -18,6 +19,7 @@
 			"frappe-code-review",
 			"fix-issue",
 			"deep-app-audit",
+			"documentation-writer",
 			"draft-security-advisory"
 		],
 		"frappe-app:13": [],

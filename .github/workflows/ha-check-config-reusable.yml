@@ -43,7 +43,7 @@ jobs:
         if: steps.found.outputs.found == 'true'
         with:
           repository: adityaduggal/ai-coding
-          ref: ${{ github.job_workflow_sha }}
+          ref: ${{ job.workflow_sha }}
           path: .ai-coding
           sparse-checkout: scripts/ha-stub-secrets.py
       - name: Write a stub secrets.yaml
