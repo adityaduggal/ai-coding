@@ -141,6 +141,8 @@ class CrossRepoTest(unittest.TestCase):
         hook.write_text("#!/bin/sh\n# pre-commit\n")
         hook.chmod(0o755)
         git(repo, "symbolic-ref", "HEAD", "refs/heads/master")
+        sync = ROOT / "scripts" / "sync-settings.py"
+        subprocess.run([sys.executable, str(sync), str(repo)], check=True, capture_output=True)
         code, out = self.guard("--check-edit", str(repo / "README.md"), self.other)
         self.assertEqual(code, DENY, out)
         self.assertIn("env-check", out)
