@@ -27,6 +27,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "lib"))
+import agentinfo  # noqa: E402
 import approval  # noqa: E402
 import notify  # noqa: E402
 
@@ -137,6 +138,8 @@ def usage_problem():
 def launch(number, count):
     # The default mode of the owner is plan, which waits for the owner at the first plan.
     options = ["--name", "aic-%d-next-%d" % (number, count), "--permission-mode", "auto"]
+    # the code of the session is builder work: not the model of the owner's settings
+    options += ["--model", agentinfo.defined("builder")[0] or "sonnet"]
     answer = claude("--bg", *options, PROMPT % number)
     found = re.search(r"\b[0-9a-f]{8}\b", answer)
     if not found:

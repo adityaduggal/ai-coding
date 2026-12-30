@@ -80,7 +80,9 @@ class LoopNextTest(unittest.TestCase):
         self.assertEqual(self.run_script(), 0)
         words = self.started()
         self.assertEqual(words[:5], ["--bg", "--name", "aic-12-next-1", "--permission-mode", "auto"])
-        self.assertIn("#12", words[5])
+        self.assertEqual(words[5], "--model")
+        self.assertIn("sonnet", words[6])
+        self.assertIn("#12", words[7])
         self.assertEqual(self.told, [])
 
     def test_it_refuses_without_the_flag_the_approval_or_room(self):
