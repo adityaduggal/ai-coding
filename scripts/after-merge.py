@@ -7,9 +7,10 @@ user has merged the PR, then:
 - comments on each linked issue with the PR link and what is done
 - ticks the finished tasks, and closes an issue when all its tasks are done
 - updates the epic: ticks the sub-issue and adds a progress comment
-- prints the commands that remove the merged branch and its worktree (it only
-  prints, the user runs them): `gh poi` when that gh extension is installed,
-  else the commands for this branch
+- removes the merged worktree and branch, updates the base branch and writes the
+  global settings (scripts/lib/cleanup.py). A step that is not safe is skipped and
+  named, and for a branch that stays it prints the commands for the user: `gh poi`
+  when that gh extension is installed, else the commands for this branch
 - reminds the user to set up Telegram, until ~/.config/aic-loop/telegram.env exists
 - asks the user to run /clear, because a new issue rarely needs this context
 
@@ -34,6 +35,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import cleanup  # noqa: E402
 import notify  # noqa: E402
 import poi  # noqa: E402
 
@@ -63,6 +65,20 @@ def load_finish_commands():
     return module
 
 
+def clean_up(pr):
+    """Do each safe cleanup step, then write the global settings from the updated ai-coding."""
+    if pr.get("headRefName") and load_finish_commands().git("rev-parse", "--git-dir").returncode == 0:
+        cleanup.run(pr, ".", cleanup.load_check())
+    script = Path(__file__).resolve().parent / "sync-settings.py"
+    try:
+        done = subprocess.run(
+            [sys.executable, str(script), "--global"], capture_output=True, text=True, timeout=60
+        )
+        print(done.stdout.strip() if done.returncode == 0 else "not synced: " + done.stderr.strip())
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print("not synced: %s" % error)
+
+
 def print_cleanup(branch):
     """Commands to remove the merged branch and its worktree. Prints only."""
     finish = load_finish_commands()
@@ -70,6 +86,9 @@ def print_cleanup(branch):
         bool(branch)
         and finish.git("rev-parse", "--verify", "--quiet", "refs/heads/" + branch).returncode == 0
     )
+    if branch and not has_branch:
+        print("Cleanup: no local branch %s is left. The user has nothing to run." % branch)
+        return
     path = finish.worktree_of(branch) if has_branch else None
     main_path = finish.main_checkout()
     if path and Path(path).resolve() == Path(main_path).resolve():
@@ -159,7 +178,7 @@ def main(argv):
         "view",
         str(number),
         "--json",
-        "number,title,body,state,mergedAt,mergeCommit,url,closingIssuesReferences,headRefName",
+        "number,title,body,state,mergedAt,mergeCommit,url,closingIssuesReferences,headRefName,headRefOid,baseRefName",
     )
     if pr is None:
         print("gh could not read PR #%d: is gh logged in, and is the number right?" % number)
@@ -206,6 +225,7 @@ def main(argv):
         print("- An edit of an approved issue cancels the approval: tick no box there, only comment.")
     print_telegram_reminder()
     tell_merged(pr, list(issues))
+    clean_up(pr)
     print_cleanup(pr.get("headRefName"))
     print(
         "Then stop. Ask the user to run /clear, and start nothing new until they do or say `continue without clear`: a long context costs tokens on every message."

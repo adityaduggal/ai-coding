@@ -74,6 +74,13 @@ approval. Then it cleans up on this machine:
 
 It touches no other branch. What is not safe stays, and you get a message.
 
+## When you merge
+
+A pull request that waits for you sends one Telegram message with its link. Merge it on
+GitHub, also from a phone. The cleanup above then runs on this machine when an agent runs
+`after-merge.py <pr>`, or else at the next session start. A step that is not safe is skipped
+and named. The session start does not report a branch that has commits after the merge.
+
 ## The next session
 
 While the approved issue is open, the merge starts the next session with an empty context:

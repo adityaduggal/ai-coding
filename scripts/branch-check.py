@@ -38,18 +38,17 @@ Set WORKTREE_CHECK_GH to use another gh binary (for tests).
 import importlib.util
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
 
-LONG_LIVED = re.compile(r"^(master|main|version-\d+(-hotfix)?)$")
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("worktree_check", HERE / "worktree-check.py")
 wc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(wc)
 sys.path.insert(0, str(HERE / "lib"))
 import poi  # noqa: E402
+from cleanup import LONG_LIVED  # noqa: E402
 import remotes as remote_lookup  # noqa: E402
 
 

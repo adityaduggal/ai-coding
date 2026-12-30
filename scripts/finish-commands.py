@@ -47,6 +47,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "lib"))
 import env  # noqa: E402
+import notify  # noqa: E402
 import poi  # noqa: E402
 import remotes  # noqa: E402
 
@@ -258,6 +259,7 @@ def main(argv):
     print("cd %s" % main_path)
     if open_prs:
         number = open_prs[0][1]["number"]
+        notify.waits_for_owner(open_prs[0][0], number)
         print("gh pr ready %s && gh pr merge %s --squash%s" % (number, number, " --auto" if auto else ""))
     else:
         print("# No open pull request for %s: create one first, then merge it on GitHub." % branch)

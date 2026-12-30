@@ -62,7 +62,7 @@ class FinishCommandsTest(unittest.TestCase):
         self.fake_gh.chmod(0o755)
 
     def run_script(self, branch="feat/1-x"):
-        env = dict(os.environ, WORKTREE_CHECK_GH=str(self.fake_gh))
+        env = dict(os.environ, WORKTREE_CHECK_GH=str(self.fake_gh), HOME=self.tmp.name)
         return subprocess.run(
             [sys.executable, str(SCRIPT), branch], cwd=self.wt, capture_output=True, text=True, env=env
         )

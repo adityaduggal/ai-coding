@@ -9,6 +9,8 @@ says where the repos are on this machine (scripts/lib/repos.py). For each repo t
 - On another branch: fast-forward the local base branch without a checkout,
   so the work in progress is not touched.
 - Dirty, diverged or checked out elsewhere: change nothing and say why.
+- Remove the worktree and branch of each merged pull request, when that is safe
+  (scripts/lib/cleanup.py).
 - After the pulls, sync-settings.py writes the global settings, the settings of
   each dependent app and of the session's project or worktree. An uncommitted
   .claude/settings.json that only the sync changed does not block a pull, and
@@ -36,6 +38,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+import cleanup  # noqa: E402
 import ghssh  # noqa: E402
 import repos as repo_list  # noqa: E402
 
@@ -160,6 +163,14 @@ def settings_lines(targets, check):
     return lines
 
 
+def cleanup_lines(name, path):
+    """Remove the worktrees and branches of pull requests that were merged since the last session."""
+    try:
+        return ["%s: %s" % (name, line) for line in cleanup.sweep(path, cleanup.load_check())]
+    except (OSError, subprocess.SubprocessError) as error:
+        return ["%s: merged branches not checked: %s" % (name, error)]
+
+
 def project_root(cwd):
     found = git(cwd, "rev-parse", "--show-toplevel") if cwd and Path(cwd).is_dir() else None
     return found.stdout.strip() if found and found.returncode == 0 else None
@@ -181,6 +192,8 @@ def sync_all(check, cwd=None):
         found, bad, fetch_failed = sync_branch(repo["name"], path, repo["base"], remote, check)
         lines += found
         problems = problems or bad
+        if not check and not fetch_failed:
+            lines += cleanup_lines(repo["name"], path)
         if fetch_failed and ssh_repo is None:
             ssh_repo = path
         if repo.get("dependent"):
