@@ -36,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import poi  # noqa: E402
 
 EPIC = "type:epic"
+APPROVED = "approved"
 OPEN_TASK = re.compile(r"^\s*- \[ \]", re.M)
 REFERENCE = re.compile(r"(?<![\w/])#(\d+)\b")
 
@@ -99,10 +100,10 @@ def print_telegram_reminder():
     """Without the file, an error in the loop reaches nobody."""
     if (Path.home() / ".config" / "aic-loop" / "telegram.env").exists():
         return
-    guide = Path(__file__).resolve().parent.parent / "docs" / "developer" / "loop.md"
+    script = Path(__file__).resolve().parent / "setup-telegram.py"
     print(
-        'Remind the user: Telegram alerts are not set up on this machine. Steps: "Telegram alerts" in %s. Never ask for the bot token in chat.'
-        % guide
+        "Remind the user: Telegram alerts are not set up on this machine. In their own terminal they run: "
+        "python3 %s. Never ask for the bot token in chat." % script
     )
 
 
@@ -111,12 +112,17 @@ def get_issue(number):
 
 
 def is_epic(issue):
-    return EPIC in [label["name"] for label in issue["labels"]]
+    return has_label(issue, EPIC)
+
+
+def has_label(issue, name):
+    return name in [label["name"] for label in issue["labels"]]
 
 
 def describe(issue, kind):
     tasks = len(OPEN_TASK.findall(issue.get("body") or ""))
     notes = [kind] + (["epic"] if is_epic(issue) else [])
+    notes += ["approved: do not edit it"] if has_label(issue, APPROVED) else []
     return "  #%d %s (%s)  %s  open tasks: %d" % (
         issue["number"],
         issue["state"].lower(),
@@ -179,6 +185,8 @@ def main(argv):
     print(
         "- On each epic: tick the sub-issue this PR finished, and comment the progress. Keep the epic open until all its sub-issues are done."
     )
+    if any(has_label(found, APPROVED) for found, _ in list(issues.values()) + list(epics.values())):
+        print("- An edit of an approved issue cancels the approval: tick no box there, only comment.")
     print_telegram_reminder()
     print_cleanup(pr.get("headRefName"))
     print(

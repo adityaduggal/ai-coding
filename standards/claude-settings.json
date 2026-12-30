@@ -132,6 +132,14 @@
 				"Stop": [
 					{
 						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/worktree-exit-check.py\"", "timeout": 15}]
+					},
+					{
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/wait-alert.py\"", "timeout": 10}]
+					}
+				],
+				"PermissionRequest": [
+					{
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/wait-alert.py\"", "timeout": 10}]
 					}
 				],
 				"PreToolUse": [

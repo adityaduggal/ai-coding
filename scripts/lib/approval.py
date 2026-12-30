@@ -1,6 +1,6 @@
-"""Decide if the owner approved an epic for the loop. Without full data the answer is no.
+"""Decide if the owner approved an issue for work without the owner. Without full data the answer is no.
 
-Rules: docs/specs/self-improving-loop.md, "Approval". GitHub shows an action of an
+Rules: docs/specs/approved-issues.md, "Approval". GitHub shows an action of an
 agent with the owner's login as an action of the owner. So a change of the text after
 the approval cancels it, and the guard keeps agents from adding the label.
 """
@@ -32,7 +32,7 @@ def candidates():
     """The open issues with the label, lowest number first."""
     fields = ["-f", "query=" + QUERY, "-f", "owner=" + OWNER, "-f", "repo=" + REPO, "-f", "label=" + LABEL]
     answer = json.loads(gh("api", "graphql", *fields))
-    return sorted(answer["data"]["repository"]["issues"]["nodes"], key=lambda epic: epic["number"])
+    return sorted(answer["data"]["repository"]["issues"]["nodes"], key=lambda issue: issue["number"])
 
 
 def events(number):
@@ -48,24 +48,33 @@ def gh(*args):
     ).stdout
 
 
-def refusal(epic, history):
-    """Why the loop may not work on this epic, or None when the owner approved it."""
+def autonomous():
+    """The flag on GitHub: the local ai-coding.json may be the one of a branch."""
+    path = "repos/%s/%s/contents/ai-coding.json?ref=master" % (OWNER, REPO)
+    policy = json.loads(gh("api", "-H", "Accept: application/vnd.github.raw+json", path))
+    return policy.get("autonomous") is True
+
+
+def refusal(issue, history):
+    """Why nobody may work on this issue without the owner, or None when the owner approved it."""
     try:
-        return find_refusal(epic, history)
+        return find_refusal(issue, history)
     except (KeyError, TypeError, AttributeError) as error:
         return "GitHub data is missing (%s: %s)" % (type(error).__name__, error)
 
 
-def find_refusal(epic, history):
-    names = [label["name"] for label in epic["labels"]["nodes"]]
-    if epic["state"] != "OPEN":
+def find_refusal(issue, history):
+    if issue["state"] != "OPEN":
         return "it is not open"
-    for name in (EPIC, LABEL):
-        if name not in names:
-            return "it does not have the label %s" % name
-    if login(epic["author"]) != OWNER:
-        return "%s wrote it, not %s" % (login(epic["author"]), OWNER)
-    return refused_label(history) or refused_text(epic["userContentEdits"], history)
+    if LABEL not in label_names(issue):
+        return "it does not have the label %s" % LABEL
+    if login(issue["author"]) != OWNER:
+        return "%s wrote it, not %s" % (login(issue["author"]), OWNER)
+    return refused_label(history) or refused_text(issue["userContentEdits"], history)
+
+
+def label_names(issue):
+    return [label["name"] for label in issue["labels"]["nodes"]]
 
 
 def refused_label(history):

@@ -8,6 +8,8 @@ import json
 import re
 from pathlib import Path
 
+import approval
+
 STANDARD = Path(__file__).resolve().parent.parent.parent / "standards" / "autonomous.json"
 # Each must have at least one green check, so a workflow that did not start stops the merge.
 WORKFLOWS = ("CI", "Commit format", "Security", "pre-commit")
@@ -22,10 +24,12 @@ def issue_numbers(branch, subjects):
     return sorted(numbers | {int(n) for subject in subjects for n in re.findall(r"\(#(\d+)\)", subject)})
 
 
-def covers(epic, numbers):
-    """True when each issue is the epic itself, or starts a task of its checklist."""
-    tasks = {int(n) for n in re.findall(r"^\s*[-*] \[[ xX]\] #(\d+)\b", epic["body"], re.M)}
-    return bool(numbers) and set(numbers) <= tasks | {epic["number"]}
+def covers(issue, numbers):
+    """True when each number is the approved issue itself or, for an epic, starts a task of its checklist."""
+    covered = {issue["number"]}
+    if approval.EPIC in approval.label_names(issue):
+        covered |= {int(n) for n in re.findall(r"^\s*[-*] \[[ xX]\] #(\d+)\b", issue["body"], re.M)}
+    return bool(numbers) and set(numbers) <= covered
 
 
 def check_problem(rollup):
@@ -45,12 +49,33 @@ def check_problem(rollup):
     return "no green check of the workflow %s" % ", ".join(missing) if missing else None
 
 
-def owner_files(files):
+def allowed_files(body):
+    """The paths of the line `Owner files: <paths>` in an approved issue. With two such lines none counts.
+
+    They are compared as exact names, so a wildcard or a folder allows nothing. A line that the
+    owner does not see on the page, or sees as an example, does not count."""
+    lines = re.findall(r"^Owner files:(.*)$", visible(body), re.M)
+    return set(re.split(r"[\s,`]+", lines[0])) - {""} if len(lines) == 1 else set()
+
+
+def visible(body):
+    """The text without HTML comments and code blocks. One without an end hides the rest."""
+    body = re.sub(r"<!--.*?(-->|\Z)", "", body, flags=re.S)
+    return re.sub(r"^ {0,3}(```+|~~~+).*?(^ {0,3}\1|\Z)", "", body, flags=re.S | re.M)
+
+
+def owner_files(files, allowed=()):
     """The changed files that wait for the owner. A file that was moved counts with its old name too."""
-    patterns = json.loads(STANDARD.read_text())["wait_for_owner"]
+    config = json.loads(STANDARD.read_text())
     paths = [name for file in files for name in (file["filename"], file.get("previous_filename")) if name]
     return [
         path
         for path in paths
-        if "/" not in path or any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
+        if matches(path, config["always_wait"])
+        or path not in allowed
+        and ("/" not in path or matches(path, config["wait_for_owner"]))
     ]
+
+
+def matches(path, patterns):
+    return any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)

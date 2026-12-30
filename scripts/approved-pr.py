@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Push, open and merge a pull request without the owner, for an epic that the owner approved.
+"""Push, open and merge a pull request without the owner, for an issue that the owner approved.
 
 Usage:
     approved-pr.py open --body-file FILE [--title TITLE]   push the current branch, open a draft PR
@@ -9,12 +9,15 @@ Run it from the main checkout (~/ai-coding/scripts/approved-pr.py), so that the 
 rules decide and not those of the branch. It works only in adityaduggal/ai-coding, and
 only while ai-coding.json on master has "autonomous": true.
 
-Both need an approved epic (scripts/loop-approval.py) that lists every issue of the
-branch and its commits. A merge also needs: a green CI on the exact commit, no file
-of standards/autonomous.json, and room in the Claude limits (scripts/loop-usage.py).
+Both need an approved issue (scripts/loop-approval.py) that covers every issue of the
+branch and its commits: itself, and for an epic its checklist. A merge also needs: a green
+CI on the exact commit, no file of standards/autonomous.json that the line `Owner files:`
+of the issue does not allow, and room in the Claude limits (scripts/loop-usage.py).
 
-After a merge it comments on the issues and the epic. It ticks no box: a change of the
-epic text cancels the approval.
+After a merge it comments on the issues. It ticks no box: a change of the text cancels the
+approval. Then it removes the worktree and the local branch of the pull request when that
+is safe, updates master in the main checkout, and starts the next session
+(scripts/loop-next.py) while the approved issue is open. Leave the worktree first.
 
 Exit codes: 0 done, 1 refused with the reason, 2 an error. Python 3.8.
 """
@@ -33,12 +36,25 @@ import approval  # noqa: E402
 import autonomy  # noqa: E402
 import notify  # noqa: E402
 
-spec = importlib.util.spec_from_file_location("guard", HERE / "guard.py")
-guard = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(guard)
+
+def load(name):
+    """A script with a hyphen in its name."""
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), HERE / (name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# Loaded now: the update of master after a merge changes the files.
+guard = load("guard")
+loop_next = load("loop-next")
+worktree_check = load("worktree-check")
+usage_problem = loop_next.usage_problem
 
 SLUG = "%s/%s" % (approval.OWNER, approval.REPO)
 BASE = "master"
+# Ignored files that a tool or the session start writes again.
+REBUILT = re.compile(r"(^|/)(__pycache__|\.pytest_cache|\.ruff_cache|\.claude)/$")
 MAX_COMMITS = 100  # gh gives no more
 PR_FIELDS = (
     "number,title,state,isDraft,baseRefName,headRefName,headRefOid,isCrossRepository,mergeable,"
@@ -82,23 +98,22 @@ def parse_args(argv):
 
 
 def require_flag():
-    """Read the flag from GitHub: the local file may be the one of a branch."""
-    path = "repos/%s/contents/ai-coding.json?ref=%s" % (SLUG, BASE)
-    policy = json.loads(approval.gh("api", "-H", "Accept: application/vnd.github.raw+json", path))
-    if policy.get("autonomous") is not True:
+    if not approval.autonomous():
         raise Refused('ai-coding.json on %s does not have "autonomous": true' % BASE)
 
 
-def approved_epic(numbers):
-    """The approved epic that lists all the issues."""
-    reasons = []
-    for epic in approval.candidates():
-        reason = approval.refusal(epic, approval.events(epic["number"]))
-        if reason is None and autonomy.covers(epic, numbers):
-            return epic
-        reasons.append("#%d: %s" % (epic["number"], reason or "it does not list all of these issues"))
+def approved_issues(numbers):
+    """The approved issues that cover all the numbers, such as an epic and its task."""
+    found, reasons = [], []
+    for issue in approval.candidates():
+        reason = approval.refusal(issue, approval.events(issue["number"]))
+        if reason is None and autonomy.covers(issue, numbers):
+            found.append(issue)
+        reasons.append("#%d: %s" % (issue["number"], reason or "it does not cover all of these issues"))
+    if found:
+        return found
     raise Refused(
-        "no approved epic for %s. %s"
+        "no approved issue for %s. %s"
         % (", ".join("#%d" % n for n in numbers) or "a branch without an issue", "; ".join(reasons))
     )
 
@@ -115,7 +130,7 @@ def open_pr(title, body):
     if not subjects:
         raise Refused("the branch has no commits of its own")
     title = title or subjects[0]
-    approved_epic(autonomy.issue_numbers(branch, subjects))
+    approved_issues(autonomy.issue_numbers(branch, subjects))
     if guard.check_no_pii(["gh", title, "--body-file", str(body.resolve())], "."):
         raise Refused("the title or the body holds a secret or a personal number")
     git("push", "-q", "-u", remote, "HEAD:refs/heads/" + branch)
@@ -150,17 +165,19 @@ def merge_pr(number, check_only):
     problem = state_problem(pr) or autonomy.check_problem(pr["statusCheckRollup"])
     if problem:
         raise Refused("PR #%d: %s" % (number, problem))
-    refuse_owner_files(pr)
     numbers = pr_issues(pr)
-    epic = approved_epic(numbers)
+    issues = approved_issues(numbers)
+    issue = issues[0]
+    refuse_owner_files(pr, {path for each in issues for path in autonomy.allowed_files(each["body"])})
     limits = usage_problem()  # last, because it makes a small Claude call
     if limits:
         raise Refused("the Claude limits: %s" % limits)
     if check_only:
-        print("may merge: PR #%d for epic #%d" % (number, epic["number"]))
+        print("may merge: PR #%d for #%d" % (number, issue["number"]))
         return
     merge(pr)
-    report(pr, numbers, epic)
+    report(pr, numbers, issue)
+    start_next(pr, issue["number"], clean_up(pr))
 
 
 def state_problem(pr):
@@ -177,13 +194,13 @@ def state_problem(pr):
     return None
 
 
-def refuse_owner_files(pr):
+def refuse_owner_files(pr, allowed):
     path = "repos/%s/pulls/%d/files?per_page=100" % (SLUG, pr["number"])
     pages = json.loads(approval.gh("api", "--paginate", "--slurp", path))
     files = [file for page in pages for file in page]
     if len(files) != pr["changedFiles"]:
         raise Refused("the file list of PR #%d is not complete" % pr["number"])
-    waiting = autonomy.owner_files(files)
+    waiting = autonomy.owner_files(files, allowed)
     if waiting:
         raise Refused("these files wait for the owner: %s" % ", ".join(waiting))
 
@@ -192,14 +209,6 @@ def pr_issues(pr):
     subjects = [commit["messageHeadline"] for commit in pr["commits"]] + [pr["title"]]
     closes = {issue["number"] for issue in pr["closingIssuesReferences"]}
     return sorted(closes | set(autonomy.issue_numbers(pr["headRefName"], subjects)))
-
-
-def usage_problem():
-    """The line of loop-usage.py when it says no, else None."""
-    done = subprocess.run(
-        [sys.executable, str(HERE / "loop-usage.py")], capture_output=True, text=True, timeout=120
-    )
-    return None if done.returncode == 0 else (done.stdout or done.stderr).strip() or "unknown"
 
 
 def merge(pr):
@@ -217,17 +226,94 @@ def merge(pr):
         raise
 
 
-def report(pr, numbers, epic):
+def report(pr, numbers, issue):
     text = "PR #%d is merged by `approved-pr.py`: %s" % (pr["number"], pr["title"])
-    for number in [n for n in numbers if n != epic["number"]]:
+    for number in [n for n in numbers if n != issue["number"]]:
         approval.gh("issue", "comment", str(number), "--repo", SLUG, "--body", text)
     note = "%s\n\nIssues: %s. No box is ticked, because an edit cancels the approval." % (
         text,
         ", ".join("#%d" % n for n in numbers),
     )
-    approval.gh("issue", "comment", str(epic["number"]), "--repo", SLUG, "--body", note)
-    notify.tell_owner("merged PR #%d for epic #%d: %s" % (pr["number"], epic["number"], pr["title"]))
-    print("merged: PR #%d for epic #%d" % (pr["number"], epic["number"]))
+    approval.gh("issue", "comment", str(issue["number"]), "--repo", SLUG, "--body", note)
+    notify.tell_owner("merged PR #%d for #%d: %s" % (pr["number"], issue["number"], pr["title"]))
+    print("merged: PR #%d for #%d" % (pr["number"], issue["number"]))
+
+
+def clean_up(pr):
+    """Remove what the merged branch left on this machine. Skip and return each step that is not safe."""
+    problems = []
+    for step in (remove_worktree, delete_branch, update_base):
+        try:
+            step(pr)
+        except Refused as reason:
+            problems.append(str(reason))
+        except (OSError, subprocess.SubprocessError) as error:
+            detail = (getattr(error, "stderr", None) or str(error)).strip()
+            problems.append("%s: %s" % (step.__name__, detail))
+    for problem in problems:
+        print("not cleaned up: %s" % problem)
+    return problems
+
+
+def remove_worktree(pr):
+    main, *linked = worktrees()
+    if main[1] == pr["headRefName"]:
+        raise Refused("the main checkout is on %s" % pr["headRefName"])
+    for path, branch in linked:
+        if branch != pr["headRefName"]:
+            continue
+        if Path(path).resolve() in [Path.cwd().resolve(), *Path.cwd().resolve().parents]:
+            raise Refused("this command runs in the worktree %s. Leave it first" % path)
+        problems = worktree_check.problems(path)
+        if problems:
+            raise Refused("the worktree %s stays: %s" % (path, "; ".join(problems)))
+        ignored = git("-C", path, "status", "--porcelain", "--ignored").splitlines()
+        private = [line[3:] for line in ignored if line[:2] == "!!" and not REBUILT.search(line[3:])]
+        if private:  # git worktree remove deletes ignored files without a question
+            raise Refused("the worktree %s stays, it holds ignored files: %s" % (path, ", ".join(private)))
+        git("worktree", "remove", path)
+        print("removed: worktree %s" % path)
+
+
+def worktrees():
+    """(path, branch) of each worktree. The first one is the main checkout."""
+    found = []
+    for block in git("worktree", "list", "--porcelain").split("\n\n"):
+        lines = dict(line.partition(" ")[::2] for line in block.splitlines())
+        found.append((lines["worktree"], lines.get("branch", "").replace("refs/heads/", "", 1)))
+    return found
+
+
+def delete_branch(pr):
+    branch = pr["headRefName"]
+    if not git("branch", "--list", branch):
+        return
+    if git("rev-parse", "refs/heads/" + branch) != pr["headRefOid"]:
+        raise Refused("the branch %s has commits that are not in the pull request" % branch)
+    git("branch", "-D", branch)
+    print("removed: branch %s" % branch)
+
+
+def update_base(pr):
+    main, branch = worktrees()[0]
+    if branch != BASE:
+        raise Refused("the main checkout is on %s, not on %s" % (branch or "no branch", BASE))
+    git("-C", main, "pull", "-q", "--ff-only", "--prune", work_remote(), BASE)
+    print("updated: %s" % BASE)
+
+
+def start_next(pr, number, problems):
+    """A new session for the open rest of the issue. The merge is done, so a failure here only informs."""
+    try:
+        loop_next.record_merge(number)
+    except Exception as error:
+        problems = problems + ["the state of loop-next.py: %s" % error]
+    if number in [issue["number"] for issue in pr["closingIssuesReferences"]]:
+        print("#%d is closed by this pull request" % number)
+    elif problems:  # an old branch stops the next session at its first step
+        notify.tell_owner("no next session for #%d, clean up first: %s" % (number, "; ".join(problems)))
+    else:
+        loop_next.main([str(number)])
 
 
 if __name__ == "__main__":

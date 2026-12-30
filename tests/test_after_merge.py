@@ -151,11 +151,19 @@ class AfterMergeTest(unittest.TestCase):
     def test_reminds_about_telegram_until_the_file_exists(self):
         out = self.run_script("84").stdout
         self.assertIn("Telegram", out)
-        self.assertIn(str(ROOT / "docs" / "developer" / "loop.md"), out)
+        self.assertIn(str(ROOT / "scripts" / "setup-telegram.py"), out)
         config = self.dir / ".config" / "aic-loop" / "telegram.env"
         config.parent.mkdir(parents=True)
         config.touch()
         self.assertNotIn("Telegram", self.run_script("84").stdout)
+
+    def test_an_approved_issue_is_not_edited(self):
+        warning = "An edit of an approved issue cancels the approval"
+        self.assertNotIn(warning, self.run_script("84").stdout)
+        self.put("issue", 30, issue(30, "Write env.md", "OPEN", ["approved"], "- [ ] list"))
+        out = self.run_script("84").stdout
+        self.assertIn(warning, out)
+        self.assertIn("#30 open (refs, approved: do not edit it)", out)
 
     def merged_pr_on(self, branch):
         data = json.loads((self.dir / "pr-84.json").read_text())

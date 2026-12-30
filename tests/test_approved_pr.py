@@ -84,9 +84,13 @@ class Case(unittest.TestCase):
     def setUp(self):
         self.github = FakeGitHub()
         self.usage = None
+        self.after, self.left = [], []
         for target, name, value in (
             (approved_pr.approval, "gh", self.github),
             (approved_pr, "usage_problem", lambda: self.usage),
+            (approved_pr, "clean_up", lambda pr: self.after.append("clean up") or self.left),
+            (approved_pr.loop_next, "record_merge", lambda number: self.after.append("merged %d" % number)),
+            (approved_pr.loop_next, "main", lambda argv: self.after.append("next %s" % argv[0])),
             (approved_pr.notify, "send", lambda text: True),
             (approved_pr.notify, "alert", lambda *args: True),
         ):
@@ -116,11 +120,27 @@ class MergeTest(Case):
         self.assertIn("--squash", merge)
         self.assertEqual(merge[merge.index("--match-head-commit") + 1], SHA)
         self.assertEqual([args[2] for args in self.github.writes[2:]], ["12", "7"])
+        self.assertEqual(self.after, ["clean up", "merged 7", "next 7"])
+
+    def test_an_approved_issue_that_is_no_epic_merges_and_closes(self):
+        self.github.epics[0].update(number=12, body="Text", labels={"nodes": [{"name": "approved"}]})
+        self.github.pr["closingIssuesReferences"] = [{"number": 12}]
+        code, text = self.run_script("merge", "50")
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.github.verbs(), ["pr ready", "pr merge", "issue comment"])
+        self.assertEqual(self.after, ["clean up", "merged 12"])
+
+    def test_with_something_left_to_clean_up_no_session_starts(self):
+        self.left = ["the worktree stays"]
+        code, text = self.run_script("merge", "50")
+        self.assertEqual((code, self.after), (0, ["clean up", "merged 7"]))
+        self.assertIn("clean up first: the worktree stays", text)
 
     def test_check_only_changes_nothing(self):
         code, text = self.run_script("merge", "50", "--check")
         self.assertEqual((code, self.github.writes), (0, []), text)
         self.assertIn("may merge", text)
+        self.assertEqual(self.after, [])
 
     def test_without_the_flag_on_master_nothing_happens(self):
         for flag in ({}, {"autonomous": False}, {"autonomous": "true"}):
@@ -131,7 +151,7 @@ class MergeTest(Case):
         self.github.epics[0]["author"] = {"login": "someone-else"}
         self.assert_refused("someone-else")
         self.github.epics = []
-        self.assert_refused("no approved epic")
+        self.assert_refused("no approved issue")
 
     def test_an_issue_outside_the_epic_is_refused(self):
         self.github.pr["commits"].append({"messageHeadline": "fix: other (#99)"})
@@ -144,6 +164,20 @@ class MergeTest(Case):
     def test_a_rule_file_waits_for_the_owner(self):
         self.github.files = [{"filename": "scripts/guard.py"}]
         self.assert_refused("scripts/guard.py")
+
+    def test_a_file_that_the_approved_issue_names_may_change(self):
+        self.github.epics[0]["body"] += "\r\n\r\nOwner files: `rules/logs.md`, scripts/guard.py\r\n"
+        self.github.files = [{"filename": "rules/logs.md"}]
+        self.assertEqual(self.run_script("merge", "50", "--check")[0], 0)
+        self.github.files = [{"filename": "scripts/guard.py"}]
+        self.assert_refused("scripts/guard.py")
+
+    def test_a_task_that_is_approved_besides_its_epic_brings_its_files(self):
+        task = dict(self.github.epics[0], number=12, body="Owner files: rules/logs.md")
+        self.github.epics.append(dict(task, labels={"nodes": [{"name": "approved"}]}))
+        self.github.files = [{"filename": "rules/logs.md"}]
+        code, text = self.run_script("merge", "50", "--check")
+        self.assertEqual(code, 0, text)
 
     def test_a_file_list_that_is_not_complete_is_refused(self):
         self.github.pr["changedFiles"] = 2
@@ -184,7 +218,9 @@ class MergeTest(Case):
             self.assertEqual(stop.exception.code, 2)
 
 
-class OpenTest(Case):
+class RepoCase(Case):
+    """A clone on the branch feat/12-one, with a remote that holds master."""
+
     def setUp(self):
         super().setUp()
         self.tmp = tempfile.TemporaryDirectory()
@@ -216,6 +252,94 @@ class OpenTest(Case):
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout.strip()
 
+
+class CleanUpTest(RepoCase):
+    def setUp(self):
+        self.clean_up = approved_pr.clean_up  # the real one: setUp replaces it
+        super().setUp()
+        fake = Path(self.tmp.name) / "gh"
+        self.head = self.git("rev-parse", "HEAD")
+        prs = json.dumps([{"number": 50, "state": "MERGED", "headRefOid": self.head}])
+        fake.write_text("#!/bin/sh\necho '%s'\n" % prs)
+        fake.chmod(0o755)
+        names = mock.patch.dict(os.environ, GH_REPO="adityaduggal/ai-coding", WORKTREE_CHECK_GH=str(fake))
+        names.start()
+        self.addCleanup(names.stop)
+        # The squash merge on GitHub.
+        self.git("checkout", "-q", "master")
+        self.git("commit", "-q", "--allow-empty", "--no-verify", "-m", "feat: one (#12) (#50)")
+        self.git("push", "-q", "origin", "master")
+        self.git("reset", "-q", "--hard", "HEAD~1")
+        self.tree = Path(self.tmp.name) / "tree"
+        self.git("worktree", "add", "-q", str(self.tree), "feat/12-one")
+        self.pr = {"headRefName": "feat/12-one", "headRefOid": self.head}
+
+    def run_clean_up(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.clean_up(self.pr)
+        return out.getvalue()
+
+    def branches(self):
+        return self.git("for-each-ref", "--format=%(refname:short)", "refs/heads").split()
+
+    def assert_stays(self, words):
+        self.assertIn(words, self.run_clean_up())
+        self.assertTrue(self.tree.is_dir())
+        self.assertIn("feat/12-one", self.branches())
+
+    def test_it_removes_only_this_worktree_and_branch_and_updates_master(self):
+        other = Path(self.tmp.name) / "other"
+        self.git("worktree", "add", "-q", str(other), "-b", "feat/13-two")
+        text = self.run_clean_up()
+        self.assertFalse(self.tree.exists(), text)
+        self.assertTrue(other.is_dir())
+        self.assertEqual(self.branches(), ["feat/13-two", "master"])
+        self.assertEqual(self.git("log", "-1", "--format=%s", "master"), "feat: one (#12) (#50)")
+
+    def test_a_dirty_worktree_stays(self):
+        (self.tree / "new.txt").write_text("x")
+        self.assert_stays("uncommitted")
+
+    def test_a_worktree_with_an_ignored_env_file_stays(self):
+        exclude = Path(self.git("rev-parse", "--git-common-dir"))
+        (self.repo / exclude / "info" / "exclude").write_text(".env\n__pycache__/\n")
+        (self.tree / "__pycache__").mkdir()
+        (self.tree / "__pycache__" / "x.pyc").write_text("x")
+        (self.tree / ".env").write_text("SITE=x")
+        self.assert_stays("ignored files: .env")
+        (self.tree / ".env").unlink()
+        self.run_clean_up()
+        self.assertFalse(self.tree.exists())
+
+    def test_a_locked_worktree_stays(self):
+        self.git("worktree", "lock", "--reason", "claude session (pid 1)", str(self.tree))
+        self.assert_stays("locked")
+
+    def test_a_commit_after_the_merge_stays(self):
+        self.git("commit", "-q", "--allow-empty", "--no-verify", "-m", "fix: late (#12)", cwd=self.tree)
+        self.assert_stays("after the merge")
+        self.git("worktree", "remove", str(self.tree))
+        self.assertIn("not in the pull request", self.run_clean_up())
+        self.assertIn("feat/12-one", self.branches())
+
+    def test_a_worktree_that_runs_the_command_stays(self):
+        os.chdir(self.tree)
+        self.assert_stays("Leave it first")
+
+    def test_a_main_checkout_on_another_branch_is_not_changed(self):
+        self.git("checkout", "-q", "-b", "fix/14-three")
+        self.assertIn("fix/14-three", self.run_clean_up())
+        self.assertEqual(self.git("log", "-1", "--format=%s", "master"), "start")
+
+    def test_a_branch_in_the_main_checkout_stays(self):
+        self.git("worktree", "remove", str(self.tree))
+        self.git("checkout", "-q", "feat/12-one")
+        self.assertIn("main checkout", self.run_clean_up())
+        self.assertIn("feat/12-one", self.branches())
+
+
+class OpenTest(RepoCase):
     def pushed(self):
         return self.git("branch", "--list", "feat/12-one", cwd=self.remote)
 
