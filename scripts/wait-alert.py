@@ -6,8 +6,9 @@ answer) and on UserPromptSubmit (the owner answered). Design: docs/specs/telegra
 
 The hook saves the wait and returns at once. One watcher process for all sessions sends
 "work done" at once, with the times, the agents and the use of the Claude limits
-(scripts/lib/runstats.py), then a reminder after 2 minutes and every 10 minutes for 1 hour. No
-reminder from 22:00 to 08:00. No message has a question, answer, code or command:
+(scripts/lib/runstats.py). A session that waits also gets a reminder after 2 minutes and every
+10 minutes for 1 hour. Finished work (a result: line and no question) gets none. No reminder
+from 22:00 to 08:00. No message has a question, answer, code or command:
 Telegram is another company. Without ~/.config/aic-loop/telegram.env it does nothing.
 
 The watcher starts a new one when this script or lib/ changes. A stop also records which
@@ -93,12 +94,14 @@ def hook(data):
         "sent": 0,
         "shift": 0,
         "done": False,
+        "final": False,  # finished, and nothing to answer: no reminder
         "told": False,
     }
     if event == "Stop":
         answer = data.get("last_assistant_message") or ""
         wait["kind"] = ENDED
         wait["done"] = bool(DONE.search(answer))
+        wait["final"] = wait["done"] and not NEEDS.search(answer)
         running = len(data.get("background_tasks") or []) + len(data.get("session_crons") or [])
         if running and not (wait["done"] or NEEDS.search(answer)):
             log("no message: %d background tasks run and the answer has no result line" % running)
@@ -107,8 +110,11 @@ def hook(data):
                 path.unlink(missing_ok=True)
             return
         if old.get("kind") == ENDED:  # no message of the owner in between: the same wait
-            wait.update({key: old[key] for key in ("since", "sent", "shift", "told")})
+            if not old.get("final"):  # a question after finished work has its own times
+                wait.update({key: old[key] for key in ("since", "sent", "shift")})
+            wait["told"] = old["told"]
             wait["done"] = wait["done"] or old["done"]
+    drop_old(path.parent)  # a finished wait stays, so that "work done" is sent once
     save(path, wait)
     start_watcher()
 
@@ -139,7 +145,8 @@ def read_wait(path):
 
 def read_waits():
     found = [(path, read_wait(path)) for path in sorted((state_dir() / "waits").glob("*.json"))]
-    return [(path, wait) for path, wait in found if wait]
+    # Finished work that was told needs nothing more from the watcher.
+    return [(path, wait) for path, wait in found if wait and not (wait.get("final") and wait["told"])]
 
 
 def log(line):
@@ -280,8 +287,9 @@ def tick():
             sent = send(message("done", [wait], extra=summary(wait)))
             wait["told"] = sent or wait["tries"] >= MAX_TRIES
             update(path, wait)
-    if any(due_at(wait) <= now for _, wait in waits):
-        remind(now, waits)
+    open_waits = [(path, wait) for path, wait in waits if not wait.get("final")]
+    if any(due_at(wait) <= now for _, wait in open_waits):
+        remind(now, open_waits)
 
 
 def summary(wait):

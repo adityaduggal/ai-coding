@@ -102,8 +102,15 @@ class Case(unittest.TestCase):
 
 
 class ReminderTest(Case):
-    def test_finished_work_is_told_at_once_and_then_reminded(self):
-        self.stop("All good.\nresult: it works")
+    def test_finished_work_is_told_once_and_not_reminded(self):
+        self.stop("All good.\nresult: it works\nShall I also tidy up?")
+        self.watch()
+        self.assertEqual(self.minutes(), [0])
+        self.assertIn("✅ <b>Work done</b>", self.texts())
+        self.assertEqual(wait_alert.read_waits(), [])
+
+    def test_a_result_with_a_question_is_told_and_then_reminded(self):
+        self.stop("result: it works\nneeds input: which one?")
         self.watch()
         self.assertEqual(self.minutes(), [0, 2, 12, 22, 32, 42, 52, 62])
         heads = [text.splitlines()[0] for _, text in self.sent]
@@ -186,7 +193,7 @@ class ReminderTest(Case):
 
     def test_no_reminder_at_night_but_work_done_comes(self):
         self.now = self.start = 1798606992 + 12 * 3600  # 22:33 IST
-        self.stop("result: ok")
+        self.stop("result: ok\nneeds input: which one?")
         self.watch()
         self.assertEqual(self.minutes(), [0])
         self.assertIn("night", self.log())
@@ -209,6 +216,16 @@ class ReminderTest(Case):
                 self.watch()
         self.stop("result: ok again")
         self.watch()
+        self.assertEqual(self.texts().count("Work done"), 1)
+
+    def test_a_question_after_finished_work_is_reminded_from_its_own_time(self):
+        self.stop("result: ok")
+        self.watch()
+        self.now += 3600
+        asked = len(self.sent)
+        self.stop("needs input: which one?")
+        self.watch()
+        self.assertEqual(self.minutes()[asked], 62)
         self.assertEqual(self.texts().count("Work done"), 1)
 
     def test_background_work_without_a_result_line_is_logged(self):

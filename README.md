@@ -14,8 +14,15 @@ CLAUDE.md/AGENTS.md conventions, and reusable templates.
 
 ## Guides
 
-- For everyone: [keep your Windows computer clean](docs/user/clean-windows.md)
-- For power users and administrators: [clean a machine](docs/admin/clean-machine.md)
+- For everyone:
+  - [keep your Windows computer clean](docs/user/clean-windows.md)
+  - [approve an issue and stop the loop](docs/user/approve-and-stop.md)
+  - [read the Telegram messages](docs/user/telegram-messages.md)
+- For power users and administrators:
+  - [clean a machine](docs/admin/clean-machine.md)
+  - [set up a new machine](docs/admin/new-machine.md)
+  - [set up Telegram](docs/admin/telegram.md)
+  - [a session waits or stops, or a merge is refused](docs/admin/fix-a-stopped-session.md)
 - For developers: [`docs/developer/`](docs/developer/)
 
 ## Usage

@@ -58,7 +58,11 @@ No message holds code, a command, a question text or an answer text (#215).
   of the owner, each agent with its time, and the use of the 5-hour and weekly limits.
   An open question or plan is not work time. A wait for a permission is. `(+N)` is the growth since the first message of the session, of all sessions together.
   Each session makes 2 small Claude calls for this.
-- Then at 2, 12, 22, 32, 42, 52 and 62 minutes. The last one says so.
+- A session that waits gets reminders at 2, 12, 22, 32, 42, 52 and 62 minutes. The last one
+  says so. It waits for: a question, a permission, a plan, or an answer with `needs input:`,
+  `failed:` or no `result:` line.
+- Finished work gets no reminder (#245): an answer with a `result:` line and no `needs input:`
+  or `failed:` line, also when it ends with an optional question.
 - None from 22:00 to 08:00 local time.
 - The watcher keeps the code that it loaded. When `wait-alert.py` or a file of `lib/`
   changes, it starts a new watcher before the next message (#238).
