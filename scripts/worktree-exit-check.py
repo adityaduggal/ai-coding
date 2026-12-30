@@ -8,12 +8,13 @@ a locked worktree.
 The hook blocks the stop, once, when all of these are true:
 
 - the session folder is a linked worktree, not the main checkout
+- the transcript says that the session is in a worktree, so ExitWorktree can leave
+  it (lib/worktreestate.py)
 - the working tree is clean (a .claude/settings.json change is ignored)
 - a remote branch of the same name holds HEAD, so every commit is pushed
 
 The reason tells the agent to call ExitWorktree with action keep. A second stop
-(stop_hook_active) always passes, so a worktree that ExitWorktree does not own
-(made with `git worktree add`) never traps the session. It prints nothing and
+(stop_hook_active) always passes, so the session is never trapped. It prints nothing and
 exits 0 in every other case, and on any error.
 
 Usage: Stop hook, JSON on stdin.
@@ -25,6 +26,10 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import worktreestate  # noqa: E402
 
 REASON = (
     "The branch %s is pushed and the worktree is clean. Rules step 5 "
@@ -76,7 +81,7 @@ def should_block(cwd):
 def main():
     try:
         data = json.load(sys.stdin)
-        if data.get("stop_hook_active"):
+        if data.get("stop_hook_active") or not worktreestate.in_worktree(data.get("transcript_path")):
             return 0
         branch = should_block(data.get("cwd") or ".")
     except Exception:
