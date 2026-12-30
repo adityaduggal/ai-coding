@@ -26,6 +26,7 @@ If the guard itself fails, it allows the action and prints the error on
 stderr, so a bug cannot lock the agent out.
 """
 
+import difflib
 import fnmatch
 import importlib.util
 import json
@@ -41,6 +42,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import cleargate  # noqa: E402
+import costgate  # noqa: E402
 import env  # noqa: E402
 import layers  # noqa: E402
 import ownerlabel  # noqa: E402
@@ -52,6 +54,7 @@ SEPARATORS = set("();<>|&\n")
 SHELL_TOOLS = {"Bash", "PowerShell"}
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 WEB_TOOLS = {"WebSearch", "WebFetch"}
+AGENT_TOOLS = {"Agent", "Task"}
 RANK = {"allow": 0, "ask": 1, "deny": 2}
 
 
@@ -409,6 +412,79 @@ def check_command(command, cwd):
     return decide(hits)
 
 
+PYTHON_WRITES = re.compile(r"""open\([^)\n]*,\s*(?:mode\s*=\s*)?['"][wax]|\.write_(?:text|bytes)\(""")
+
+
+def changed_lines(old, new):
+    matcher = difflib.SequenceMatcher(None, old.splitlines(), new.splitlines(), autojunk=False)
+    return sum(max(i2 - i1, j2 - j1) for tag, i1, i2, j1, j2 in matcher.get_opcodes() if tag != "equal")
+
+
+def edit_size(tool_input, path):
+    """Lines that an Edit, Write, MultiEdit or NotebookEdit call changes."""
+    if "content" in tool_input:
+        old = path.read_text(errors="replace") if path.is_file() else ""
+        return changed_lines(old, tool_input["content"])
+    edits = tool_input.get("edits") or [tool_input]
+    return sum(
+        changed_lines(e.get("old_string", ""), e.get("new_string", e.get("new_source", ""))) for e in edits
+    )
+
+
+def python_writes(seg, command, here):
+    """Lines of Python code that writes a file: inline code, or a script outside every repo."""
+    if not seg or not re.match(r"python[0-9.]*$", Path(seg[0]).name):
+        return 0
+    script = next((t for t in seg[1:] if not t.startswith("-")), "")
+    if "-c" in seg or "<<" in command:
+        code = command
+    elif script.endswith(".py") and not repo_of(here / os.path.expanduser(script)):
+        path = here / os.path.expanduser(script)
+        code = path.read_text(errors="replace") if path.is_file() else ""
+    else:
+        return 0
+    return len(code.splitlines()) if PYTHON_WRITES.search(code) else 0
+
+
+def repo_write(command, cwd):
+    """(changed lines, folder) of the writes of a command into a repo. (0, cwd) when there are none."""
+    here, found = Path(cwd), variables(command)
+    size, where = 0, Path(cwd)
+    for seg, written in parse(command):
+        if seg and seg[0] == "cd" and len(seg) > 1:
+            here = (here / os.path.expanduser(seg[1])).resolve()
+            continue
+        for path in bash_write_targets(seg, written):
+            target = (here / os.path.expanduser(expand(path, found))).resolve()
+            if repo_of(target):
+                short_write = seg and seg[0] == "sed"
+                size = max(size, 1 if short_write else len(command.splitlines()))
+                where = nearest_dir(target)
+        lines = python_writes(seg, command, here)
+        if lines and repo_of(here):
+            size, where = max(size, lines), here
+    return size, where
+
+
+def cost_hit(data, cwd):
+    """(action, reason) of the cost rule (scripts/lib/costgate.py)."""
+    tool, tool_input = data.get("tool_name"), data.get("tool_input", {})
+    lines, where = 0, Path(cwd)
+    if tool in EDIT_TOOLS:
+        path = where / os.path.expanduser(tool_input.get("file_path") or tool_input.get("notebook_path", ""))
+        if repo_of(path):
+            lines, where = edit_size(tool_input, path), nearest_dir(path.resolve())
+    elif tool in SHELL_TOOLS:
+        lines, where = repo_write(tool_input.get("command", ""), cwd)
+    elif tool not in AGENT_TOOLS:
+        return "allow", ""
+    match = re.match(r"[a-z]+/(\d+)-", current_branch(where))
+    issue, tooling = match.group(1) if match else None, "tooling" in layers_of(where)
+    if tool in AGENT_TOOLS:
+        return costgate.agent_gate(data, issue, tooling)
+    return costgate.write_gate(data, lines, issue, tooling)
+
+
 def edit_env_failures(path, cwd):
     """Failure lines of check-env.py for an edit inside the repo, or [] (also when the script cannot run)."""
     root = repo_root(cwd).resolve()
@@ -705,6 +781,9 @@ def hook():
     data = json.load(sys.stdin)
     cwd = data.get("cwd") or os.getcwd()
     tool, tool_input = data.get("tool_name"), data.get("tool_input", {})
+    if data.get("hook_event_name") == "PostToolUse":
+        costgate.record_yes(data)
+        return 0
     output = {}
     merged = cleargate.pending(data.get("session_id"))
     if merged and starts_new_work(tool, tool_input, cwd):
@@ -729,8 +808,14 @@ def hook():
         action, reason = decide(mcp_hits(tool, tool_input, cwd))
     elif tool in WEB_TOOLS:
         action, reason = decide(web_hits(tool, data.get("model"), cwd))
+    elif tool in AGENT_TOOLS:
+        action, reason = "allow", ""
     else:
         return 0
+    if action != "deny":
+        cost, why = cost_hit(data, cwd)
+        if RANK[cost] > RANK[action]:
+            action, reason = cost, why
     if action != "allow":
         output["hookSpecificOutput"] = {
             "hookEventName": "PreToolUse",
