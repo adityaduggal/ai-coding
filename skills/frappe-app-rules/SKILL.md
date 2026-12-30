@@ -33,12 +33,15 @@ Facts about one app (helpers, modules, settings) are in that app's `AGENTS.md` a
    a silent skip hides bad data. Reuse rows that you already fetched.
    `frappe.get_doc` per row is right only when the row must run hooks (save,
    submit, cancel). Chunk a long `IN` list. A single-row function is a thin
-   wrapper over the batch one.
+   wrapper over the batch one. No linter finds a query in a loop: check it in
+   review, and guard a batch function in its test
+   ([references/testing.md](references/testing.md)).
 3. **Permissions.** `frappe.get_all`, `frappe.qb` and `frappe.db.sql` skip role
    permissions and User Permissions, and report `roles` only control who opens
    the report. Read the base DocType with `frappe.get_list`, and join in SQL
    only on the names it returned. Use `get_all` for master data that is not
-   sensitive, or after a permission check.
+   sensitive, or after a permission check. No linter finds this: check each
+   report in review.
 4. **SQL.** Pass values as parameters: `frappe.db.sql(q, {"k": v})`. Interpolate
    only fixed table or column names, never user input.
 5. **Settings.** Read what ERPNext settings already hold before you add a
