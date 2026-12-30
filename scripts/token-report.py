@@ -9,6 +9,7 @@ counts:
 - skills: the name and description of each skill in ~/.claude/skills and
   <repo>/.claude/skills. A skill with disable-model-invocation: true counts 0,
   because it loads only when the user calls it.
+- agents: the name and description of each agent in ~/.claude/agents.
 - plugins: for each enabled plugin, the name and description of its skills,
   agents and commands. Project settings override user settings.
 
@@ -81,6 +82,10 @@ def skills(dirs, flagged=None):
     return sum(description_tokens(p, flagged) for d in dirs for p in sorted(d.glob("*/SKILL.md")))
 
 
+def descriptions(folder, flagged=None):
+    return sum(description_tokens(p, flagged) for p in sorted(folder.glob("*.md")))
+
+
 def load_json(path):
     try:
         return json.loads(path.read_text())
@@ -103,7 +108,7 @@ def plugin_tokens(install_path, flagged=None):
     root = Path(install_path)
     total = skills([root / "skills"], flagged)
     for sub in ("agents", "commands"):
-        total += sum(description_tokens(p, flagged) for p in sorted((root / sub).glob("*.md")))
+        total += descriptions(root / sub, flagged)
     return total
 
 
@@ -116,6 +121,7 @@ def report(repo, repo_only, flagged):
         ),
     }
     if not repo_only:
+        components["agents"] = descriptions(Path.home() / ".claude" / "agents", flagged)
         installed = load_json(Path.home() / ".claude" / "plugins" / "installed_plugins.json").get(
             "plugins", {}
         )
