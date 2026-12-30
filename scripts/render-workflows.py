@@ -18,9 +18,9 @@ TARGET = STANDARDS / "WORKFLOWS.md"
 HEADER = """# Workflows
 
 Generated from `workflows.yml` by `scripts/render-workflows.py`. Do not edit.
-Model tiers map to models in `models.yml`. Run a step in an agent of its tier
-(small `chores`, `digest`, `Explore`, `patcher`, `writer`; mid `builder`; large
-`thinker`, `reviewer`; data in `agents.yml`). Step 1 is always the env check
+Model tiers map to models in `models.yml`. The Agent column names the agent of a
+step (data in `agents.yml`), or `lead` for no agent. `rules/agent-start.md` says
+when to start it. Step 1 is always the env check
 (`rules/env-check.md`). The agent asks before each commit. Steps marked
 `user` are run by the user. A `scripts/` path below is relative to the
 ai-coding root. In another repo, run `python3 <ai-coding root>/scripts/<name>`.
@@ -30,12 +30,18 @@ ai-coding root. In another repo, run `python3 <ai-coding root>/scripts/<name>`.
 def render(data):
     lines = [HEADER]
     for name, workflow in data["workflows"].items():
-        lines += ["## " + name, "", "| Step | Tier | Skills | Who | Does |", "|---|---|---|---|---|"]
+        lines += [
+            "## " + name,
+            "",
+            "| Step | Tier | Agent | Skills | Who | Does |",
+            "|---|---|---|---|---|---|",
+        ]
         for step in workflow["steps"]:
             skills = ", ".join(step.get("skills", [])) or "-"
             who = "user" if step.get("user_only") else "agent"
             lines.append(
-                "| `%s` | %s | %s | %s | %s |" % (step["id"], step.get("tier", "-"), skills, who, step["do"])
+                "| `%s` | %s | %s | %s | %s | %s |"
+                % (step["id"], step.get("tier", "-"), step.get("agent", "-"), skills, who, step["do"])
             )
         lines.append("")
     return "\n".join(lines)
