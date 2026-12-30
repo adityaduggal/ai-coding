@@ -72,6 +72,11 @@ class LabelsSyncTest(unittest.TestCase):
             ],
         )
 
+    def test_the_standard_has_the_four_priority_labels(self):
+        text = REAL_FILE.read_text()
+        for level in range(4):
+            self.assertIn('- name: "priority:P%d"' % level, text)
+
     def test_never_deletes(self):
         self.run_script("o/r")
         self.assertFalse([c for c in self.calls() if "delete" in c])
