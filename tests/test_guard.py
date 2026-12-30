@@ -110,6 +110,38 @@ class RepoTest(unittest.TestCase):
         ):
             self.assertEqual(run("--check", command, "--cwd", str(self.plain)).returncode, 0, command)
 
+    def check_codes(self, code, commands):
+        for command in commands:
+            self.assertEqual(run("--check", command, "--cwd", str(self.plain)).returncode, code, command)
+
+    def test_a_label_after_a_multi_line_body_counts(self):
+        self.check_codes(
+            0,
+            (
+                'gh issue create --title t --body "one\ntwo" --label priority:P2',
+                "gh issue create --title t --body \"$(cat <<'EOF'\none\ntwo\nEOF\n)\" --label priority:P2",
+            ),
+        )
+
+    def test_a_label_after_a_line_continuation_counts(self):
+        self.check_codes(0, ("gh issue create --title t \\\n  --label priority:P2",))
+
+    def test_repo_option_before_the_subcommand_is_checked(self):
+        self.check_codes(2, ("gh -R o/r issue create -t t", "gh issue -R o/r create -t t"))
+        self.check_codes(0, ("gh -R o/r issue create -t t -l priority:P2",))
+
+    def test_label_text_in_title_or_body_is_not_a_label(self):
+        self.check_codes(
+            2,
+            (
+                "gh issue create --title 'x --label priority:P1'",
+                "gh issue create -t t --body 'add -l priority:P1'",
+                "gh issue create --title --label=priority:P1",
+                "gh issue create -t t --body-file -lpriority:P1",
+            ),
+        )
+        self.check_codes(0, ("gh issue create --help",))
+
     def test_creating_a_draft_pr_asks_the_follow_up_question_first(self):
         for command in (
             "gh pr create --draft --title x",
