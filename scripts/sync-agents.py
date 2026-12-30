@@ -15,6 +15,9 @@ Usage:
 --hook   for SessionStart: write the files, then print which agent runs which
          tier (stdout goes into the session context). Exit 0.
 
+Each mode also warns when CLAUDE_CODE_EFFORT_LEVEL is set, because it overrides
+the effort of every agent. The warning does not change the exit code.
+
 Set SYNC_AGENTS_DIR to use another directory (for tests). Needs PyYAML, Python 3.8.
 """
 
@@ -38,6 +41,7 @@ HINT = (
     " Small: chores, digest, Explore, patcher. Mid: builder. Large: thinker, reviewer."
     " Web search and page reading: only in web-lookup."
 )
+EFFORT_VARIABLE = "CLAUDE_CODE_EFFORT_LEVEL"
 
 
 def target_dir():
@@ -111,6 +115,8 @@ def check(directory, files):
 
 def main(argv):
     directory, files = target_dir(), wanted()
+    if os.environ.get(EFFORT_VARIABLE):
+        print("sync-agents: %s is set and overrides the effort of every agent. Unset it." % EFFORT_VARIABLE)
     if "--check" in argv:
         return check(directory, files)
     hook = "--hook" in argv

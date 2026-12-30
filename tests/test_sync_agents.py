@@ -19,8 +19,10 @@ class SyncAgentsTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_script(self, *args):
+    def run_script(self, *args, **extra):
         env = dict(os.environ, SYNC_AGENTS_DIR=str(self.dir))
+        env.pop("CLAUDE_CODE_EFFORT_LEVEL", None)
+        env.update(extra)
         return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=env)
 
     def test_the_model_of_each_agent_comes_from_its_tier(self):
@@ -97,6 +99,14 @@ class SyncAgentsTest(unittest.TestCase):
                 "omitClaudeMd": True,
             },
         )
+
+    def test_warns_when_a_variable_overrides_the_effort_of_every_agent(self):
+        for args in (("--hook",), ("--check",), ()):
+            with self.subTest(args=args):
+                self.assertIn(
+                    "CLAUDE_CODE_EFFORT_LEVEL", self.run_script(*args, CLAUDE_CODE_EFFORT_LEVEL="max").stdout
+                )
+                self.assertNotIn("CLAUDE_CODE_EFFORT_LEVEL", self.run_script(*args).stdout)
 
     def test_hook_names_web_lookup(self):
         self.assertIn("web-lookup", self.run_script("--hook").stdout)
