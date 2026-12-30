@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Write one Claude Code subagent for each model tier, from standards/models.yml.
+"""Write the Claude Code subagents: one for each model tier, and those of standards/agents.yml.
 
 A workflow step has a tier (large, mid, small). Claude Code runs a step in the
 subagent of its tier, so the model comes from standards/models.yml and not from
 the session model. The files are ~/.claude/agents/ai-large.md, ai-mid.md and
-ai-small.md; the model is the tier value of the `claude` provider. Other files
-in that directory stay. Open-model providers have no subagents (see
+ai-small.md; the model is the tier value of the `claude` provider. Each agent in
+standards/agents.yml, such as web-lookup, gets a file too. Other files in that
+directory stay. Open-model providers have no subagents (see
 how_to_read in standards/models.yml).
 
 Usage:
@@ -23,6 +24,8 @@ import os
 import sys
 from pathlib import Path
 
+import yaml
+
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import workflows  # noqa: E402
 
@@ -39,19 +42,45 @@ Start from the files and the spec section in the prompt. Read more only when the
 Do not commit unless the prompt says that the user approved this commit.
 Return 10 lines or less: the changed paths, the test result and the blockers.
 """
-HINT = "Model tiers (standards/WORKFLOWS.md): run each workflow step in the subagent of its tier: ai-large, ai-mid or ai-small."
+AGENT_TEMPLATE = """---
+{header}---
+<!-- Written by scripts/sync-agents.py from standards/agents.yml. Do not edit. -->
+{prompt}"""
+HINT = (
+    "Model tiers (standards/WORKFLOWS.md): run each workflow step in the subagent of its tier: ai-large, ai-mid or ai-small."
+    " Web search and page reading: only in the web-lookup subagent."
+)
 
 
 def target_dir():
     return Path(os.environ.get("SYNC_AGENTS_DIR") or Path.home() / ".claude" / "agents")
 
 
+def agent_text(name, agent):
+    """The file of one agent of standards/agents.yml."""
+    header = {
+        "name": name,
+        "description": agent["description"],
+        "model": workflows.model_for_tier(agent["tier"], PROVIDER),
+        "effort": agent["effort"],
+        "tools": ", ".join(agent["tools"]),
+        "maxTurns": agent["max_turns"],
+        "omitClaudeMd": agent["omit_claude_md"],
+    }
+    # A long width keeps each value on one line: scripts/lib/frontmatter.py reads line by line.
+    text = yaml.safe_dump(header, sort_keys=False, width=10000)
+    return AGENT_TEMPLATE.format(header=text, prompt=agent["prompt"])
+
+
 def wanted():
-    """File name to content, for the three tiers."""
-    return {
+    """File name to content, for the three tiers and the agents of standards/agents.yml."""
+    files = {
         "ai-%s.md" % tier: TEMPLATE.format(tier=tier, model=workflows.model_for_tier(tier, PROVIDER))
         for tier in TIERS
     }
+    agents = yaml.safe_load((workflows.STANDARDS / "agents.yml").read_text())["agents"]
+    files.update({name + ".md": agent_text(name, agent) for name, agent in agents.items()})
+    return files
 
 
 def stale(directory):

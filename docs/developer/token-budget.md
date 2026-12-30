@@ -107,3 +107,28 @@ Open (#105):
 - Caveman: all recorded sessions ran with it on, so there is no baseline. Record
   sessions with it off, compare reply tokens per session with its 1,230 always-on
   tokens, and add the result here.
+
+## Web searches and agent calls for each model (#109, #112)
+
+Web search belongs on Haiku: the guard blocks it on other models. Measure with:
+
+```sh
+python3 scripts/model-usage.py --days 14
+```
+
+To add the sessions of the Windows host, name both folders: `~/.claude/projects` and
+`/mnt/c/Users/<name>/.claude/projects`.
+
+Baseline, 2026-12-17 to 2026-12-30, before the guard rule. Web searches on the main model:
+
+| Where | Opus | Sonnet | Total |
+|---|---|---|---|
+| WSL: ai-coding | 6 | 1 | 7 |
+| WSL: rigpl-erpnext | 13 | 0 | 13 |
+| WSL: rohit-common | 0 | 1 | 1 |
+| **WSL total** | **19** | **2** | **21** |
+| Windows: ai-coding | 2 | 0 | 2 |
+| Windows: haos-control | 0 | 0 | 0 |
+| **Both machines** | **21** | **2** | **23** |
+
+In the same days Haiku subagents on WSL made 18 web searches and 53 page fetches.

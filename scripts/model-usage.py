@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Count web searches, page fetches and agent calls for each model, from session transcripts.
+
+Reads every *.jsonl transcript under the given folders (default ~/.claude/projects).
+A row counts when its own timestamp is in the window, so an old session that was
+opened again adds only its new calls. A resumed session copies old rows: each call
+id counts once, over all folders.
+
+- calls: for each tool, the model that made the call, in the main session or in a subagent
+- failed: calls with an error result, such as a denied call. They are not in `calls`
+- agents: for each agent type, the model that it ran on
+
+Usage:
+    model-usage.py [folder ...] [--days N] [--until YYYY-MM-DD] [--json]
+
+folder   a projects folder, or the folder of one project. Give several to add them
+         up, such as the one of the Windows host: /mnt/c/Users/<name>/.claude/projects
+--days   length of the window in days (default 14). Days are UTC
+--until  last day of the window (default today)
+
+Python 3.8, no third-party dependencies.
+"""
+
+import argparse
+import datetime
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+AGENT_TOOLS = ("Agent", "Task")  # Task is the old name
+TOOLS = ("WebSearch", "WebFetch") + AGENT_TOOLS
+
+
+def main(argv):
+    args = parse_args(argv)
+    missing = [folder for folder in args.folders if not Path(folder).is_dir()]
+    if missing:
+        print("model-usage: no such folder: %s" % ", ".join(missing), file=sys.stderr)
+        return 2
+    since = args.until - datetime.timedelta(days=args.days - 1)
+    usage = Usage(since.isoformat(), args.until.isoformat())
+    for folder in args.folders:
+        usage.read_folder(Path(folder))
+    report = usage.report()
+    print(json.dumps(report, indent=1) if args.json else as_text(report))
+    return 0
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("folders", nargs="*", default=[str(Path.home() / ".claude" / "projects")])
+    parser.add_argument("--days", type=int, default=14)
+    today = datetime.datetime.now(datetime.timezone.utc).date()
+    parser.add_argument("--until", type=datetime.date.fromisoformat, default=today)
+    parser.add_argument("--json", action="store_true")
+    return parser.parse_args(argv)
+
+
+class Usage:
+    """The web and agent calls of a window of days."""
+
+    def __init__(self, since, until):
+        self.since, self.until = since, until
+        self.calls = {}  # call id: (tool, model, place, agent type)
+        self.failed = set()
+        self.agent_models = {}  # call id: model that the agent ran on
+
+    def read_folder(self, folder):
+        for path in sorted(folder.glob("**/*.jsonl")):
+            place = "subagent" if "subagents" in path.parts else "main"
+            with path.open(errors="replace") as lines:
+                for line in lines:
+                    self.read_line(line, place)
+
+    def read_line(self, line, place):
+        # The text test is much faster than JSON on every line.
+        if '"tool_use"' not in line and '"tool_result"' not in line:
+            return
+        try:
+            row = json.loads(line)
+            content = row["message"]["content"]
+        except (ValueError, KeyError, TypeError):
+            return
+        for block in content if isinstance(content, list) else []:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "tool_use" and block.get("name") in TOOLS:
+                self.add_call(row, block, place)
+            elif block.get("type") == "tool_result":
+                self.add_result(row, block)
+
+    def add_call(self, row, block, place):
+        if self.since <= row.get("timestamp", "")[:10] <= self.until:
+            tool = "Agent" if block["name"] in AGENT_TOOLS else block["name"]
+            agent = block["input"].get("subagent_type") or "general-purpose"
+            self.calls[block["id"]] = (tool, row["message"].get("model", "unknown"), place, agent)
+
+    def add_result(self, row, block):
+        if block.get("is_error"):
+            self.failed.add(block.get("tool_use_id"))
+        details = row.get("toolUseResult")
+        if isinstance(details, dict) and details.get("resolvedModel"):
+            self.agent_models[block.get("tool_use_id")] = details["resolvedModel"]
+
+    def report(self):
+        good, bad, agents = Counter(), Counter(), Counter()
+        for call_id, (tool, model, place, agent) in self.calls.items():
+            if call_id in self.failed:
+                bad[tool, model, place] += 1
+                continue
+            good[tool, model, place] += 1
+            if tool == "Agent":
+                agents[agent, self.agent_models.get(call_id, "unknown")] += 1
+        return {
+            "since": self.since,
+            "until": self.until,
+            "calls": [
+                dict(zip(("tool", "model", "place"), key), calls=good[key], failed=bad[key])
+                for key in sorted(set(good) | set(bad))
+            ],
+            "agents": [
+                {"agent": agent, "model": model, "calls": count}
+                for (agent, model), count in sorted(agents.items())
+            ],
+        }
+
+
+def as_text(report):
+    lines = ["%s to %s (UTC)" % (report["since"], report["until"])]
+    lines.append("%-10s %-22s %-9s %6s %7s" % ("tool", "called by", "place", "calls", "failed"))
+    for row in report["calls"]:
+        lines.append("%(tool)-10s %(model)-22s %(place)-9s %(calls)6d %(failed)7d" % row)
+    lines.append("%-32s %-22s %6s" % ("agent", "ran on", "calls"))
+    for row in report["agents"]:
+        lines.append("%(agent)-32s %(model)-22s %(calls)6d" % row)
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

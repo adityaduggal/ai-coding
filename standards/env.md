@@ -56,6 +56,7 @@ Each repo (ai-coding, rigpl-erpnext, rohit-common) commits `ai-coding.json` at i
 | `protected_branches` | Branches nobody works on or pushes to. Patterns such as `version-*` are allowed. ai-coding lists `master`. |
 | `requirements` | Frappe apps only: the file of production packages and the file of development packages |
 | `parked_branches` | Branches that stay unmerged on purpose, each with its reason. `scripts/branch-check.py` lists them and they do not block the next issue. Only the user adds a branch. The default is `{}`. |
+| `autonomous` | `true` lets a script push, open and merge a PR without the user, for an epic that the owner approved (`docs/developer/loop.md`). Only ai-coding has it, as a test. `scripts/approved-pr.py` reads it from `master` on GitHub, so a branch cannot turn it on. Only the user turns it on, or off by removing it. The default is `false`. |
 
 `python3 scripts/env-sync.py <repo> --init` writes the file (`--type tooling` for ai-coding).
 

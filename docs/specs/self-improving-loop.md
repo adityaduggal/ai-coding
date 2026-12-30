@@ -59,6 +59,8 @@ A systemd timer starts `scripts/loop.py` every 30 minutes **(call)**. The script
 ### Approval
 
 - The owner puts the label `approved` on an epic. The script accepts the label only if the GitHub event shows that `adityaduggal` added it and `adityaduggal` wrote the epic.
+- Any change of the text or the title after the label cancels the approval, also by `adityaduggal`. An agent in the owner's session uses the owner's login, so GitHub cannot tell them apart.
+- An agent never adds the label. The guard rule `owner-approves` denies it and gives the steps for the owner. The owner gets a Telegram message for each accepted epic. What is left: a script or a browser that an agent runs in the owner's session. On the VM this is closed, because the loop has its own identity and its Claude has no shell.
 - An approved epic covers its checklist tasks. The loop needs no approval for each task.
 - If the loop finds work outside the epic, it writes a suggestion in a comment. It does not start the work.
 - One approved epic at a time **(call)**. The lowest issue number goes first.
@@ -145,6 +147,8 @@ A machine that is off cannot send a message. Phase 3 adds an alert from another 
 
 ### Auto-merge
 
+**Changed by the owner on 2026-12-30, as a test in ai-coding:** a session with an approved epic pushes, opens and merges with `scripts/approved-pr.py`, also code. The files in `standards/autonomous.json` wait for the owner. The rules are in `docs/developer/loop.md`. The text below stays the design for the unattended loop on the VM.
+
 Off until 5 loop PRs in a row were merged by the owner with no change **(call)**. The owner then turns it on. A PR merges without the owner only if CI is green, a review by Opus in a fresh session found no problem, and **every** changed file is low-risk:
 
 - docs: the `README.md` at the root, `docs/user/` and `docs/admin/`. Not `docs/developer/`, because `AGENTS.md` sends agents there for rules
@@ -230,11 +234,16 @@ Phase 2, watched runs, on the VM:
 
 - [x] `ci.yml`: read-only token, not left on disk
 - [ ] Linux users, loop settings and lean start. Measure the startup tokens. Check that a `claude setup-token` login still gives the usage limits and its end date
-- [ ] Approval check, with tests for a label or an epic by another person
+- [x] Approval check, with tests for a label or an epic by another person (`scripts/loop-approval.py`), and the guard rule `owner-approves`
 - [ ] Task runner, sandbox, commit, push and draft PR
 - [x] `open-pr.yml` ignores pushes by the loop, so there is one PR and not two
 - [x] "Loop runs" section in `rules/gh-workflow.md`
 - [ ] One watched run on a small approved epic
+
+Before the VM, asked by the owner on 2026-12-30:
+
+- [x] `scripts/approved-pr.py` and the flag `autonomous` in `ai-coding.json`
+- [ ] A GitHub identity of its own for the agents on the PC of the owner
 
 Phase 3, scheduled runs:
 

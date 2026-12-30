@@ -130,3 +130,6 @@
 - name: "size:XS"
   color: "f0faf2"
   description: "Up to one hour"
+- name: "approved"
+  color: "0e8a16"
+  description: "The loop may work on this epic. Only the owner adds it, on the website"

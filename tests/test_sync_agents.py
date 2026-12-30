@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "sync-agents.py"
 
@@ -63,6 +65,25 @@ class SyncAgentsTest(unittest.TestCase):
         self.assertEqual(len(result.stdout.strip().splitlines()), 1)
         self.assertIn("ai-large", result.stdout)
         self.assertTrue((self.dir / "ai-small.md").is_file())
+
+    def test_web_lookup_runs_on_haiku_with_only_the_web_tools(self):
+        self.run_script()
+        header = yaml.safe_load((self.dir / "web-lookup.md").read_text().split("---\n")[1])
+        self.assertEqual(header.pop("name"), "web-lookup")
+        self.assertIn("web", header.pop("description").lower())
+        self.assertEqual(
+            header,
+            {
+                "model": "claude-haiku-5-5",
+                "effort": "low",
+                "tools": "WebSearch, WebFetch",
+                "maxTurns": 15,
+                "omitClaudeMd": True,
+            },
+        )
+
+    def test_hook_names_web_lookup(self):
+        self.assertIn("web-lookup", self.run_script("--hook").stdout)
 
     def test_hook_exits_0_when_the_directory_cannot_be_written(self):
         self.dir.parent.joinpath("agents").write_text("a file, not a directory")
