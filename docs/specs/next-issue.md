@@ -1,6 +1,6 @@
 ---
 title: Suggest the next issue, with mandatory priority labels
-status: in-progress
+status: done
 created: 2026-12-30
 updated: 2026-12-30
 ---
@@ -30,12 +30,12 @@ A priority label is mandatory:
 
 ## Tasks
 
-- [ ] `scripts/next-issue.py` and tests
-- [ ] `after-merge.py` prints the list
-- [ ] 4 labels in `standards/labels.yml`
-- [ ] Guard rule
-- [ ] `check-env.py` note
-- [ ] Section in `rules/gh-workflow.md`
+- [x] `scripts/next-issue.py` and tests
+- [x] `after-merge.py` prints the list
+- [x] 4 labels in `standards/labels.yml`
+- [x] Guard rule
+- [x] `check-env.py` note
+- [x] Section in `rules/gh-workflow.md`
 
 ## Open Questions
 
