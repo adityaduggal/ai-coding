@@ -67,7 +67,7 @@ For past runs, use [`scripts/model-usage.py`](../../scripts/model-usage.py):
 python3 scripts/model-usage.py --days 1
 ```
 
-The last table shows the model, effort, run count and largest prompt of each agent. Days are UTC. Compare the values with `agents.yml` and `models.yml`. A call with its own `model` or effort differs on purpose.
+The first table shows the tokens of the main session and of each agent, by model. The last table shows the model, effort, run count and largest prompt of each agent. Days are UTC. Compare the values with `agents.yml` and `models.yml`. A call with its own `model` or effort differs on purpose.
 
 ## If the model or effort is wrong
 

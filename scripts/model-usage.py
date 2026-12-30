@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Count web searches, page fetches and agent calls for each model, from session transcripts.
+"""Count tokens, web searches, page fetches and agent calls for each model, from session transcripts.
 
 Reads every *.jsonl transcript under the given folders (default ~/.claude/projects).
 A row counts when its own timestamp is in the window, so an old session that was
 opened again adds only its new calls. A resumed session copies old rows: each call
 id counts once, over all folders.
 
+- tokens: for the main session and each agent type, the tokens of each model: new input,
+  cache writes, cache reads and output. Each message counts once
 - calls: for each tool, the model that made the call, in the main session or in a subagent
 - failed: calls with an error result, such as a denied call. They are not in `calls`
 - agents: for each agent type, the model that it ran on
@@ -33,6 +35,12 @@ from pathlib import Path
 AGENT_TOOLS = ("Agent", "Task")  # Task is the old name
 TOOLS = ("WebSearch", "WebFetch") + AGENT_TOOLS
 PROMPT_TOKENS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+TOKEN_COLUMNS = {
+    "input": "input_tokens",
+    "cache_write": "cache_creation_input_tokens",
+    "cache_read": "cache_read_input_tokens",
+    "output": "output_tokens",
+}
 
 
 def main(argv):
@@ -61,12 +69,13 @@ def parse_args(argv):
 
 
 class Usage:
-    """The web and agent calls of a window of days."""
+    """The tokens and the web and agent calls of a window of days."""
 
     def __init__(self, since, until):
         self.since, self.until = since, until
         self.calls = {}  # call id: (tool, model, place, agent type)
         self.failed = set()
+        self.messages = {}  # message id: (agent, model, usage)
         self.agent_models = {}  # call id: model that the agent ran on
         self.prompts = {}  # transcript name: ((agent, model, effort), prompt size of each turn)
 
@@ -76,8 +85,7 @@ class Usage:
             with path.open(errors="replace") as lines:
                 for line in lines:
                     self.read_line(line, place)
-                    if place == "subagent":
-                        self.read_prompt(line, path.name)
+                    self.read_usage(line, place, path.name)
 
     def read_line(self, line, place):
         # The text test is much faster than JSON on every line.
@@ -96,16 +104,22 @@ class Usage:
             elif block.get("type") == "tool_result":
                 self.add_result(row, block)
 
-    def read_prompt(self, line, run):
+    def read_usage(self, line, place, run):
         if '"usage"' not in line:
             return
         try:
             row = json.loads(line)
-            usage, model = row["message"]["usage"], row["message"]["model"]
+            message = row["message"]
+            usage, model = message["usage"], message["model"]
         except (ValueError, KeyError, TypeError):
             return
-        if self.since <= row.get("timestamp", "")[:10] <= self.until:
-            key = (row.get("attributionAgent") or "unknown", model, row.get("effort") or "unknown")
+        if not self.since <= row.get("timestamp", "")[:10] <= self.until:
+            return
+        agent = "main" if place == "main" else row.get("attributionAgent") or "unknown"
+        # A message has one row for each content block: the last row has the full output.
+        self.messages[message.get("id") or row.get("uuid")] = (agent, model, usage)
+        if place == "subagent":
+            key = (agent, model, row.get("effort") or "unknown")
             size = sum(usage.get(name) or 0 for name in PROMPT_TOKENS)
             self.prompts.setdefault(run, (key, []))[1].append(size)
 
@@ -134,6 +148,7 @@ class Usage:
         return {
             "since": self.since,
             "until": self.until,
+            "tokens": self.tokens(),
             "calls": [
                 dict(zip(("tool", "model", "place"), key), calls=good[key], failed=bad[key])
                 for key in sorted(set(good) | set(bad))
@@ -144,6 +159,17 @@ class Usage:
             ],
             "runs": self.runs(),
         }
+
+    def tokens(self):
+        totals = {}
+        for agent, model, usage in self.messages.values():
+            total = totals.setdefault((agent, model), Counter())
+            total.update({column: usage.get(name) or 0 for column, name in TOKEN_COLUMNS.items()})
+        return [
+            {"agent": agent, "model": model, **{column: total[column] for column in TOKEN_COLUMNS}}
+            for (agent, model), total in sorted(totals.items(), key=lambda item: -sum(item[1].values()))
+            if sum(total.values())
+        ]
 
     def runs(self):
         groups = {}
@@ -162,6 +188,12 @@ class Usage:
 
 def as_text(report):
     lines = ["%s to %s (UTC)" % (report["since"], report["until"])]
+    head = ("tokens of", "model", "input", "cache write", "cache read", "output")
+    lines.append("%-32s %-22s %11s %12s %13s %11s" % head)
+    for row in report["tokens"]:
+        lines.append(
+            "%(agent)-32s %(model)-22s %(input)11d %(cache_write)12d %(cache_read)13d %(output)11d" % row
+        )
     lines.append("%-10s %-22s %-9s %6s %7s" % ("tool", "called by", "place", "calls", "failed"))
     for row in report["calls"]:
         lines.append("%(tool)-10s %(model)-22s %(place)-9s %(calls)6d %(failed)7d" % row)

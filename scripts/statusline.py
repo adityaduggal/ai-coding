@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Claude Code status line: repo, branch, model, effort, context use and agents.
+"""Claude Code status line: repo, branch, model, effort, context use, plan limits and agents.
 
 Claude Code sends the session state as JSON on stdin and shows the first line
 printed. Python only, so it does not need jq. Example:
@@ -13,6 +13,9 @@ do, from the git state of the working directory:
 
     /clear    all work is committed and pushed: the task is at a boundary
     /compact  work is uncommitted or not pushed: the task is still open
+
+`5h 23% week 86%` is the use of the plan limits (rules/token-savings.md).
+It shows after the first answer of a session, for Claude.ai subscribers only.
 
 The last part names the agents that worked in the last 10 minutes, at most 3:
 
@@ -96,6 +99,16 @@ def context_part(window, cwd="."):
     return color(text, "33" if used >= WARN else "32")
 
 
+def limits_part(limits):
+    """Use of the 5-hour and weekly plan limits. Only Claude.ai subscribers get them."""
+    found = []
+    for label, window in (("5h", "five_hour"), ("week", "seven_day")):
+        used = (limits.get(window) or {}).get("used_percentage")
+        if used is not None:
+            found.append(f"{label} {used:.0f}%")
+    return " ".join(found)
+
+
 def agents_part(transcript_path):
     """Name, model and effort of the latest agents of the session, or an empty string."""
     if not transcript_path:
@@ -148,6 +161,9 @@ def render(data):
     if effort:
         parts.append(f"effort:{effort}")
     parts.append(context_part(data.get("context_window") or {}, cwd))
+    limits = limits_part(data.get("rate_limits") or {})
+    if limits:
+        parts.append(limits)
     agents = agents_part(data.get("transcript_path"))
     if agents:
         parts.append(agents)

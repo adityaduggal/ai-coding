@@ -39,6 +39,16 @@ class AgentsPartTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout.strip()
 
+    def test_shows_the_use_of_the_plan_limits(self):
+        limits = {"five_hour": {"used_percentage": 23.4}, "seven_day": {"used_percentage": 86}}
+        self.assertIn("| 5h 23% week 86%", self.line(rate_limits=limits))
+
+    def test_shows_the_one_limit_that_is_there(self):
+        self.assertIn("| week 86%", self.line(rate_limits={"seven_day": {"used_percentage": 86}}))
+
+    def test_no_limits_without_data(self):
+        self.assertNotIn("week", self.line())
+
     def test_shows_model_and_effort_of_each_agent(self):
         self.add_agent("a", "digest", "claude-haiku-5-5", "low")
         self.add_agent("b", "builder", "claude-sonnet-5-6", "medium", finished=True, age=5)

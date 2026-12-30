@@ -134,6 +134,26 @@ Baseline, 2026-12-17 to 2026-12-30, before the guard rule. Web searches on the m
 
 In the same days Haiku subagents on WSL made 18 web searches and 53 page fetches.
 
+## Tokens by model and agent (#112)
+
+`model-usage.py` prints them in its first table. Baseline for #110, 2026-12-24 to 2026-12-30
+(UTC), WSL and Windows, all repos, in million tokens:
+
+| Where | Model | Cache write | Cache read | Output | Total |
+|---|---|---|---|---|---|
+| main session | Sonnet 5.6 | 3.60 | 116.82 | 0.73 | 121.15 |
+| main session | Opus 5.6 | 2.01 | 65.42 | 0.57 | 68.01 |
+| main session | Haiku 5.5 | 0.57 | 1.52 | 0.01 | 2.09 |
+| `builder` | Sonnet 5.6 | 0.30 | 3.28 | 0.06 | 3.64 |
+| `reviewer` | Opus 5.6 | 0.50 | 1.63 | 0.06 | 2.20 |
+| three removed tier agents | Haiku, Opus 5.5, Sonnet | 0.76 | 4.54 | 0.10 | 5.42 |
+| `web-lookup` | Haiku 5.5 | 0.24 | 0.74 | 0.04 | 1.01 |
+| all other agents | Haiku, Sonnet, Opus | 0.49 | 0.64 | 0.05 | 1.18 |
+
+The main session is 93% of 204.7 million tokens. New input without cache is under 0.01 million.
+Tokens are not the same as limit use: a token of a dearer model and an output token count more.
+The last day of the window was not complete.
+
 ## Where work waits for the owner (#215)
 
 Tokens are one cost, the time of the owner is the other. Measure with:
