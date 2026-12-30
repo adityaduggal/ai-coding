@@ -43,7 +43,7 @@ python3 scripts/new-repo.py <name> --type <type> [--path <folder>] [--owner <log
 ### Steps
 
 1. **folder**: create the folder.
-2. **git**: `git init -b <base>` when the folder has no `.git`.
+2. **git**: `git init` on branch `<base>` when the folder has no `.git`.
 3. **github**: `gh repo create <owner>/<name> --private` when `gh repo view`
    fails, and the remote `origin` when the repo has no `origin`. It comes before
    the manifest, so `env-sync.py` finds `GH_REPO` in the remote.
