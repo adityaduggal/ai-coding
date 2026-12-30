@@ -49,5 +49,13 @@ def test_check_writes_nothing_and_own_text_stays(tmp_path):
     assert index.count("<!-- ai-coding:begin -->") == 1 and "(ai/c.md)" in index
 
 
+def test_app_guides_are_listed_and_not_changed(tmp_path):
+    write(tmp_path, "docs/ai/a.md", "# A\n")
+    guide = write(tmp_path, "shop/docs/user/cart.md", "# Cart guide\n")
+    run(tmp_path)
+    assert "- [Cart guide](../shop/docs/user/cart.md)" in (tmp_path / "docs/index.md").read_text()
+    assert guide.read_text() == "# Cart guide\n"
+
+
 def test_no_docs_folder(tmp_path):
     assert run(tmp_path).returncode == 2

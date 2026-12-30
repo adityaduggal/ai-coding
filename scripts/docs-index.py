@@ -42,14 +42,20 @@ def with_nav(text, link):
     return "%s[Docs index](%s) %s\n\n%s" % (head, link, MARK, body.lstrip("\n"))
 
 
+def folder_of(path):
+    return path.split("/")[0] if "/" in path else ""
+
+
 def index_block(pages):
     """pages: (path inside docs/, title), sorted by path."""
     names = dict(SECTIONS)
     order = [key for key, _ in SECTIONS]
-    order += sorted({path.split("/")[0] for path, _ in pages if "/" in path} - set(order))
+    order += sorted({folder_of(p) for p, _ in pages if not p.startswith("../")} - set(order) - {""})
     lines = [BEGIN, "Made by `docs-index.py` of ai-coding. Do not edit this block."]
     for folder in order + [""]:
-        found = [(p, t) for p, t in pages if (p.split("/")[0] if "/" in p else "") == folder]
+        found = [(p, t) for p, t in pages if not p.startswith("../") and folder_of(p) == folder]
+        if folder == "user":
+            found += [(p, t) for p, t in pages if p.startswith("../")]
         if found:
             lines += ["", "## %s" % (names.get(folder) or folder or "Other"), ""]
             lines += ["- [%s](%s)" % (t, p.replace(" ", "%20")) for p, t in found]
@@ -67,6 +73,10 @@ def wanted(docs):
         link = os.path.relpath(docs / "index.md", path.parent).replace(os.sep, "/")
         files[path] = with_nav(text, link)
         pages.append((relative.as_posix(), title(files[path].replace(MARK, ""), path)))
+    # The guides that the app shows in Desk: listed, but a back link would break there.
+    for path in sorted(docs.parent.glob("*/docs/user/*.md")):
+        link = "../" + path.relative_to(docs.parent).as_posix()
+        pages.append((link, title(path.read_text(encoding="utf-8"), path)))
     index = docs / "index.md"
     text = index.read_text(encoding="utf-8") if index.is_file() else "# Documentation\n"
     block = index_block(pages)

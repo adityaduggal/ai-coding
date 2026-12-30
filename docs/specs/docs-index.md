@@ -32,7 +32,8 @@ Folders in each app (decided by the owner on #40):
 `scripts/docs-index.py [repo] [--check]` writes `docs/index.md`, one section for
 each folder, with the first heading of each page as the link text. It adds a line
 back to the index at the top of each page. It keeps the text of `index.md`
-outside its block. `--check` writes nothing and exits 1 when a file is stale.
+outside its block. The guides in `<app>/docs/user/` stay: Desk shows them. The
+index lists them under Users and adds no line to them. `--check` writes nothing and exits 1 when a file is stale.
 
 ## Tasks
 
