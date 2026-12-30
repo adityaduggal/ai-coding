@@ -19,6 +19,7 @@ def epic(number=12, **changes):
     node = {
         "number": number,
         "title": "Epic: docs",
+        "body": "Text\n\nOwner files: rules/logs.md",
         "state": "OPEN",
         "author": {"login": OWNER},
         "labels": {"nodes": [{"name": "type:epic"}, {"name": "approved"}]},
@@ -100,9 +101,22 @@ class RefusalTest(unittest.TestCase):
     def test_a_label_renamed_to_approved_is_refused(self):
         self.assert_refused("no event", epic(), [event(label="ready")])
 
-    def test_a_closed_issue_or_one_without_both_labels_is_refused(self):
+    def test_an_issue_without_the_label_epic_is_accepted(self):
+        self.assertIsNone(approval.refusal(epic(labels={"nodes": [{"name": "approved"}]}), [event()]))
+
+    def test_each_refusal_also_holds_for_an_issue_that_is_no_epic(self):
+        def issue(**changes):
+            return epic(labels={"nodes": [{"name": "approved"}]}, **changes)
+
+        late = edits(({"login": OWNER}, "2026-12-30T11:00:00Z"))
+        self.assert_refused("wrote", issue(author=OTHER), [event()])
+        self.assert_refused("someone-else added", issue(), [event(actor="someone-else")])
+        self.assert_refused("app", issue(), [event(app={"slug": "loop"})])
+        self.assert_refused("after the approval", issue(userContentEdits=late), [event()])
+        self.assert_refused("removed", issue(), [event(), event("unlabeled")])
+
+    def test_a_closed_issue_or_one_without_the_label_is_refused(self):
         self.assert_refused("open", epic(state="CLOSED"), [event()])
-        self.assert_refused("type:epic", epic(labels={"nodes": [{"name": "approved"}]}), [event()])
         self.assert_refused("approved", epic(labels={"nodes": [{"name": "type:epic"}]}), [event()])
 
     def test_missing_data_is_refused(self):
@@ -138,7 +152,7 @@ class CommandTest(unittest.TestCase):
             + "esac\nexit %d\n" % code
         )
         fake.chmod(0o755)
-        env = dict(os.environ, HOME=str(self.home), PATH="%s:/usr/bin:/bin" % self.home)
+        env = dict(os.environ, HOME=str(self.home), PATH="%s:/usr/bin:/bin" % self.home, TZ="Asia/Kolkata")
         return subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, env=env)
 
     def test_the_lowest_number_goes_first(self):
@@ -152,8 +166,9 @@ class CommandTest(unittest.TestCase):
 
     def test_the_owner_is_told_about_an_accepted_epic(self):
         done = self.run_script([epic(12)], {12: [event()]})
-        self.assertIn("accepted epic #12", done.stderr)
-        self.assertIn("2026-12-30T10:00:00Z", done.stderr)
+        self.assertIn("accepted issue #12", done.stderr)
+        self.assertIn("approved at 2026-12-30 15:30 IST", done.stderr)
+        self.assertIn("Owner files: rules/logs.md", done.stderr)
         self.assertIn("no Telegram alert", done.stderr)
 
     def test_with_nothing_approved_it_gives_the_steps_for_the_owner(self):
