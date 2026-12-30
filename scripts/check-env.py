@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import env  # noqa: E402
 import gitignore  # noqa: E402
 import hacheck  # noqa: E402
+import remotes  # noqa: E402
 
 REQUIRED = [
     "BENCH_PATH",
@@ -111,6 +112,32 @@ def check_git_remote(values, repo):
     if run(["git", "remote", "get-url", values["GIT_REMOTE"]], repo) is None:
         return ["GIT_REMOTE: no remote named %s" % values["GIT_REMOTE"]]
     return []
+
+
+def check_extra_remotes(manifest, repo):
+    """Only GIT_REMOTE and the remotes of allowed_remotes. An allowed one is read-only over HTTPS."""
+    names = (run(["git", "remote"], repo) or "").split()
+    values = env.load(repo)
+    base = manifest["base_branch"]
+    main = values.get("GIT_REMOTE") or remotes.remote_of(repo, base, base)
+    allowed = manifest.get("allowed_remotes") or {}
+    lines = []
+    for name in names:
+        if name == main:
+            continue
+        if name not in allowed:
+            lines.append(
+                "remote %s: not expected. Ask the user if it is needed: remove it, or list it in "
+                "allowed_remotes of ai-coding.json (standards/env.md)" % name
+            )
+            continue
+        if not (run(["git", "remote", "get-url", name], repo) or "").startswith("https://"):
+            lines.append("remote %s: an allowed remote uses an HTTPS URL" % name)
+        if run(["git", "remote", "get-url", "--push", name], repo) != "DISABLED":
+            lines.append(
+                "remote %s: disable its push URL: git remote set-url --push %s DISABLED" % (name, name)
+            )
+    return lines
 
 
 def check_gh_repo(values, repo):
@@ -362,6 +389,7 @@ def failures(repo, allow_detached=False):
         + check_commitlint(manifest, repo)
         + check_linters(manifest, repo)
         + gitignore.failures(repo)
+        + check_extra_remotes(manifest, repo)
     )
     if manifest["type"] == "frappe-app":
         lines += check_requirements(manifest, repo) + env_failures(repo, manifest)

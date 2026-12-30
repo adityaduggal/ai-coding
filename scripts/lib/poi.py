@@ -9,6 +9,20 @@ import subprocess
 INSTALL = "gh extension install seachicken/gh-poi"
 
 
+def warning(repo):
+    """A comment line to print before `gh poi`, or None.
+
+    With several remotes and no origin, gh poi takes one in random order and runs git remote prune on it."""
+    result = subprocess.run(["git", "-C", str(repo), "remote"], capture_output=True, text=True)
+    names = result.stdout.split()
+    if len(names) < 2 or "origin" in names:
+        return None
+    return "# Warning: %d remotes and no origin (%s): gh poi takes one at random and prunes it." % (
+        len(names),
+        ", ".join(names),
+    )
+
+
 def installed(gh):
     """True or False from the extension list of gh, None when gh fails."""
     try:

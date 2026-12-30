@@ -273,6 +273,8 @@ def main(argv):
         if clean:
             print(clean)
     if has_poi:
+        if poi.warning(main_path):
+            print(poi.warning(main_path))
         print("gh poi")
     else:
         if path:

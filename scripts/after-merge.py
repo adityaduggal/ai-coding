@@ -85,6 +85,8 @@ def print_cleanup(branch):
         clean = poi.clean_command(finish.load_check(), path) if path else None
         if clean:
             print(clean)
+        if poi.warning(main_path):
+            print(poi.warning(main_path))
         print("gh poi")
     else:
         if path:
