@@ -1,8 +1,10 @@
 # The self-improving loop
 
-Design and rules: [`docs/specs/self-improving-loop.md`](../specs/self-improving-loop.md). Epic: #207.
+Design and rules: [`docs/specs/self-improving-loop.md`](../specs/self-improving-loop.md) (epic #207)
+and [`docs/specs/approved-issues.md`](../specs/approved-issues.md) (#215).
 
-Nothing starts work by itself yet. A session can work on an approved epic without you, see "Merge without the owner".
+You start the first session for an approved issue. From there the work can run to the closed
+issue without you, see "Merge without the owner" and "The next session".
 
 ## Check the limits
 
@@ -15,11 +17,11 @@ codes: 0 yes, 1 no, 2 error. Each run adds a line to
 `~/.local/state/aic-loop/usage.jsonl`. A damaged line in that file is skipped.
 The file keeps the last 1000 lines ([`rules/logs.md`](../../rules/logs.md)).
 
-## Approve an epic
+## Approve an issue
 
 Only you approve, on the GitHub website. Agents are blocked from it.
 
-1. Open the epic and read the text. The loop works on its checklist without more questions.
+1. Open the issue and read the text. The approval accepts each recommendation in it, and the work goes on without more questions. An epic also covers the issues of its checklist, `- [ ] #12 ...`.
 2. On the right side, open **Labels** and choose `approved`.
 3. Check it:
 
@@ -27,12 +29,13 @@ Only you approve, on the GitHub website. Agents are blocked from it.
    python3 scripts/loop-approval.py
    ```
 
-It prints the epic that goes first, the lowest number, or why an epic is refused.
+It prints the issue that goes first, the lowest number, or why an issue is refused.
 Exit codes: 0 approved, 1 none, 2 error.
 
+- **The line `Owner files:`** lets the work change files that normally wait for you, for this issue only: `Owner files: rules/logs.md, AGENTS.md`. Read it with care. Only exact paths count, on one line that starts with these words. The files of `always_wait` in [`standards/autonomous.json`](../../standards/autonomous.json) wait for you in every case: they decide what an agent may do, or such a script imports them. The Telegram message about the approval names the files.
 - **A change of the text or the title cancels the approval**, also your own. Remove the label and add it again.
 - **To stop the work**, remove the label.
-- You get a Telegram message for each accepted epic. If you did not approve it, remove the label.
+- You get a Telegram message for each accepted issue. If you did not approve it, remove the label.
 
 GitHub cannot tell you from an agent that uses your login. The guard denies the
 label in `gh` and `curl` commands, but it cannot see inside a script that an agent
@@ -42,7 +45,7 @@ has its own GitHub identity, and its Claude has no shell, so it cannot approve.
 ## Merge without the owner
 
 A test, only in ai-coding. `scripts/approved-pr.py` pushes, opens and merges the pull
-request of an approved epic. Use the copy in the main checkout, so that the merged
+request of an approved issue. Use the copy in the main checkout, so that the merged
 rules decide and not those of the branch:
 
 ```sh
@@ -54,53 +57,73 @@ python3 ~/ai-coding/scripts/approved-pr.py merge 212
 It merges only when all of these are true:
 
 - `ai-coding.json` on `master` has `"autonomous": true`
-- an approved epic lists each issue of the pull request as a task, `- [ ] #12 ...`
+- an approved issue covers each issue of the pull request: itself, or for an epic the issues of its checklist
 - CI is green on the exact commit that it merges
-- no changed file is in `standards/autonomous.json` or at the root of the repo. Those files hold the rules or run in every repo at session start, so you merge them
+- no changed file is in `standards/autonomous.json` or at the root of the repo. Those files hold the rules or run in every repo at session start, so you merge them, unless the approved issue names them in `Owner files:`
 - `scripts/loop-usage.py` says that the Claude limits have room
 
 Exit codes: 0 done, 1 refused with the reason, 2 error. After a merge it comments on
-the issues and the epic, and you get a Telegram message. It ticks no box, because an
-edit cancels your approval.
+the issues, and you get a Telegram message. It ticks no box, because an edit cancels your
+approval. Then it cleans up on this machine:
 
-Keep one branch and one pull request for each epic. After a merge, a new branch waits
-until you ran `gh poi`.
+- the worktree of that pull request, only when `worktree-check.py` says "safe to remove" and it holds no ignored file such as `.env`. So the agent leaves the worktree first
+- the local branch, only when it is at the commit that was merged
+- `master` in the main checkout, only with a fast-forward
 
-**To stop it:** remove the label `approved` from the epic, or remove `"autonomous": true` on `master`.
+It touches no other branch. What is not safe stays, and you get a message.
+
+## The next session
+
+While the approved issue is open, the merge starts the next session with an empty context:
+`claude --bg` in the main checkout, in auto mode. An agent with a full context does the same:
+
+```sh
+python3 ~/ai-coding/scripts/loop-next.py 215
+```
+
+It refuses, and you get a message with the reason, when:
+
+- the issue is not approved, or the Claude limits have no room
+- another session that it started still runs or waits for you
+- 5 sessions ran for this approval, or the last 2 ended without a merge. Approve the issue again to start the count again
+- something of the last merge is not cleaned up
+
+Watch the sessions with `claude agents`, or one with `claude attach <id>`.
+
+## Stop it
+
+- One issue: remove the label `approved`.
+- No new sessions on this machine: `touch ~/.config/aic-loop/stop`. Remove the file to go on.
+- Everything: remove `"autonomous": true` on `master`.
+- A session that runs now: `claude stop <id>`.
 
 **Known gap in the test:** agents use your GitHub login, so a script that an agent runs
 could add the label. A GitHub identity of its own for the agents closes this.
 
 ## Telegram alerts
 
-You get a message when a check fails for any reason, and each day in the last 3
-days before the Claude login ends. The same text comes at most once in 24 hours.
+You get a message:
 
-Until `telegram.env` exists, `scripts/after-merge.py` reminds you after every merge.
+- when a session waits for you for 2 minutes: for a permission, an answer, a plan or your next message. One message for each wait, from every repo on this machine
+- when a pull request was merged without you, or the next session does not start
+- when a check fails for any reason, and each day in the last 3 days before the Claude login ends. The same text comes at most once in 24 hours
 
-Set it up once on each machine:
+The message about a wait has the repo, the issue, the pull request with its title and result,
+the session id and the local time. It never has the question, code or a command, because
+Telegram is another company. Answer in the session: `claude attach <id>`.
+
+Set it up once on each machine. Until then `scripts/after-merge.py` reminds you after every merge.
 
 1. In Telegram, open `@BotFather`, send `/newbot`, and follow the steps. It gives you a token.
-2. Open your new bot and send it any message. A bot cannot write to you first.
-3. Create the file. Never commit it, and never paste the token in a chat with an agent:
+2. In your own terminal, run this. Never paste the token in a chat with an agent:
 
    ```sh
-   mkdir -p ~/.config/aic-loop
-   (umask 077; nano ~/.config/aic-loop/telegram.env)
+   python3 ~/ai-coding/scripts/setup-telegram.py
    ```
 
-   ```
-   TELEGRAM_BOT_TOKEN=<token from BotFather>
-   TELEGRAM_CHAT_ID=<your chat id>
-   ```
-
-4. To find the chat id, save the token first, then run this. The number after `"chat":{"id":` is the chat id:
-
-   ```sh
-   (. ~/.config/aic-loop/telegram.env; curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/getUpdates")
-   ```
-
-5. Test it: `python3 scripts/loop-usage.py --test-alert`
+It asks for the token without showing it, finds your chat id, sends a test message and
+writes `~/.config/aic-loop/telegram.env`. Test it again at any time:
+`python3 scripts/loop-usage.py --test-alert`
 
 The script cannot send a message when the machine is off or has no internet.
 

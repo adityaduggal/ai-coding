@@ -28,17 +28,25 @@ The self-improving loop (`docs/specs/self-improving-loop.md`) works without the 
 
 An agent never uses this section to skip a question in a session with the user, except as the next section says.
 
-## Work on an approved epic
+## Work on an approved issue
 
-Only in a repo whose `ai-coding.json` on the base branch has `"autonomous": true` (today only ai-coding), and only while `scripts/loop-approval.py` prints the epic:
+Only in a repo whose `ai-coding.json` on the base branch has `"autonomous": true` (today only ai-coding), and only while `scripts/loop-approval.py` prints the issue. The label `approved` works on every issue that the owner wrote. An approved epic also covers the issues of its checklist.
 
-1. The agent works on the tasks of that epic, on one branch. It shows the commit summary and commits without a question.
-2. It pushes and opens the pull request with `approved-pr.py open`, and merges with `approved-pr.py merge` (`docs/developer/loop.md`). It uses no other way: `gh pr ready` and `gh pr merge` stay blocked.
-3. When the script refuses, the agent tells the user the reason and does not look for another way. A pull request with rule files waits for the user.
-4. `approved-pr.py` does the after-merge comments. The agent does not edit the epic. The stop before `/clear` does not apply to these merges.
+**Before the approval**, the agent writes in the issue:
 
+- every open decision, each with a recommendation. The approval accepts the recommendations
+- the line `Owner files: <paths>` when the work changes files that wait for the owner. Exact paths only, separated by commas, on one line that starts with these words. The files of `always_wait` in `standards/autonomous.json` always wait for the owner
 
-An agent never adds the label `approved`, in any way. It gives the owner the steps in `docs/developer/loop.md`. It also leaves the text and title of an approved epic alone: a change cancels the approval.
+**After the approval:**
+
+1. The agent works on one branch at a time. It shows the commit summary and commits without a question. For a decision that nobody foresaw, it takes its own recommendation, writes it in the pull request and goes on.
+2. It pushes and opens the pull request with `approved-pr.py open`, leaves the worktree with `ExitWorktree` (action `keep`), and merges with `approved-pr.py merge` from the main checkout (`docs/developer/loop.md`). It uses no other way: `gh pr ready` and `gh pr merge` stay blocked.
+3. When the script refuses, the agent tells the user the reason and does not look for another way.
+4. `approved-pr.py` comments on the issue, removes the worktree and the local branch of that pull request when that is safe, and updates the base branch. The agent deletes nothing itself. The stop before `/clear` does not apply to these merges.
+5. While the approved issue is open, `approved-pr.py` starts the next session. The agent then ends its own work. With a full context and no merge, it runs `python3 ~/ai-coding/scripts/loop-next.py <issue>` and ends.
+6. Before each merge, the agent comments on the issue what is done, what was decided and what is left. The last pull request has `Closes #<issue>`, and its comment also lists suggestions for the owner. The agent starts no work on a suggestion.
+
+An agent never adds the label `approved`, in any way. It gives the owner the steps in `docs/developer/loop.md`. It also leaves the text and title of an approved issue alone, so it ticks no box: a change cancels the approval.
 
 ## What enforces it
 
@@ -53,7 +61,8 @@ An agent never adds the label `approved`, in any way. It gives the owner the ste
 | The agent leaves the worktree after the push (step 5) | the `Stop` hook `scripts/worktree-exit-check.py`: it blocks the stop once while the worktree is clean and pushed, and tells the agent to call `ExitWorktree` (`keep`). It is in the global settings layer, so it covers ai-coding, rigpl-erpnext and rohit-common. |
 | A PR is always created as a draft | guard rule `gh-pr-create-not-draft` |
 | The agent never marks a PR ready | guard rule `gh-pr-ready`, and the `gh pr ready` deny rule in `standards/claude-settings.json` |
-| No merge by the agent | the `gh pr merge` ask rule in `standards/claude-settings.json` |
+| No merge by the agent, except of approved work | the `gh pr merge` ask rule in `standards/claude-settings.json`; `scripts/approved-pr.py` checks the approval, the files and CI |
+| The user knows that a session waits | the `PermissionRequest` and `Stop` hook `scripts/wait-alert.py` sends a Telegram message after 2 minutes |
 | No merge before the tests pass | GitHub refuses to merge a draft, and branch protection requires the `lint` check (`docs/developer/branch-protection.md`) |
 | The user can add work to an open draft PR (one PR, several issues) | `scripts/pr-preview.py` lists the drafts; the question comes from the guard rule `gh-pr-create-ask` |
 | A new PR while a draft PR is open needs the user's go-ahead | `scripts/pr-preview.py`, the guard rule `gh-pr-create-draft-exists`, and the draft check in `open-pr.yml` |
