@@ -23,6 +23,18 @@ Ruff, prettier and eslint check style. They do not know Frappe (#120).
 - Existing tool searched: `validate_patches` of `agritheory/test_utils`. It does
   not fit: it looks only under `patches/`, does not take a v13 suffix after the
   module, and checks none of the other two rows.
+- DocType layout (#135): for a DocType JSON it warns when a labelled Section
+  Break is not collapsible, or when the columns of a section differ by more than
+  2 fields. Hidden fields do not count. A section with a child table or a long
+  text field is not checked for balance. A warning keeps exit code 0, so a
+  pre-commit hook needs `verbose: true` to show it. Custom Field fixtures stay a
+  review rule.
+- Upstream layout rules checked for #135, none covers balance or topic grouping,
+  so the rule text in the skill is our own:
+  `sbknext/forge-frappe-skill` (18 stars: two columns, collapsible only for
+  advanced blocks), `UnityAppSuite/frappe-claude` (24 stars: lists the break
+  types), `OpenAEC-Foundation/Frappe_Claude_Skill_Package` (223 stars) and
+  `kehwar/frappe_tweaks` (0 stars): no layout rule found by code search.
 - Rows that no tool checks are in `skills/frappe-app-rules`.
 - The run in pre-commit and CI of the apps is in #121 and #122.
 
