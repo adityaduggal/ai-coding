@@ -57,7 +57,7 @@ python3 ~/ai-coding/scripts/approved-pr.py merge 212
 It merges only when all of these are true:
 
 - `ai-coding.json` on `master` has `"autonomous": true`
-- an approved issue covers each issue of the pull request: itself, or for an epic the issues of its checklist
+- an approved issue covers each issue of the pull request: itself, or for an epic the issues of its checklist. Issues that you approved one by one can share a pull request, and their `Owner files:` lines count together. `python3 scripts/approved-join.py` lists what can still join
 - CI is green on the exact commit that it merges
 - no changed file is in `standards/autonomous.json` or at the root of the repo. Those files hold the rules or run in every repo at session start, so you merge them, unless the approved issue names them in `Owner files:`
 
