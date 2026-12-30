@@ -412,11 +412,25 @@ def check_command(command, cwd):
     return decide(hits)
 
 
-PYTHON_WRITES = re.compile(r"""open\([^)\n]*,\s*(?:mode\s*=\s*)?['"][wax]|\.write_(?:text|bytes)\(""")
+# a write of Python code. Group 2 or 4 is the path, when it is a literal
+PYTHON_WRITES = re.compile(
+    r"""open\(\s*(?:(['"])([^'"\n]*)\1|[^,)\n]+),\s*(?:mode\s*=\s*)?['"][wax]"""
+    r"""|(?:Path\(\s*(['"])([^'"\n]*)\3\s*\))?\.write_(?:text|bytes)\("""
+)
+MAX_DIFF = 500  # lines: a diff of longer texts can take longer than the hook may run
 
 
 def changed_lines(old, new):
-    matcher = difflib.SequenceMatcher(None, old.splitlines(), new.splitlines(), autojunk=False)
+    before, after = old.splitlines(), new.splitlines()
+    while before and after and before[-1] == after[-1]:
+        before.pop(), after.pop()
+    start = 0
+    while start < min(len(before), len(after)) and before[start] == after[start]:
+        start += 1
+    before, after = before[start:], after[start:]
+    if max(len(before), len(after)) > MAX_DIFF:
+        return max(len(before), len(after))
+    matcher = difflib.SequenceMatcher(None, before, after, autojunk=False)
     return sum(max(i2 - i1, j2 - j1) for tag, i1, i2, j1, j2 in matcher.get_opcodes() if tag != "equal")
 
 
@@ -443,7 +457,11 @@ def python_writes(seg, command, here):
         code = path.read_text(errors="replace") if path.is_file() else ""
     else:
         return 0
-    return len(code.splitlines()) if PYTHON_WRITES.search(code) else 0
+    for found in PYTHON_WRITES.finditer(code):
+        path = found.group(2) or found.group(4)
+        if not path or repo_of(here / os.path.expanduser(path)):
+            return len(code.splitlines())
+    return 0
 
 
 def repo_write(command, cwd):
@@ -470,6 +488,8 @@ def cost_hit(data, cwd):
     """(action, reason) of the cost rule (scripts/lib/costgate.py)."""
     tool, tool_input = data.get("tool_name"), data.get("tool_input", {})
     lines, where = 0, Path(cwd)
+    if tool not in AGENT_TOOLS and not costgate.may_cost(data):
+        return "allow", ""  # before any work: a cheap model writes without a question
     if tool in EDIT_TOOLS:
         path = where / os.path.expanduser(tool_input.get("file_path") or tool_input.get("notebook_path", ""))
         if repo_of(path):
@@ -479,7 +499,10 @@ def cost_hit(data, cwd):
     elif tool not in AGENT_TOOLS:
         return "allow", ""
     match = re.match(r"[a-z]+/(\d+)-", current_branch(where))
-    issue, tooling = match.group(1) if match else None, "tooling" in layers_of(where)
+    git = ["git", "-C", str(where), "rev-parse", "--git-common-dir"]  # the same for all worktrees of a repo
+    common = subprocess.run(git, capture_output=True, text=True).stdout.strip()
+    repo = str((where / common).resolve()) if common else ""
+    issue, tooling = costgate.Issue(repo, match.group(1) if match else None), "tooling" in layers_of(where)
     if tool in AGENT_TOOLS:
         return costgate.agent_gate(data, issue, tooling)
     return costgate.write_gate(data, lines, issue, tooling)
@@ -816,6 +839,8 @@ def hook():
         cost, why = cost_hit(data, cwd)
         if RANK[cost] > RANK[action]:
             action, reason = cost, why
+        elif cost == action == "ask":  # a yes answers both, so the owner sees both
+            reason = "%s %s" % (reason, why)
     if action != "allow":
         output["hookSpecificOutput"] = {
             "hookEventName": "PreToolUse",

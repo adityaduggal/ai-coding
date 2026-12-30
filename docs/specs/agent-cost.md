@@ -53,7 +53,9 @@ No question:
 - after the owner said yes, for this session and issue
 - an approved issue with the line `Models: opus` in its text
 
-Else: an approved issue gets `deny` (use `builder`), every other issue gets `ask`. The
+Else: an approved issue gets `deny` (use `builder`), every other issue gets `ask`. The yes, the
+free lines and the answer of GitHub belong to one repo and issue. GitHub is asked again after
+5 minutes. A plugin agent gets the mid tier too. The
 guard knows that the owner said yes because the tool then runs (`PostToolUse`).
 
 ### Start on the right model

@@ -5,8 +5,10 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 GUARD = ROOT / "scripts" / "guard.py"
@@ -159,6 +161,73 @@ class ApprovedTest(Case):
         self.assertEqual(self.gate("text"), "deny")
         self.assertEqual(self.gate("text\nModels: opus\n"), "allow")
         self.assertEqual(self.gate(None), "ask")
+
+
+class ReviewTest(Case):
+    """Defects that the review of #217 found."""
+
+    def test_a_large_rewrite_is_quick(self):
+        (self.repo / "a.json").write_text('{"a": 1},\n' * 6000)
+        started = time.time()
+        self.assertEqual(self.write('{"a": 2},\n' * 6000, "a.json"), "ask")
+        self.assertLess(time.time() - started, 5)
+
+    def test_the_state_of_one_repo_does_not_reach_another(self):
+        call = {"file_path": str(self.repo / "a.py"), "content": LONG}
+        self.write(tool_use_id="t1")
+        self.run_hook(
+            GUARD, hook_event_name="PostToolUse", tool_name="Write", tool_input=call, tool_use_id="t1"
+        )
+        other = self.home / "other"
+        subprocess.run(["git", "init", "-q", str(other)], check=True)
+        subprocess.run(["git", "-C", str(other), "symbolic-ref", "HEAD", "refs/heads/feat/7-x"], check=True)
+        call = {"file_path": str(other / "a.py"), "content": LONG}
+        self.assertEqual(self.decision("Write", call, cwd=str(other)), "ask")
+
+    def test_python_that_writes_outside_the_repo_is_free(self):
+        for code in ("open('%s', 'w').write('x')", "from pathlib import Path\nPath('%s').write_text('x')"):
+            command = 'python3 -c "%s"' % (code % (self.home / "o"))
+            self.assertEqual(
+                self.decision("Bash", {"command": command}, agent_type="x", agent_id="a"), "allow"
+            )
+
+    def test_a_cheap_plugin_agent_is_free(self):
+        folder = self.home / ".claude" / "plugins" / "cache" / "m" / "cave" / "1" / "agents"
+        folder.mkdir(parents=True)
+        (folder / "finder.md").write_text("---\nname: finder\nmodel: haiku\n---\n")
+        self.assertEqual(self.decision("Agent", {"subagent_type": "cave:finder"}), "allow")
+
+    def test_plan_mode_and_review_start_agents_without_a_question(self):
+        call = {"subagent_type": "general-purpose"}
+        self.assertEqual(self.decision("Agent", call, permission_mode="plan"), "allow")
+        self.assertEqual(self.decision("Agent", call, agent_type="thinker", agent_id="a"), "allow")
+
+    def test_the_question_shows_next_to_another_question(self):
+        command = "gh pr create --draft && cat > a.py <<'EOF'\n%sEOF" % LONG
+        out = self.run_hook(GUARD, tool_name="Bash", tool_input={"command": command}, model=OPUS)
+        reason = out["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("gh-pr-create", reason)
+        self.assertIn("[model-cost]", reason)
+
+    def test_an_answer_of_github_gets_old(self):
+        sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+        import costgate
+
+        bodies = ["text", "text\nModels: opus"]
+        state = costgate.State("review-%s" % self.home.name)
+        with mock.patch.object(costgate, "approved_body", lambda number: bodies.pop(0)):
+            self.assertEqual(costgate.answer(state, "k", 7, now=0), "deny")
+            self.assertEqual(costgate.answer(state, "k", 7, now=60), "deny")
+            self.assertEqual(costgate.answer(state, "k", 7, now=costgate.FRESH_SECONDS + 1), "allow")
+
+    def test_no_answer_of_github_is_not_kept(self):
+        sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+        import costgate
+
+        state = costgate.State("review-%s" % self.home.name)
+        with mock.patch.object(costgate, "approved_body", side_effect=OSError):
+            self.assertEqual(costgate.answer(state, "k", 7, now=0), "ask")
+        self.assertEqual(state.part("verdict"), {})
 
 
 class LineTest(Case):

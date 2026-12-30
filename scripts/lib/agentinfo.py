@@ -23,11 +23,17 @@ def short(model):
 
 def defined(agent_type):
     """(model, effort) of the agent file, None for what it does not name."""
-    if not re.fullmatch(r"[\w-]+", str(agent_type or "")):
+    plugin, _, name = str(agent_type or "").rpartition(":")
+    if not all(re.fullmatch(r"[\w-]*", part) for part in (plugin, name)) or not name:
         return None, None
+    claude = Path.home() / ".claude"
+    if plugin:
+        found = sorted(claude.glob("plugins/cache/*/%s/*/agents/%s.md" % (plugin, name)))
+    else:
+        found = [claude / "agents" / (name + ".md")]
     try:
-        text = (Path.home() / ".claude" / "agents" / (agent_type + ".md")).read_text()
-    except OSError:
+        text = found[-1].read_text()
+    except (IndexError, OSError):
         return None, None
     head = text.split("\n---", 1)[0]
     found = [re.search(r"^%s:\s*(\S+)" % key, head, re.M) for key in ("model", "effort")]
