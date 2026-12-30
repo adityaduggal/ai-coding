@@ -96,17 +96,33 @@ python3 scripts/bash-read-audit.py
 | Date | Sessions | Pure Bash read calls | Tokens | Other Bash calls | Tokens | Read tool | Reply text tokens |
 |---|---|---|---|---|---|---|---|
 | 2026-12-11 (before the hook) | 184 | 355 | 451,506 | 4,868 | 2,957,515 | 367 / 442,611 | 423,959 |
+| 2026-12-30 (since 2026-12-12) | 206 | 131 | 15,426 | 3,825 | 2,232,859 | 818 / 1,143,612 | 304,869 |
 
 The audit counts a call as a read only when every segment is a reader, so it is
 stricter than the first estimate in #105 (1.2M tokens). Pipes and mixed chains
 count as "other".
 
-Open (#105):
+The second row is `bash-read-audit.py --since 2026-12-12`. Pure Bash reads fell from
+451,506 to 15,426 tokens. Read tool results rose, so this is not all saved: the rows also cover
+different work.
 
-- Rerun the audit two weeks after the hook is live and add a row.
-- Caveman: all recorded sessions ran with it on, so there is no baseline. Record
-  sessions with it off, compare reply tokens per session with its 1,230 always-on
-  tokens, and add the result here.
+### Caveman, measured 2026-12-30 (#105)
+
+4 developer questions, 2 runs each with and without the caveman text, on Sonnet, one turn,
+no tools. Mean for one reply:
+
+| Arm | Input tokens | Output tokens | Reply characters |
+|---|---|---|---|
+| Without | 38,121 | 813 | 2,034 |
+| With | 39,860 | 775 | 1,536 |
+
+The visible reply is 24% shorter, and the output tokens are 5% lower. The text adds about
+1,740 input tokens, which each request reads again. A session here has about 1,500 reply
+tokens on average, so the saving is a few hundred tokens for each session. **It probably does not
+pay its cost.** The sample is small, and it has no tool work.
+
+Headless runs (`claude -p`) do not load the caveman voice from the plugin, so the text was
+added with `--append-system-prompt`.
 
 ## Web searches and agent calls for each model (#109, #112)
 

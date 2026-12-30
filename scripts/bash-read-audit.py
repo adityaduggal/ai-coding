@@ -15,7 +15,9 @@ Tokens are characters / 4. Bash figures are partly after the RTK filter, so the
 read total is an upper bound on the saving.
 
 Usage:
-    bash-read-audit.py [projects dir] [--sessions N] [--json]
+    bash-read-audit.py [projects dir] [--since YYYY-MM-DD] [--sessions N] [--json]
+
+--since DATE  only records from that UTC date on, to compare before and after a change
 
 --sessions N  show the N sessions with the largest replies (default 10)
 --json        print the numbers as JSON, for the token-budget history table
@@ -52,12 +54,14 @@ def result_text(content):
     return ""
 
 
-def blocks(path):
+def blocks(path, since=""):
     """Yield (record type, content block) for each block of a transcript."""
     for line in path.read_text(errors="replace").splitlines():
         try:
             record = json.loads(line)
         except ValueError:
+            continue
+        if since and str(record.get("timestamp", "")) < since:  # both ISO 8601, UTC
             continue
         content = (record.get("message") or {}).get("content")
         if record.get("type") in ("user", "assistant") and isinstance(content, list):
@@ -66,11 +70,11 @@ def blocks(path):
                     yield record["type"], block
 
 
-def audit_session(path, denier):
+def audit_session(path, denier, since=""):
     """Return the numbers of one transcript."""
     calls, seen = {}, set()
     stats = {"read": [0, 0], "other": [0, 0], "Read": [0, 0], "reply": 0}
-    for kind, block in blocks(path):
+    for kind, block in blocks(path, since):
         if kind == "assistant" and block.get("type") == "tool_use" and block.get("id") not in seen:
             seen.add(block["id"])
             name = block.get("name")
@@ -91,12 +95,14 @@ def audit_session(path, denier):
     return stats
 
 
-def audit(root):
+def audit(root, since=""):
     denier = load_denier()
     total = {"read": [0, 0], "other": [0, 0], "Read": [0, 0], "reply": 0}
     sessions = []
     for path in sorted(Path(root).glob("**/*.jsonl")):
-        stats = audit_session(path, denier)
+        stats = audit_session(path, denier, since)
+        if since and not (stats["reply"] or any(stats[key][0] for key in ("read", "other", "Read"))):
+            continue
         for key in ("read", "other", "Read"):
             total[key][0] += stats[key][0]
             total[key][1] += stats[key][1]
@@ -112,9 +118,10 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("root", nargs="?", default=str(Path.home() / ".claude" / "projects"))
     parser.add_argument("--sessions", type=int, default=10)
+    parser.add_argument("--since", default="", help="UTC date, YYYY-MM-DD")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    total, sessions = audit(args.root)
+    total, sessions = audit(args.root, args.since)
     top = sorted(sessions, key=lambda s: -s["reply_tokens"])[: args.sessions]
     if args.json:
         print(json.dumps({"total": total, "top_sessions": top}, indent=2))

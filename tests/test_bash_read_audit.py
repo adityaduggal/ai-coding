@@ -50,6 +50,28 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(total["reply"], 5)
         self.assertEqual(total["sessions"], 1)
 
+    def test_since_leaves_out_older_records(self):
+        old = dict(use("1", "Bash", command="cat a"), timestamp="2026-12-10T23:00:00Z")
+        new = dict(use("2", "Bash", command="cat b"), timestamp="2026-12-12T01:00:00Z")
+        records = [
+            old,
+            dict(result("1", "x" * 400), timestamp="2026-12-10T23:00:01Z"),
+            new,
+            dict(result("2", "y" * 40), timestamp="2026-12-12T01:00:01Z"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "s1.jsonl").write_text("\n".join(json.dumps(r) for r in records))
+            (Path(tmp) / "s0.jsonl").write_text(json.dumps(old))
+            out = subprocess.run(
+                [sys.executable, str(SCRIPT), tmp, "--since", "2026-12-12", "--json"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+        total = json.loads(out)["total"]
+        self.assertEqual(total["read"], [1, 10])
+        self.assertEqual(total["sessions"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
