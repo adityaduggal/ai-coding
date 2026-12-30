@@ -36,6 +36,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "lib"))
 import approval  # noqa: E402
 import autonomy  # noqa: E402
+import cleanup  # noqa: E402
 import notify  # noqa: E402
 
 
@@ -54,8 +55,6 @@ worktree_check = load("worktree-check")
 
 SLUG = "%s/%s" % (approval.OWNER, approval.REPO)
 BASE = "master"
-# Ignored files that a tool or the session start writes again.
-REBUILT = re.compile(r"(^|/)(__pycache__|\.pytest_cache|\.ruff_cache|\.claude)/$")
 MAX_COMMITS = 100  # gh gives no more
 PR_FIELDS = (
     "number,title,state,isDraft,baseRefName,headRefName,headRefOid,isCrossRepository,mergeable,"
@@ -201,6 +200,7 @@ def refuse_owner_files(pr, allowed):
         raise Refused("the file list of PR #%d is not complete" % pr["number"])
     waiting = autonomy.owner_files(files, allowed)
     if waiting:
+        notify.waits_for_owner(SLUG, pr["number"])
         raise Refused("these files wait for the owner: %s" % ", ".join(waiting))
 
 
@@ -254,65 +254,7 @@ def report(pr, numbers, issues):
 
 def clean_up(pr):
     """Remove what the merged branch left on this machine. Skip and return each step that is not safe."""
-    problems = []
-    for step in (remove_worktree, delete_branch, update_base):
-        try:
-            step(pr)
-        except Refused as reason:
-            problems.append(str(reason))
-        except (OSError, subprocess.SubprocessError) as error:
-            detail = (getattr(error, "stderr", None) or str(error)).strip()
-            problems.append("%s: %s" % (step.__name__, detail))
-    for problem in problems:
-        print("not cleaned up: %s" % problem)
-    return problems
-
-
-def remove_worktree(pr):
-    main, *linked = worktrees()
-    if main[1] == pr["headRefName"]:
-        raise Refused("the main checkout is on %s" % pr["headRefName"])
-    for path, branch in linked:
-        if branch != pr["headRefName"]:
-            continue
-        if Path(path).resolve() in [Path.cwd().resolve(), *Path.cwd().resolve().parents]:
-            raise Refused("this command runs in the worktree %s. Leave it first" % path)
-        problems = worktree_check.problems(path)
-        if problems:
-            raise Refused("the worktree %s stays: %s" % (path, "; ".join(problems)))
-        ignored = git("-C", path, "status", "--porcelain", "--ignored").splitlines()
-        private = [line[3:] for line in ignored if line[:2] == "!!" and not REBUILT.search(line[3:])]
-        if private:  # git worktree remove deletes ignored files without a question
-            raise Refused("the worktree %s stays, it holds ignored files: %s" % (path, ", ".join(private)))
-        git("worktree", "remove", path)
-        print("removed: worktree %s" % path)
-
-
-def worktrees():
-    """(path, branch) of each worktree. The first one is the main checkout."""
-    found = []
-    for block in git("worktree", "list", "--porcelain").split("\n\n"):
-        lines = dict(line.partition(" ")[::2] for line in block.splitlines())
-        found.append((lines["worktree"], lines.get("branch", "").replace("refs/heads/", "", 1)))
-    return found
-
-
-def delete_branch(pr):
-    branch = pr["headRefName"]
-    if not git("branch", "--list", branch):
-        return
-    if git("rev-parse", "refs/heads/" + branch) != pr["headRefOid"]:
-        raise Refused("the branch %s has commits that are not in the pull request" % branch)
-    git("branch", "-D", branch)
-    print("removed: branch %s" % branch)
-
-
-def update_base(pr):
-    main, branch = worktrees()[0]
-    if branch != BASE:
-        raise Refused("the main checkout is on %s, not on %s" % (branch or "no branch", BASE))
-    git("-C", main, "pull", "-q", "--ff-only", "--prune", work_remote(), BASE)
-    print("updated: %s" % BASE)
+    return cleanup.run(pr, ".", worktree_check)
 
 
 def start_next(pr, numbers, problems):

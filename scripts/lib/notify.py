@@ -32,6 +32,7 @@ KINDS = {
     "permission": ("🔐", "Waits for a permission"),
     "approval": ("👍", "Approval accepted"),
     "merged": ("🔀", "Merged"),
+    "waits": ("👀", "Waits for your merge"),
     "stopped": ("⚠️", "Stopped or refused"),
 }
 
@@ -70,6 +71,15 @@ def tell_owner(text, kind="stopped", facts=None):
     print("ai-coding loop: %s" % text, file=sys.stderr)
     message = compose(kind, ["📦 ai-coding loop"] + (facts or [text]))
     alert(message, int(time.time()), Path.home() / ".local" / "state" / "aic-loop" / "alerts.json")
+
+
+def waits_for_owner(slug, number):
+    """One message with the link of a pull request that only the owner merges. slug is owner/repo."""
+    if not credentials():
+        return
+    facts = [joined("📦 ", slug.split("/")[-1], " · PR ", number_link(slug, "pull", number))]
+    state = Path.home() / ".local" / "state" / "aic-loop" / "alerts.json"
+    alert(compose("waits", facts), int(time.time()), state)
 
 
 def alert(text, now, state):
