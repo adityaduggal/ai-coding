@@ -95,6 +95,11 @@ class EnvPromptTest(unittest.TestCase):
         text = self.hook(cwd=self.make_tooling_repo("docs/1-x"))
         self.assertNotIn("Do not change code", text)
 
+    def test_tooling_repo_gets_no_env_file_hint(self):
+        repo = self.make_tooling_repo("docs/1-x")
+        (repo / ".env.example").write_text("SITE=x\n")  # in ai-coding this is the template for apps
+        self.assertNotIn(".env differs", self.hook(cwd=repo))
+
     def test_home_assistant_repo_without_files_is_enforced(self):
         repo = self.make_tooling_repo("main")
         (repo / "ai-coding.json").write_text(

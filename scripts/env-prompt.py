@@ -107,7 +107,9 @@ def optional_hints(repo):
         have = node.stdout.strip().lstrip("v") if node and node.returncode == 0 else ""
         if not have or not (have == wanted or have.startswith(wanted + ".") or wanted.startswith(have + ".")):
             hints.append("node is %s, .nvmrc says %s: `nvm install && nvm use`" % (have or "missing", wanted))
-    if script_drifts("env-sync.py", repo):
+    manifest, _ = check_env.read_manifest(repo)
+    # a tooling repo has no .env: its .env.example is a template for the apps
+    if (manifest or {}).get("type") != "tooling" and script_drifts("env-sync.py", repo):
         hints.append(".env differs from .env.example: `%s`" % script_line("env-sync.py", repo))
     hints += protection_hints(repo)
     hints += cleanup_hints(repo)

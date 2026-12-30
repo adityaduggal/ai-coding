@@ -214,6 +214,15 @@
 			},
 			"worktree": {"baseRef": "head"}
 		},
+		"tooling": {
+			"hooks": {
+				"UserPromptSubmit": [
+					{
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/env-prompt.py\"", "timeout": 20}]
+					}
+				]
+			}
+		},
 		"home-assistant": {
 			"hooks": {
 				"UserPromptSubmit": [

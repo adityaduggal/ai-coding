@@ -94,6 +94,12 @@ class PowerShellTwinTest(unittest.TestCase):
         self.assertFalse(fires(rules("global", "deny", "PowerShell"), "git push origin feat/1-x"))
 
 
+class ToolingLayerTest(unittest.TestCase):
+    def test_the_layer_runs_the_env_prompt_hook(self):
+        entries = LAYERS["tooling"]["hooks"]["UserPromptSubmit"]
+        self.assertTrue(any("env-prompt.py" in h["command"] for e in entries for h in e["hooks"]))
+
+
 class HaMcpPermissionsTest(unittest.TestCase):
     """Names are from the ha-mcp README (server registered as ha-mcp), not yet checked against the server.
 
