@@ -5,7 +5,8 @@ A workflow step has a tier (large, mid, small). Claude Code runs a step in the
 subagent of its tier, so the model comes from standards/models.yml and not from
 the session model. The files are ~/.claude/agents/ai-large.md, ai-mid.md and
 ai-small.md; the model is the tier value of the `claude` provider. Each agent in
-standards/agents.yml, such as web-lookup, gets a file too. Other files in that
+standards/agents.yml, such as web-lookup, gets a file too. A file that this script
+wrote before and that is no longer in the data goes. Other files in that
 directory stay. Open-model providers have no subagents (see
 how_to_read in standards/models.yml).
 
@@ -13,7 +14,7 @@ Usage:
     sync-agents.py [--check]
     sync-agents.py --hook
 
---check  change nothing, exit 1 when a file is missing or differs
+--check  change nothing, exit 1 when a file is missing, differs or must go
 --hook   for SessionStart: write the files, then print one line that names the
          tier subagents (stdout goes into the session context). Exit 0.
 
@@ -46,6 +47,7 @@ AGENT_TEMPLATE = """---
 {header}---
 <!-- Written by scripts/sync-agents.py from standards/agents.yml. Do not edit. -->
 {prompt}"""
+MARK = "<!-- Written by scripts/sync-agents.py "
 HINT = (
     "Model tiers (standards/WORKFLOWS.md): run each workflow step in the subagent of its tier: ai-large, ai-mid or ai-small."
     " Web search and page reading: only in the web-lookup subagent."
@@ -83,35 +85,62 @@ def wanted():
     return files
 
 
-def stale(directory):
+def stale(directory, files):
     """Names of the files that are missing or differ."""
     return [
         name
-        for name, text in wanted().items()
+        for name, text in files.items()
         if not (directory / name).is_file() or (directory / name).read_text() != text
     ]
 
 
+def leftover(directory, files):
+    """Names of the files that this script wrote before and that are no longer in the data."""
+    return [
+        path.name
+        for path in sorted(directory.glob("*.md"))
+        if path.name not in files and MARK in path.read_text(errors="replace")
+    ]
+
+
+def sync(directory, files):
+    """Write the files, remove the old ones, and return one line for each kind of change."""
+    directory.mkdir(parents=True, exist_ok=True)
+    names, old = stale(directory, files), leftover(directory, files)
+    for name in names:
+        (directory / name).write_text(files[name])
+    for name in old:
+        (directory / name).unlink()
+    return [
+        "%s %s" % (verb, ", ".join(changed))
+        for verb, changed in (("wrote", names), ("removed", old))
+        if changed
+    ]
+
+
+def check(directory, files):
+    """Print what sync() would change. Exit code 1 when there is something."""
+    names, old = stale(directory, files), leftover(directory, files)
+    for name in names:
+        print("sync-agents: %s is missing or differs in %s" % (name, directory))
+    for name in old:
+        print("sync-agents: %s is no longer in the data, in %s" % (name, directory))
+    return 1 if names or old else 0
+
+
 def main(argv):
-    directory = target_dir()
-    check, hook = "--check" in argv, "--hook" in argv
-    names = stale(directory)
-    if check:
-        for name in names:
-            print("sync-agents: %s is missing or differs in %s" % (name, directory))
-        return 1 if names else 0
+    directory, files = target_dir(), wanted()
+    if "--check" in argv:
+        return check(directory, files)
+    hook = "--hook" in argv
+    changes = []
     try:
-        directory.mkdir(parents=True, exist_ok=True)
-        for name in names:
-            (directory / name).write_text(wanted()[name])
+        changes = sync(directory, files)
     except OSError as error:
         if not hook:
             print("sync-agents: %s" % error)
             return 2
-    if hook:
-        print(HINT)
-    else:
-        print("sync-agents: wrote %s" % ", ".join(names) if names else "sync-agents: up to date")
+    print(HINT if hook else "sync-agents: %s" % ("; ".join(changes) or "up to date"))
     return 0
 
 

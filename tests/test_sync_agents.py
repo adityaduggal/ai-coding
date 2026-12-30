@@ -55,6 +55,22 @@ class SyncAgentsTest(unittest.TestCase):
         self.assertEqual(self.run_script("--check").returncode, 0)
         self.assertEqual((self.dir / "mine.md").read_text(), "mine")
 
+    def test_removes_its_own_file_that_is_no_longer_in_the_data(self):
+        self.run_script()
+        old, mine = self.dir / "old-agent.md", self.dir / "mine.md"
+        old.write_text(
+            "---\nname: old-agent\n---\n<!-- Written by scripts/sync-agents.py from x. Do not edit. -->\n"
+        )
+        mine.write_text("My notes on scripts/sync-agents.py.\n")
+        check = self.run_script("--check")
+        self.assertEqual(check.returncode, 1)
+        self.assertIn("old-agent.md", check.stdout)
+        self.assertTrue(old.is_file())
+        self.assertIn("removed old-agent.md", self.run_script().stdout)
+        self.assertFalse(old.exists())
+        self.assertTrue(mine.is_file())
+        self.assertEqual(self.run_script("--check").returncode, 0)
+
     def test_check_changes_nothing(self):
         self.run_script("--check")
         self.assertFalse(self.dir.exists())
