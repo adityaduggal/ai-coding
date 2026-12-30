@@ -39,6 +39,16 @@ the quality of the work.
   (`docs/specs/agent-cost.md`).
 - Small edits, up to 20 changed lines, stay in the main session when a new agent would cost more.
 
+## Plan limits
+
+The status line shows the use: `5h 23% week 86%`.
+
+| Use | Rule |
+|---|---|
+| Above 70% of the 5-hour limit | No parallel agents |
+| Above 85% of the 5-hour or weekly limit | Ask the user before an Opus agent |
+| Limit reached | Stop. Usage credits stay off unless the user turns them on |
+
 ## Commits of subagent work
 
 These rules override `superpowers:subagent-driven-development`.

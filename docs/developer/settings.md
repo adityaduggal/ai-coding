@@ -65,7 +65,8 @@ dearer agent ([`agent-cost.md`](../specs/agent-cost.md)).
 ## Status line
 
 `scripts/statusline.py` shows the repo, the branch, the model, the effort,
-the context use, and the agents of the last 10 minutes with their tokens ([`agents.md`](agents.md)):
+the context use, the use of the plan limits
+(`5h 23% week 86%`, [`token-savings.md`](../../rules/token-savings.md)), and the agents of the last 10 minutes with their tokens ([`agents.md`](agents.md)):
 
 ```
 ai-coding (master) | Opus 5.5 | effort:medium | ctx 42% 85k/200k

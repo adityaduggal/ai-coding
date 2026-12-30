@@ -9,7 +9,7 @@ means the session that talks to the user. The agents are in `standards/agents.ym
 2. One or two known files: the lead does it. Each agent starts cold and pays to read its context again.
 3. The output is large and you throw it away (search, logs, tests): `Explore` or `digest`.
 4. A plan, a hard bug or a final review: `thinker` or `reviewer`.
-5. Two or more tasks that share no files: run them in parallel, 2 agents at most.
+5. Two or more tasks that share no files: run them in parallel, 2 agents at most. Not near a plan limit (`rules/token-savings.md`).
 
 An agent returns a short summary, not raw output.
 

@@ -25,6 +25,13 @@ def result(call_id, failed=False, **tool_use_result):
     }
 
 
+def answer(message_id, model="claude-opus-5-6", day=DAY, agent=None, output=0):
+    usage = {"input_tokens": 10, "cache_creation_input_tokens": 20}
+    usage.update(cache_read_input_tokens=30, output_tokens=output)
+    message = {"id": message_id, "model": model, "usage": usage, "content": []}
+    return {"type": "assistant", "timestamp": day, "attributionAgent": agent, "message": message}
+
+
 class ModelUsageTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -46,6 +53,24 @@ class ModelUsageTest(unittest.TestCase):
 
     def report(self, *args):
         return json.loads(self.run_script(*(args or [str(self.root)]), "--json"))
+
+    def test_adds_tokens_for_each_agent_and_model(self):
+        self.write("p/s.jsonl", answer("m1", output=1), answer("m1", output=5), answer("m2", output=2))
+        self.write("p/resumed.jsonl", answer("m1", output=5))
+        self.write("p/s/subagents/agent-a.jsonl", answer("m3", "claude-haiku-5-5", agent="digest", output=3))
+        self.write("p/old.jsonl", answer("m4", day="2026-11-01T10:00:00.000Z", output=9))
+        main = {"agent": "main", "model": "claude-opus-5-6", "input": 20, "cache_write": 40}
+        digest = {"agent": "digest", "model": "claude-haiku-5-5", "input": 10, "cache_write": 20}
+        self.assertEqual(
+            self.report()["tokens"],
+            [{**main, "cache_read": 60, "output": 7}, {**digest, "cache_read": 30, "output": 3}],
+        )
+
+    def test_a_row_with_no_usage_is_skipped(self):
+        row = answer("m1")
+        row["message"]["usage"] = None
+        self.write("p/s.jsonl", row)
+        self.assertEqual(self.report()["tokens"], [])
 
     def test_counts_web_calls_for_each_model_and_place(self):
         self.write("p/s.jsonl", call("WebSearch", "1"), call("WebSearch", "2"), call("Read", "3"))
