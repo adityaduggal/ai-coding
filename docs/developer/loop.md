@@ -77,7 +77,7 @@ It touches no other branch. What is not safe stays, and you get a message.
 ## The next session
 
 While the approved issue is open, the merge starts the next session with an empty context:
-`claude --bg` in the main checkout, in auto mode. An agent with a full context does the same:
+`claude --bg` in the main checkout, in auto mode, on the model of the agent `builder` (Sonnet). An agent with a full context does the same:
 
 ```sh
 python3 ~/ai-coding/scripts/loop-next.py 215

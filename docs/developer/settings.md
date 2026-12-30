@@ -56,10 +56,16 @@ command before rtk.
 The hooks and the status line run from `~/ai-coding` on `master`. After a
 merge, pull `~/ai-coding` to update them.
 
+## Agent lines and the cost rule
+
+`scripts/agent-line.py` prints the model and effort of each agent at its start, and the
+tokens at its end. The guard asks before an expensive model writes into a repo or starts a
+dearer agent ([`agent-cost.md`](../specs/agent-cost.md)).
+
 ## Status line
 
 `scripts/statusline.py` shows the repo, the branch, the model, the effort,
-the context use, and the agents of the last 10 minutes ([`agents.md`](agents.md)):
+the context use, and the agents of the last 10 minutes with their tokens ([`agents.md`](agents.md)):
 
 ```
 ai-coding (master) | Opus 5.5 | effort:medium | ctx 42% 85k/200k
