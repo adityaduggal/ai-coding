@@ -14,6 +14,14 @@ do, from the git state of the working directory:
     /clear    all work is committed and pushed: the task is at a boundary
     /compact  work is uncommitted or not pushed: the task is still open
 
+The last part names the agents that worked in the last 10 minutes, at most 3:
+
+    agents: digest haiku-5-5/low, builder sonnet-5-6/medium (done)
+
+Claude Code shows the model of the main session when you open an agent, and
+sends only that model on stdin. So the script reads the transcripts of the
+agents next to the transcript of the session.
+
 Set NO_COLOR to print it without colors.
 """
 
@@ -21,6 +29,11 @@ import json
 import os
 import subprocess
 import sys
+import time
+from pathlib import Path
+
+AGENT_SECONDS = 600
+MAX_AGENTS = 3
 
 try:
     CRITICAL = float(os.environ.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "80"))
@@ -80,6 +93,45 @@ def context_part(window, cwd="."):
     return color(text, "33" if used >= WARN else "32")
 
 
+def agents_part(transcript_path):
+    """Name, model and effort of the latest agents of the session, or an empty string."""
+    if not transcript_path:
+        return ""
+    folder = Path(transcript_path).with_suffix("") / "subagents"
+    runs = [(path.stat().st_mtime, path) for path in folder.glob("agent-*.jsonl")]
+    latest = sorted((run for run in runs if time.time() - run[0] <= AGENT_SECONDS), reverse=True)
+    names = [name for name in (agent_text(path) for _, path in latest[:MAX_AGENTS]) if name]
+    return "agents: " + ", ".join(names) if names else ""
+
+
+def agent_text(path):
+    try:
+        meta = json.loads(path.with_suffix(".meta.json").read_text())
+    except (OSError, ValueError):
+        return ""
+    model, effort = first_answer(path)
+    text = "%s %s" % (
+        meta.get("agentType", "agent"),
+        (model or meta.get("model") or "?").replace("claude-", ""),
+    )
+    return text + ("/" + effort if effort else "") + (" (done)" if meta.get("finished") else "")
+
+
+def first_answer(path):
+    """Model and effort of the first answer in an agent transcript."""
+    with path.open(errors="replace") as lines:
+        for line in lines:
+            if '"effort"' not in line:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if row.get("type") == "assistant":
+                return row["message"].get("model"), row.get("effort")
+    return None, None
+
+
 def render(data):
     cwd = (data.get("workspace") or {}).get("current_dir") or os.getcwd()
     where = os.path.basename(cwd.rstrip("/")) or cwd
@@ -91,6 +143,9 @@ def render(data):
     if effort:
         parts.append(f"effort:{effort}")
     parts.append(context_part(data.get("context_window") or {}, cwd))
+    agents = agents_part(data.get("transcript_path"))
+    if agents:
+        parts.append(agents)
     return " | ".join(parts)
 
 
