@@ -197,8 +197,8 @@ Token budget:
 ### 7. Documentation
 
 - Rename `docs/claude/` to `docs/ai/` in rohit-common, so the name is tool-neutral.
-- Each app uses three folders: `docs/ai/` (agent reference), `docs/user/`
-  and `docs/designs/` (specs).
+- Each app uses the folders of `docs-index.md`: `docs/ai/`, `docs/developer/`,
+  `docs/sysadmin/`, `docs/user/` and `docs/designs/`.
 - Shared rules live only in ai-coding. The apps link to them and do not copy them.
 - Each PR has a doc-impact checkbox. The `no-docs-needed` label skips it.
 - Issue #2 links each setup guide as it is written.
