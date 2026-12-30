@@ -40,11 +40,30 @@ class CheckEnvTest(unittest.TestCase):
         env["PATH"] = str(fake) + os.pathsep + env["PATH"]
         return env
 
-    def run_check(self):
+    def run_check(self, *args, gh="false"):
         env = {k: v for k, v in os.environ.items() if k not in VALUES and k != "BENCH_PATH"}
+        env["CHECK_ENV_GH"] = gh
         return subprocess.run(
-            [sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True, env=env
+            [sys.executable, str(SCRIPT), str(self.repo), *args], capture_output=True, text=True, env=env
         )
+
+    def fake_gh(self, issues):
+        fake = Path(self.tmp.name) / "fake-gh"
+        fake.write_text("#!/bin/sh\ncat <<'END'\n%s\nEND\n" % json.dumps(issues))
+        fake.chmod(0o755)
+        return str(fake)
+
+    def test_names_the_open_issues_without_a_priority_label_and_still_passes(self):
+        gh = self.fake_gh([{"number": 4, "labels": []}, {"number": 5, "labels": [{"name": "priority:P2"}]}])
+        result = self.run_check(gh=gh)
+        self.assertEqual((result.returncode, result.stdout), (0, ""), result.stderr)
+        self.assertIn("without a priority label: #4 ", result.stderr)
+        self.assertNotIn("#5", result.stderr)
+
+    def test_no_issues_flag_and_a_missing_gh_say_nothing(self):
+        gh = self.fake_gh([{"number": 4, "labels": []}])
+        for result in (self.run_check("--no-issues", gh=gh), self.run_check(gh="/no/such/gh")):
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
 
     def assert_one_failure(self, word):
         result = self.run_check()

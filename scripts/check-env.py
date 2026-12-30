@@ -4,10 +4,13 @@
 The rule is in rules/env-check.md. The variables are in standards/env.md.
 
 Usage:
-    check-env.py [repo path]
+    check-env.py [repo path] [--no-issues]
 
 Prints one line per failure and exits 1. Prints nothing and exits 0 when
-every value matches. Python 3.8, no third-party dependencies.
+every value matches. It also names the open issues without a priority label,
+on stderr: a note, not a failure. --no-issues skips that gh call. Set
+CHECK_ENV_GH to use another gh binary (for tests). Python 3.8, no third-party
+dependencies.
 """
 
 import fnmatch
@@ -398,10 +401,33 @@ def failures(repo, allow_detached=False):
     return lines
 
 
+def unlabelled_issues(repo):
+    """Numbers of the open issues without a priority label. Empty when gh cannot tell (offline, no login)."""
+    command = [os.environ.get("CHECK_ENV_GH", "gh"), "issue", "list", "--state", "open"]
+    command += ["--limit", "500", "--json", "number,labels"]
+    try:
+        found = json.loads(run(command, repo) or "[]")
+    except ValueError:
+        return []
+    return sorted(
+        i["number"] for i in found if not any(l["name"].startswith("priority:") for l in i["labels"])
+    )
+
+
 def main(argv):
-    lines = failures(argv[1] if len(argv) > 1 else ".")
+    paths = [a for a in argv[1:] if a != "--no-issues"]
+    repo = paths[0] if paths else "."
+    lines = failures(repo)
     for line in lines:
         print(line)
+    if "--no-issues" not in argv and (Path(repo) / "ai-coding.json").is_file():
+        numbers = unlabelled_issues(repo)
+        if numbers:
+            print(
+                "note: open issues without a priority label: %s (gh issue edit <n> --add-label priority:P2)"
+                % ", ".join("#%d" % n for n in numbers),
+                file=sys.stderr,
+            )
     return 1 if lines else 0
 
 

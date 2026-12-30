@@ -256,7 +256,7 @@ def main(argv):
     for step, step_args in steps:
         for line in step(*step_args):
             print("%s: %s" % (step.__name__, line))
-    code, lines = script("check-env.py", repo)
+    code, lines = script("check-env.py", repo, "--no-issues")
     for line in lines:
         print("check-env: %s" % line)
     if code == 0:

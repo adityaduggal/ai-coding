@@ -516,7 +516,9 @@ def edit_env_failures(path, cwd):
     if root != target and root not in target.parents:
         return []
     result = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "check-env.py"), str(root)], capture_output=True, text=True
+        [sys.executable, str(ROOT / "scripts" / "check-env.py"), str(root), "--no-issues"],
+        capture_output=True,
+        text=True,
     )
     if result.returncode != 1:
         return []
