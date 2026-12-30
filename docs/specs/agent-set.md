@@ -1,6 +1,6 @@
 ---
 title: The agent set after web-lookup (#109)
-status: in-progress
+status: done
 created: 2026-12-30
 updated: 2026-12-30
 ---
@@ -179,7 +179,7 @@ One PR. The owner merges it: `standards/*` and `scripts/sync-*` are in `standard
 - [x] 6. `sync-agents.py` reports `CLAUDE_CODE_EFFORT_LEVEL`
 - [x] 8. `statusline.py` shows model and effort of the agents. Asked by the owner on 2026-12-30
 - [x] 9. Docs on the small tier: trial, `writer`, `docs/developer/agents.md`. Asked by the owner on 2026-12-30
-- [ ] 7. After the merge, in a new session: one real task for each agent. Write in `docs/developer/token-budget.md` the model, the effort and the largest prompt. Targets **(call)**: small agents start under 10,000 tokens and stay under 100,000
+- [x] 7. After the merge, in a new session: one real task for each agent. Write in `docs/developer/token-budget.md` the model, the effort and the largest prompt. Targets **(call)**: small agents start under 10,000 tokens and stay under 100,000. Result: [`token-budget.md`](../developer/token-budget.md#one-real-task-for-each-agent-109)
 
 ## Open Questions
 

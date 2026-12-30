@@ -1,6 +1,6 @@
 ---
 title: Web lookup agent on Haiku
-status: in-progress
+status: done
 created: 2026-12-30
 updated: 2026-12-30
 ---
@@ -40,7 +40,7 @@ Existing tools for the count:
 - [x] `standards/agents.yml` and `sync-agents.py`, with tests
 - [x] Guard rule and hook matcher, with tests
 - [x] `scripts/model-usage.py`, with tests, and the baseline
-- [ ] After the merge: `python3 scripts/sync-settings.py`, then a new session
+- [x] After the merge: `python3 scripts/sync-settings.py`, then a new session
 
 ## Open Questions
 
