@@ -60,7 +60,9 @@ It merges only when all of these are true:
 - an approved issue covers each issue of the pull request: itself, or for an epic the issues of its checklist
 - CI is green on the exact commit that it merges
 - no changed file is in `standards/autonomous.json` or at the root of the repo. Those files hold the rules or run in every repo at session start, so you merge them, unless the approved issue names them in `Owner files:`
-- `scripts/loop-usage.py` says that the Claude limits have room
+
+The Claude limits do not stop a merge, because a merge uses almost none. They stop only
+the start of the next session.
 
 Exit codes: 0 done, 1 refused with the reason, 2 error. After a merge it comments on
 the issues, and you get a Telegram message. It ticks no box, because an edit cancels your

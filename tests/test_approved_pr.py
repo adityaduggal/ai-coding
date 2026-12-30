@@ -87,7 +87,7 @@ class Case(unittest.TestCase):
         self.after, self.left = [], []
         for target, name, value in (
             (approved_pr.approval, "gh", self.github),
-            (approved_pr, "usage_problem", lambda: self.usage),
+            (approved_pr.loop_next, "usage_problem", lambda: self.usage),
             (approved_pr, "clean_up", lambda pr: self.after.append("clean up") or self.left),
             (approved_pr.loop_next, "record_merge", lambda number: self.after.append("merged %d" % number)),
             (approved_pr.loop_next, "main", lambda argv: self.after.append("next %s" % argv[0])),
@@ -199,9 +199,12 @@ class MergeTest(Case):
         self.github.pr["statusCheckRollup"][0]["conclusion"] = "FAILURE"
         self.assert_refused("CI")
 
-    def test_the_limits_are_checked(self):
-        self.usage = "start: no (weekly)"
-        self.assert_refused("weekly")
+    def test_the_claude_limits_do_not_stop_a_merge(self):
+        # The work of the merging session moves the 5-hour use itself (#223).
+        self.usage = "start: no (owner is active)"
+        code, text = self.run_script("merge", "50")
+        self.assertEqual(code, 0, text)
+        self.assertIn("pr merge", self.github.verbs())
 
     def test_a_failed_merge_makes_the_pr_a_draft_again(self):
         self.github.merge_fails = True

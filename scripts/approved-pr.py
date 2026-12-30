@@ -11,8 +11,9 @@ only while ai-coding.json on master has "autonomous": true.
 
 Both need an approved issue (scripts/loop-approval.py) that covers every issue of the
 branch and its commits: itself, and for an epic its checklist. A merge also needs: a green
-CI on the exact commit, no file of standards/autonomous.json that the line `Owner files:`
-of the issue does not allow, and room in the Claude limits (scripts/loop-usage.py).
+CI on the exact commit, and no file of standards/autonomous.json that the line `Owner files:`
+of the issue does not allow. The Claude limits do not stop a merge: scripts/loop-next.py
+checks them before it starts the next session.
 
 After a merge it comments on the issues. It ticks no box: a change of the text cancels the
 approval. Then it removes the worktree and the local branch of the pull request when that
@@ -49,7 +50,6 @@ def load(name):
 guard = load("guard")
 loop_next = load("loop-next")
 worktree_check = load("worktree-check")
-usage_problem = loop_next.usage_problem
 
 SLUG = "%s/%s" % (approval.OWNER, approval.REPO)
 BASE = "master"
@@ -169,9 +169,6 @@ def merge_pr(number, check_only):
     issues = approved_issues(numbers)
     issue = issues[0]
     refuse_owner_files(pr, {path for each in issues for path in autonomy.allowed_files(each["body"])})
-    limits = usage_problem()  # last, because it makes a small Claude call
-    if limits:
-        raise Refused("the Claude limits: %s" % limits)
     if check_only:
         print("may merge: PR #%d for #%d" % (number, issue["number"]))
         return
