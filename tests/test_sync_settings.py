@@ -79,6 +79,12 @@ class CliTest(unittest.TestCase):
         self.settings.write_text(json.dumps({**data, "enabledPlugins": {"caveman@caveman": False}}))
         self.assertEqual(self.run_script("--global", "--check").returncode, 1)
 
+    def test_every_layer_enables_caveman(self):
+        # A repo file overrides the user file, so each layer must set it (#105).
+        data = json.loads((ROOT / "standards" / "claude-settings.json").read_text())
+        for name, layer in data["layers"].items():
+            self.assertIs(layer.get("enabledPlugins", {}).get("caveman@caveman"), True, name)
+
     def test_repo_without_type_settings_is_left_alone(self):
         repo = Path(self.tmp.name) / "repo"
         repo.mkdir()
@@ -125,7 +131,7 @@ class FrappeAppLayerTest(unittest.TestCase):
         result = subprocess.run([sys.executable, str(SCRIPT), str(self.repo)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout)
         data = json.loads((self.repo / ".claude" / "settings.json").read_text())
-        self.assertEqual(data["enabledPlugins"], {"x@y": True})
+        self.assertEqual(data["enabledPlugins"], {"x@y": True, "caveman@caveman": True})
         self.assertIn("Bash(git commit *)", data["permissions"]["allow"])
         self.assertIn("Bash(bench * migrate*)", data["permissions"]["deny"])
 

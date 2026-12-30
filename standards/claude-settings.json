@@ -241,6 +241,7 @@
 			"worktree": {"baseRef": "head"}
 		},
 		"tooling": {
+			"enabledPlugins": {"caveman@caveman": true},
 			"hooks": {
 				"UserPromptSubmit": [
 					{
@@ -250,6 +251,7 @@
 			}
 		},
 		"home-assistant": {
+			"enabledPlugins": {"caveman@caveman": true},
 			"hooks": {
 				"UserPromptSubmit": [
 					{
@@ -352,6 +354,7 @@
 			}
 		},
 		"frappe-app": {
+			"enabledPlugins": {"caveman@caveman": true},
 			"hooks": {
 				"UserPromptSubmit": [
 					{
