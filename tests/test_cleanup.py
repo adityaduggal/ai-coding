@@ -29,12 +29,17 @@ class SweepTest(unittest.TestCase):
         self.git("worktree", "add", "-q", "-b", "feat/1-x", str(self.tree))
         self.head = self.git("rev-parse", "HEAD")
         gh = self.dir / "gh"
-        prs = json.dumps([{"state": "MERGED", "headRefName": "feat/1-x", "headRefOid": self.head}])
-        gh.write_text("#!/bin/sh\necho '%s'\n" % prs)
-        gh.chmod(0o755)
+        self.merged(self.head)
         names = mock.patch.dict(os.environ, GH_REPO="o/r", WORKTREE_CHECK_GH=str(gh))
         names.start()
         self.addCleanup(names.stop)
+
+    def merged(self, head):
+        """gh reports a merged pull request at head."""
+        gh = self.dir / "gh"
+        prs = json.dumps([{"state": "MERGED", "headRefName": "feat/1-x", "headRefOid": head}])
+        gh.write_text("#!/bin/sh\necho '%s'\n" % prs)
+        gh.chmod(0o755)
 
     def git(self, *args, cwd=None):
         command = ["git", "-C", str(cwd or self.repo), *args]
@@ -62,6 +67,39 @@ class SweepTest(unittest.TestCase):
         self.git("worktree", "lock", str(self.tree))
         self.assertIn("locked", self.sweep()[0])
         self.assertTrue(self.tree.is_dir())
+
+    def settings(self, keys, tracked):
+        """A worktree with an ignored .claude/settings.local.json. With tracked, git lists the
+        file itself, else the .claude/ directory."""
+        claude = self.tree / ".claude"
+        claude.mkdir()
+        if tracked:
+            (claude / "settings.json").write_text("{}")
+            self.git("add", ".claude/settings.json", cwd=self.tree)
+            self.commit("settings", cwd=self.tree)
+        (self.repo / ".git" / "info" / "exclude").write_text("/.claude/settings.local.json\n")
+        (claude / "settings.local.json").write_text(json.dumps({key: {} for key in keys}))
+        head = self.git("rev-parse", "HEAD", cwd=self.tree)
+        self.merged(head)
+        pr = {"headRefName": "feat/1-x", "headRefOid": head}
+        with contextlib.redirect_stdout(io.StringIO()):
+            return cleanup.run(pr, self.repo, cleanup.load_check(), base=False)
+
+    def test_local_settings_that_the_sync_writes_do_not_keep_a_worktree(self):
+        for tracked in (True, False):
+            with self.subTest(tracked=tracked):
+                self.assertEqual(self.settings(["enabledPlugins", "skillOverrides"], tracked), [])
+                self.assertFalse(self.tree.exists())
+                self.doCleanups()
+                self.setUp()
+
+    def test_local_settings_with_another_key_keep_the_worktree(self):
+        for tracked in (True, False):
+            with self.subTest(tracked=tracked):
+                self.assertIn("ignored files", self.settings(["permissions"], tracked)[0])
+                self.assertTrue(self.tree.is_dir())
+                self.doCleanups()
+                self.setUp()
 
     def test_the_long_lived_head_of_a_release_stays(self):
         self.git("branch", "version-15-hotfix")

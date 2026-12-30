@@ -17,6 +17,9 @@ import remotes
 LONG_LIVED = re.compile(r"^(master|main|version-\d+(-hotfix)?)$")
 # Ignored files that a tool or the session start writes again.
 REBUILT = re.compile(r"(^|/)(__pycache__|\.pytest_cache|\.ruff_cache|\.claude)/$")
+# The keys that sync-skills.py writes. Another key, such as an approved permission, is the user's.
+SYNCED_KEYS = {"enabledPlugins", "skillOverrides"}
+LOCAL_SETTINGS = "settings.local.json"
 
 
 class Skipped(Exception):
@@ -71,6 +74,26 @@ def worktrees(repo):
     return found
 
 
+def rebuilt(worktree, ignored):
+    """True when the ignored path holds nothing that is lost with the worktree."""
+    path = Path(worktree) / ignored
+    if path.name == LOCAL_SETTINGS and path.parent.name == ".claude":
+        return only_synced_keys(path)
+    if not REBUILT.search(ignored):
+        return False
+    return path.name != ".claude" or only_synced_keys(path / LOCAL_SETTINGS)
+
+
+def only_synced_keys(path):
+    try:
+        settings = json.loads(path.read_text())
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError):
+        return False
+    return isinstance(settings, dict) and set(settings) <= SYNCED_KEYS
+
+
 def remove_worktree(pr, repo, check):
     branch = pr["headRefName"]
     if LONG_LIVED.match(branch):
@@ -88,7 +111,7 @@ def remove_worktree(pr, repo, check):
         if problems:
             raise Skipped("the worktree %s stays: %s" % (path, "; ".join(problems)))
         ignored = git(path, "status", "--porcelain", "--ignored").splitlines()
-        private = [line[3:] for line in ignored if line[:2] == "!!" and not REBUILT.search(line[3:])]
+        private = [line[3:] for line in ignored if line[:2] == "!!" and not rebuilt(path, line[3:])]
         if private:  # git worktree remove deletes ignored files without a question
             raise Skipped("the worktree %s stays, it holds ignored files: %s" % (path, ", ".join(private)))
         git(repo, "worktree", "remove", path)

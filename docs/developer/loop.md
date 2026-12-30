@@ -74,7 +74,7 @@ Exit codes: 0 done, 1 refused with the reason, 2 error. After a merge it comment
 the issues, and you get a Telegram message. It ticks no box, because an edit cancels your
 approval. Then it cleans up on this machine:
 
-- the worktree of that pull request, only when `worktree-check.py` says "safe to remove" and it holds no ignored file such as `.env`. So the agent leaves the worktree first
+- the worktree of that pull request, only when `worktree-check.py` says "safe to remove" and it holds no ignored file such as `.env`. A `.claude/settings.local.json` with only the keys `enabledPlugins` and `skillOverrides` does not count. So the agent leaves the worktree first
 - the local branch, only when it is at the commit that was merged
 - `master` in the main checkout, only with a fast-forward
 
