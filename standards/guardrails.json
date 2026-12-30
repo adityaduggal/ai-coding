@@ -36,13 +36,37 @@
 			},
 			{
 				"id": "owner-approves",
-				"match": "\\b(gh|curl)(\\.exe)?\\s",
+				"match": "\\b(gh|curl|git|wget|http|https|xh|node|ruby|perl|python[\\d.]*)(\\.exe)?\\s|gh[/\\\\]+hosts\\.yml",
 				"check": "owner-label",
 				"action": "deny",
-				"message": "Only the owner adds the label approved, on the GitHub website. Do not look for another way. Give the owner these steps: open the issue, read it, open Labels on the right side, choose approved. If the label is there already, remove it and add it again (docs/developer/loop.md). If this command adds another label, write its name out: the guard cannot read a variable or a missing file.",
+				"message": "Only the owner adds the label approved, on the GitHub website. The guard also denies the ways around this: a gh alias, and reading the GitHub token. Do not look for another way. Give the owner these steps: open the issue, read it, open Labels on the right side, choose approved. If the label is there already, remove it and add it again (docs/developer/loop.md). If this command adds another label, write its name out: the guard cannot read a variable or a missing file.",
 				"tests": {
 					"match": ["gh issue edit 5 --add-label approved", "xargs gh issue edit --add-label approved", "curl https://api.github.com/x"],
-					"allow": ["git status", "grep approved docs"]
+					"allow": ["ls -la", "grep approved docs"]
+				}
+			},
+			{
+				"id": "owner-approves-mcp",
+				"tool": "mcp",
+				"name": "^mcp__.*[Gg]it[Hh]ub.*__.*(label|issue|pull_request)",
+				"check": "approved-label",
+				"action": "deny",
+				"message": "Only the owner adds the label approved, on the GitHub website (docs/developer/loop.md).",
+				"tests": {
+					"deny": ["mcp__github__add_issue_labels", "mcp__GitHub__issue_write", "mcp__github__update_pull_request"],
+					"allow": ["mcp__github__get_file_contents", "mcp__ha-mcp__ha_config_set_label"]
+				}
+			},
+			{
+				"id": "owner-approves-browser",
+				"tool": "mcp",
+				"name": "^mcp__.*__(navigate|preview_start|tabs_create\\w*)$",
+				"check": "github-page",
+				"action": "deny",
+				"message": "An agent opens no GitHub page in a browser: there it could click the label approved. Use gh to read (docs/developer/loop.md).",
+				"tests": {
+					"deny": ["mcp__claude-in-chrome__navigate", "mcp__Claude_Browser__preview_start", "mcp__claude-in-chrome__tabs_create_mcp"],
+					"allow": ["mcp__claude-in-chrome__read_page", "mcp__ha-mcp__ha_get_state"]
 				}
 			},
 			{

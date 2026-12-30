@@ -54,7 +54,7 @@ Only in a repo whose `ai-coding.json` on the base branch has `"autonomous": true
 
 **More approvals.** At the start of the work, and when the list is empty, the agent asks the owner to approve more issues. It names up to 3 candidates, each with its open decisions and a recommendation for each. It does not wait for the answer.
 
-An agent never adds the label `approved`, in any way. It gives the owner the steps in `docs/developer/loop.md`. It also leaves the text and title of an approved issue alone, so it ticks no box: a change cancels the approval.
+An agent never adds the label `approved`, in any way. The guard blocks each way that it can see (`docs/developer/loop.md`). It gives the owner the steps in `docs/developer/loop.md`. It also leaves the text and title of an approved issue alone, so it ticks no box: a change cancels the approval.
 
 ## What enforces it
 

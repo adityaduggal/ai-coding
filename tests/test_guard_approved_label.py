@@ -28,6 +28,20 @@ class ApprovedLabelTest(unittest.TestCase):
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         return "owner-approves" in done.stdout
 
+    def test_github_and_browser_tools(self):
+        for tool, tool_input, denied in (
+            ("mcp__github__add_issue_labels", {"labels": ["approved"]}, True),
+            ("mcp__github__add_issue_labels", {"labels": ["area:git"]}, False),
+            ("mcp__claude-in-chrome__navigate", {"url": "https://github.com/o/r/issues/5"}, True),
+            ("mcp__claude-in-chrome__navigate", {"url": "https://docs.github.io/x"}, False),
+        ):
+            with self.subTest(tool=tool, tool_input=tool_input):
+                event = {"tool_name": tool, "tool_input": tool_input, "cwd": self.tmp.name}
+                done = subprocess.run(
+                    [sys.executable, str(SCRIPT)], input=json.dumps(event), capture_output=True, text=True
+                )
+                self.assertEqual("owner-approves" in done.stdout, denied, done.stdout + done.stderr)
+
     def assert_denied(self, *commands):
         for command in commands:
             with self.subTest(command):
@@ -93,6 +107,42 @@ class ApprovedLabelTest(unittest.TestCase):
             "curl %s --data @missing.json" % url,
         )
         self.assert_allowed("curl %s" % url, "curl -d approved https://example.com/labels")
+
+    def test_a_repo_flag_after_the_command_does_not_hide_the_label(self):
+        self.assert_denied(
+            "gh issue -R o/r edit 5 --add-label approved",
+            "gh issue --repo=o/r edit 5 --add-label approved",
+        )
+
+    def test_a_rename_of_a_label_is_denied(self):
+        self.assert_denied(
+            "gh label edit area:agents --name approved",
+            "gh api -X PATCH repos/o/r/labels/area:agents -f new_name=approved",
+        )
+        self.assert_allowed("gh label edit old --name new")
+
+    def test_an_alias_and_the_token_are_denied(self):
+        self.assert_denied(
+            "gh alias set x 'issue edit --add-label approved'",
+            "gh alias set x 'api -X POST'",
+            "gh alias import a.yml",
+            "gh auth token",
+            "gh auth status --show-token",
+            "cat ~/.config/gh/hosts.yml",
+            "git credential fill",
+        )
+        self.assert_allowed("gh alias set co 'repo clone'", "gh auth status", "git status")
+
+    def test_other_clients_and_inline_code_are_denied(self):
+        url = "https://api.github.com/" + LABELS
+        self.assert_denied(
+            'curl $URL -d \'{"labels":["approved"]}\'',
+            "wget --post-data approved %s" % url,
+            "http POST %s labels:='[\"approved\"]'" % url,
+            "python3 -c 'import os; os.system(\"gh issue edit 5 --add-label approved\")'",
+            'node -e \'fetch("%s", {body: "approved"})\'' % url,
+        )
+        self.assert_allowed("python3 scripts/approved-pr.py merge 5", "python3 scripts/loop-approval.py")
 
     def test_reading_removing_and_other_labels_are_allowed(self):
         self.assert_allowed(
