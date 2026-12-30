@@ -36,6 +36,7 @@ import runstats  # noqa: E402
 # Minutes after the start of the wait (rules of #224). At most 7 reminders.
 SLOTS = (2, 12, 22, 32, 42, 52, 62)
 TICK = 30
+MAX_TRIES = 5  # for "work done" when Telegram does not take it
 NIGHT = (22, 8)  # local hours
 ENDED = "your next message"
 PERMISSION = "a permission"
@@ -216,8 +217,9 @@ def tick():
     waits = read_waits()
     for path, wait in waits:
         if wait["done"] and not wait["told"]:  # at once, day and night
-            send(message("done", [wait], extra=summary(wait)))
-            wait["told"] = True
+            wait["tries"] = wait.get("tries", 0) + 1
+            sent = send(message("done", [wait], extra=summary(wait)))
+            wait["told"] = sent or wait["tries"] >= MAX_TRIES
             update(path, wait)
     if any(due_at(wait) <= now for _, wait in waits):
         remind(now, waits)
@@ -266,7 +268,7 @@ def remind(now, waits):
         send(message(kind, alive, lead["sent"]))
     for path, wait in due:
         if wait["sent"] == 0:
-            align(wait, [other for other in alive if other["sent"]])
+            align(wait, [other for other in alive if 0 < other["sent"] < len(SLOTS)])
         advance(path, wait)
 
 
@@ -296,8 +298,10 @@ def update(path, wait):
 
 
 def send(text):
-    if not notify.send(text):
-        log("no message: Telegram did not take it")
+    if notify.send(text):
+        return True
+    log("no message: Telegram did not take it")
+    return False
 
 
 def sessions():
@@ -315,9 +319,9 @@ def still_waits(wait, rows):
         background = wait["job"] and row.get("id") == wait["job"]
         if row.get("status"):  # its process runs. After /clear the row has a new session id
             if row.get("sessionId") == wait["session"]:
-                # "blocked": it needs the owner, also while a background shell keeps it busy.
+                # A background shell keeps a session busy that is "done" or "blocked".
                 states = ("waiting", "idle") if ended else ("waiting",)
-                return row["status"] in states or (ended and row.get("state") == "blocked")
+                return row["status"] in states or (ended and row.get("state") in ("done", "blocked"))
         elif background:  # a background session at rest
             return row.get("state") in (("done", "blocked") if ended else ("blocked",))
     return False

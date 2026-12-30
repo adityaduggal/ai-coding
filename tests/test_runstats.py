@@ -33,6 +33,17 @@ class RunStatsTest(unittest.TestCase):
         self.assertEqual(runstats.run_times(rows), (42 * 60, 22 * 60, 12 * 60))
         self.assertIsNone(runstats.run_times([row(1)]))
 
+    def test_the_time_at_an_open_question_is_not_work(self):
+        call = {"type": "tool_use", "id": "q", "name": "AskUserQuestion"}
+        reply = {"type": "tool_result", "tool_use_id": "q"}
+        rows = [
+            owner(0),
+            row(5, message={"content": [call]}),
+            row(50, "user", message={"content": [reply]}),
+            row(51),
+        ]
+        self.assertEqual(runstats.run_times(rows), (51 * 60, 6 * 60, 60))
+
     def test_the_lines_of_the_message(self):
         self.write(self.transcript, [owner(0), row(59)])
         folder = self.transcript.with_suffix("") / "subagents"

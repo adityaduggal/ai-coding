@@ -40,7 +40,7 @@ class Case(unittest.TestCase):
         self.branch = "feat/12-one"
         self.addCleanup(wait_alert.time.tzset)  # runs after the old TZ is back
         self.patch(mock.patch.dict(os.environ, HOME=str(self.home), TZ="Asia/Kolkata", CLAUDE_JOB_DIR=""))
-        self.limits, self.processes = None, []
+        self.limits, self.processes, self.failures = None, [], 0
         self.patch(mock.patch.object(wait_alert.runstats, "read_limits", lambda: self.limits))
         self.patch(mock.patch.object(wait_alert, "start", self.processes.append))
         wait_alert.time.tzset()
@@ -61,6 +61,9 @@ class Case(unittest.TestCase):
         self.now += seconds
 
     def send(self, text):
+        if self.failures:
+            self.failures -= 1
+            return False
         self.sent.append((round((self.now - self.start) / 60), text))
         return True
 
@@ -121,6 +124,28 @@ class ReminderTest(Case):
         self.stop("result: ok")
         self.watch()
         self.assertIn("5-hour limit 31% (+6), week 12% (+1)", self.sent[0][1])
+
+    def test_a_failed_work_done_is_sent_again(self):
+        self.failures = 2
+        self.stop("result: ok")
+        self.watch()
+        self.assertEqual(self.texts().count("Work done"), 1)
+        self.assertEqual(self.minutes()[0], 1)
+
+    def test_a_new_wait_next_to_a_last_reminder(self):
+        self.stop(session="a")
+        with mock.patch.object(wait_alert.time, "sleep", self.sleep):
+            path = wait_alert.wait_file("a")
+            wait = wait_alert.read_wait(path)
+            self.now = self.start + 62 * 60
+            wait_alert.save(path, dict(wait, sent=6))
+            wait_alert.save(wait_alert.wait_file("b"), dict(wait, session="b", since=self.now - 120))
+            self.rows = {"status": "idle"}
+            with mock.patch.object(
+                wait_alert, "sessions", lambda: [{"status": "idle", "sessionId": s} for s in "ab"]
+            ):
+                wait_alert.tick()
+        self.assertEqual([each["sent"] for _, each in wait_alert.read_waits()], [1])
 
     def test_a_plain_answer_is_only_reminded(self):
         self.stop()
@@ -225,8 +250,9 @@ class ReminderTest(Case):
         # The owner ran /clear in it: the old wait is over.
         self.assertFalse(wait_alert.still_waits(wait, [dict(row, state="done", status="idle")]))
         # It needs the owner while a background shell keeps it busy.
-        busy = dict(row, sessionId="new-id", status="busy", state="blocked")
-        self.assertTrue(wait_alert.still_waits(wait, [busy]))
+        for state in ("blocked", "done"):
+            busy = dict(row, sessionId="new-id", status="busy", state=state)
+            self.assertTrue(wait_alert.still_waits(wait, [busy]), state)
 
 
 class HookTest(Case):

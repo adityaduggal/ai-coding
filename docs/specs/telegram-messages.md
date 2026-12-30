@@ -46,7 +46,7 @@ No message holds code, a command, a question text or an answer text (#215).
   "Merged" from `after-merge.py`.
 - "Work done" also has: total time, time that the AI worked, time since the last message
   of the owner, each agent with its time, and the use of the 5-hour and weekly limits.
-  `(+N)` is the growth since the first message of the session, of all sessions together.
+  An open question or plan is not work time. A wait for a permission is. `(+N)` is the growth since the first message of the session, of all sessions together.
   Each session makes 2 small Claude calls for this.
 - Then at 2, 12, 22, 32, 42, 52 and 62 minutes. The last one says so.
 - None from 22:00 to 08:00 local time.

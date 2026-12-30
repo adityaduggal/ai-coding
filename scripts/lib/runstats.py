@@ -13,6 +13,7 @@ import claude_login
 import usage
 
 SCRIPTS = Path(__file__).resolve().parent.parent
+ASKS = ("AskUserQuestion", "ExitPlanMode")
 
 
 def facts(transcript, start_limits, now_limits):
@@ -36,20 +37,41 @@ def run_times(rows):
     """(total, AI at work, AI since the last message of the owner) in seconds, or None."""
     first = start = answer = None
     worked = 0
+    asked = {}  # tool call id: when the AI asked the owner
     for row in rows:
         at = stamp(row)
         if at is None:
             continue
-        if from_owner(row):
+        replied = [asked.pop(part) for part in results(row) if part in asked]
+        if replied and start is not None:  # the owner answered: the wait was not work
+            worked += replied[0] - start
+            start = answer = at
+        elif from_owner(row):
             if answer is not None:
                 worked += answer - start
             first = at if first is None else first
             start, answer = at, None
         elif row.get("type") == "assistant" and start is not None:
             answer = at
+            asked.update({call: at for call in questions(row)})
     if answer is None:
         return None
     return answer - first, worked + answer - start, answer - start
+
+
+def parts(row, kind):
+    content = (row.get("message") or {}).get("content")
+    found = content if isinstance(content, list) else []
+    return [part for part in found if isinstance(part, dict) and part.get("type") == kind]
+
+
+def questions(row):
+    """The ids of the calls that wait for the owner."""
+    return [part["id"] for part in parts(row, "tool_use") if part.get("name") in ASKS]
+
+
+def results(row):
+    return [part.get("tool_use_id") for part in parts(row, "tool_result")]
 
 
 def from_owner(row):
