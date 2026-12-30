@@ -38,6 +38,12 @@ line, links to the issue and the pull request, local time. Telegram gets it as H
 | 🔀 | merged |
 | ⚠️ | stopped or refused |
 
+The `💬 Session:` line has the session name, from the field `name` of
+`claude agents --json --all`. It is read when the message is sent, so that a rename shows.
+The row is found by job ID first, because `/clear` changes the session ID, then by session ID.
+Without a name, or when the command fails, the line has the short ID (#233). A name can
+describe the work, and it goes to Telegram.
+
 No message holds code, a command, a question text or an answer text (#215).
 
 ### Reminders

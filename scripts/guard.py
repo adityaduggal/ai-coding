@@ -87,6 +87,10 @@ def is_write_redirect(token):
     return bool(token) and set(token) <= set("<>&|") and ">" in token
 
 
+# a backslash at the end of a line joins it with the next one; "\\" at the end does not
+CONTINUATION = re.compile(r"(?<!\\)((?:\\\\)*)\\\n")
+
+
 def parse(command, keep_env=False):
     """Return (segment, redirect targets) for each simple command, prefixes removed.
 
@@ -95,7 +99,8 @@ def parse(command, keep_env=False):
     `SKIP=ruff git commit`.
     """
     result, current, targets, state = [], [], [], None
-    for token in tokens(strip_heredocs(command)) + [";"]:
+    text = CONTINUATION.sub(r"\1", strip_heredocs(command))
+    for token in tokens(text) + [";"]:
         if state == "write":
             targets.append(token)
             state = None
@@ -302,7 +307,48 @@ def check_hook_installed(seg, cwd):
         return False
 
 
+# flags of `gh issue create` whose next token is their value
+GH_ISSUE_VALUE_FLAGS = {
+    "-R",
+    "--repo",
+    "-t",
+    "--title",
+    "-b",
+    "--body",
+    "-F",
+    "--body-file",
+    "-a",
+    "--assignee",
+}
+GH_ISSUE_VALUE_FLAGS |= {"-m", "--milestone", "-p", "--project", "-T", "--template", "--recover"}
+
+
+def check_issue_priority(seg, cwd):
+    """Fire on `gh issue create` without a priority label. Only the values of -l and --label count."""
+    words, labels, helped = [], [], False
+    rest = iter(seg[1:])
+    for token in rest:
+        if token in ("-l", "--label"):
+            labels.append(next(rest, ""))
+        elif token.startswith("--label="):
+            labels.append(token[len("--label=") :])
+        elif token.startswith("-l"):
+            labels.append(token[2:].lstrip("="))
+        elif token in GH_ISSUE_VALUE_FLAGS:
+            next(rest, "")
+        elif token in ("-h", "--help"):
+            helped = True
+        elif not token.startswith("-"):
+            words.append(token)
+    if helped or words[:1] != ["issue"] or words[1:2] not in (["create"], ["new"]):
+        return False
+    return not any(
+        re.fullmatch(r"priority:P[0-3]", name.strip()) for value in labels for name in value.split(",")
+    )
+
+
 CHECKS = {
+    "issue-priority": check_issue_priority,
     "owner-label": ownerlabel.adds_approved,
     "skip-hooks": check_skip_hooks,
     "hook-installed": check_hook_installed,
@@ -516,7 +562,9 @@ def edit_env_failures(path, cwd):
     if root != target and root not in target.parents:
         return []
     result = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "check-env.py"), str(root)], capture_output=True, text=True
+        [sys.executable, str(ROOT / "scripts" / "check-env.py"), str(root), "--no-issues"],
+        capture_output=True,
+        text=True,
     )
     if result.returncode != 1:
         return []

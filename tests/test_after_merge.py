@@ -16,6 +16,12 @@ if args[:1] == ["extension"]:
 	ext = os.path.join(os.environ["FAKE_GH_DIR"], "ext")
 	sys.stdout.write(open(ext).read() if os.path.exists(ext) else "")
 	sys.exit(0)
+if args[:2] == ["issue", "list"]:
+	found = os.path.join(os.environ["FAKE_GH_DIR"], "list.json")
+	if not os.path.exists(found):
+		sys.exit(1)
+	sys.stdout.write(open(found).read())
+	sys.exit(0)
 kind, number = args[0], args[2]
 if args[:2] == ["pr", "list"]:
 	prs = os.path.join(os.environ["FAKE_GH_DIR"], "prs.json")
@@ -154,6 +160,25 @@ class AfterMergeTest(unittest.TestCase):
         self.assertIn("tick", text)
         self.assertIn("epic", text.lower())
         self.assertIn("/clear", lines[-1])
+
+    def test_suggests_the_next_issues_and_the_session_command(self):
+        found = [
+            issue(30, "Write env.md", labels=["priority:P2"]),
+            issue(83, "Add session rules", labels=["priority:P0"]),
+            issue(91, "Later: x", labels=["priority:P0"]),
+            issue(92, "After the rules", labels=["priority:P1"], body="Depends on #83"),
+        ]
+        (self.dir / "list.json").write_text(json.dumps(found))
+        out = self.run_script("84").stdout
+        self.assertIn('claude "work on o/r#92"', out)
+        self.assertIn("#30 priority:P2", out)
+        self.assertNotIn("#83 priority", out)
+        self.assertIn("/clear", out.strip().splitlines()[-1])
+
+    def test_a_failed_issue_list_says_so_and_exits_0(self):
+        result = self.run_script("84")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("next-issue.py", result.stdout)
 
     def test_reminds_about_telegram_until_the_file_exists(self):
         out = self.run_script("84").stdout

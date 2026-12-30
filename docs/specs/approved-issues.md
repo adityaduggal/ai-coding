@@ -55,6 +55,7 @@ mode 600. It needs a terminal, so an agent cannot run it.
 
 1. Removes the worktree of that branch, only when `worktree-check.py` finds no problem
    and it holds no ignored file except caches and `.claude/`.
+   A `.claude/settings.local.json` with another key than `enabledPlugins` and `skillOverrides` keeps the worktree.
 2. Deletes that local branch, only when it is at the merged commit.
 3. Updates `master` in the main checkout with a fast-forward, only when that checkout is on
    `master`.

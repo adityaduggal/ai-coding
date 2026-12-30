@@ -93,6 +93,55 @@ class RepoTest(unittest.TestCase):
         for command in ("gh pr view 5", "gh pr list"):
             self.assertEqual(run("--check", command, "--cwd", str(self.plain)).returncode, 0, command)
 
+    def test_an_issue_is_always_created_with_a_priority_label(self):
+        for command in (
+            "gh issue create --title t --body b",
+            "gh issue new --title t",
+            "gh issue create --title t --body 'priority:P1 is in the text only'",
+            "gh issue create --label type:bug",
+        ):
+            self.assertEqual(run("--check", command, "--cwd", str(self.plain)).returncode, 2, command)
+        for command in (
+            "gh issue create --title t --label priority:P2",
+            "gh issue create -t t -l type:bug -l priority:P0",
+            "gh issue create -t t --label=priority:P1",
+            "gh issue create -t t --label 'good first issue,priority:P3'",
+            "gh issue list",
+        ):
+            self.assertEqual(run("--check", command, "--cwd", str(self.plain)).returncode, 0, command)
+
+    def check_codes(self, code, commands):
+        for command in commands:
+            self.assertEqual(run("--check", command, "--cwd", str(self.plain)).returncode, code, command)
+
+    def test_a_label_after_a_multi_line_body_counts(self):
+        self.check_codes(
+            0,
+            (
+                'gh issue create --title t --body "one\ntwo" --label priority:P2',
+                "gh issue create --title t --body \"$(cat <<'EOF'\none\ntwo\nEOF\n)\" --label priority:P2",
+            ),
+        )
+
+    def test_a_label_after_a_line_continuation_counts(self):
+        self.check_codes(0, ("gh issue create --title t \\\n  --label priority:P2",))
+
+    def test_repo_option_before_the_subcommand_is_checked(self):
+        self.check_codes(2, ("gh -R o/r issue create -t t", "gh issue -R o/r create -t t"))
+        self.check_codes(0, ("gh -R o/r issue create -t t -l priority:P2",))
+
+    def test_label_text_in_title_or_body_is_not_a_label(self):
+        self.check_codes(
+            2,
+            (
+                "gh issue create --title 'x --label priority:P1'",
+                "gh issue create -t t --body 'add -l priority:P1'",
+                "gh issue create --title --label=priority:P1",
+                "gh issue create -t t --body-file -lpriority:P1",
+            ),
+        )
+        self.check_codes(0, ("gh issue create --help",))
+
     def test_creating_a_draft_pr_asks_the_follow_up_question_first(self):
         for command in (
             "gh pr create --draft --title x",
@@ -138,7 +187,13 @@ class RepoTest(unittest.TestCase):
             run("--check", "gh pr comment 5 --body-file body.md", "--cwd", str(self.plain)).returncode, 2
         )
         self.assertEqual(
-            run("--check", "gh issue create --title t --body clean", "--cwd", str(self.plain)).returncode, 0
+            run(
+                "--check",
+                "gh issue create --title t --label priority:P2 --body clean",
+                "--cwd",
+                str(self.plain),
+            ).returncode,
+            0,
         )
 
     def test_hook_output_format(self):
@@ -232,7 +287,7 @@ class TempWriteOnProtectedBranchTest(unittest.TestCase):
 
     def test_variable_that_points_to_temp_is_allowed(self):
         for command in (
-            'o=$(mktemp); echo x > "$o" && gh issue create --title t --body-file "$o"',
+            'o=$(mktemp); echo x > "$o" && gh issue create --title t --label priority:P2 --body-file "$o"',
             'o=/tmp/body.md; echo x > "$o"',
             'o="$TMPDIR/body.md" && echo x >> "${o}"',
             'echo x > "$TMPDIR/body.md"',

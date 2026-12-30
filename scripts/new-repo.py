@@ -259,7 +259,7 @@ class NewRepo:
             % self.base
         )
         print(
-            'gh issue create --repo %s --title "chore: first issue" --body "Branch <type>/<issue#>-<slug> from %s."'
+            'gh issue create --repo %s --label priority:P2 --title "chore: first issue" --body "Branch <type>/<issue#>-<slug> from %s."'
             % (self.slug, self.base)
         )
         return 0

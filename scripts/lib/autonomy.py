@@ -11,6 +11,7 @@ from pathlib import Path
 import approval
 
 STANDARD = Path(__file__).resolve().parent.parent.parent / "standards" / "autonomous.json"
+DEPENDS = re.compile(r"^(?:depends on|blocked by)\b:?(.*)$", re.I | re.M)
 # Each must have at least one green check, so a workflow that did not start stops the merge.
 WORKFLOWS = ("CI", "Commit format", "Security", "pre-commit")
 # It only opens a pull request, and fails when the repo setting does not allow that.
@@ -67,6 +68,12 @@ def visible(body):
     """The text without HTML comments and code blocks. One without an end hides the rest."""
     body = re.sub(r"<!--.*?(-->|\Z)", "", body, flags=re.S)
     return re.sub(r"^ {0,3}(```+|~~~+).*?(^ {0,3}\1|\Z)", "", body, flags=re.S | re.M)
+
+
+def depends_on(body):
+    """The issue numbers of the lines `Depends on: #N` and `Blocked by: #N`."""
+    text = " ".join(DEPENDS.findall(visible(body)))
+    return {int(n) for n in re.findall(r"#(\d+)", text)}
 
 
 def owner_files(files, allowed=()):

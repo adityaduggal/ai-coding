@@ -32,6 +32,7 @@ python3 scripts/check-env.py
    - The commitlint hook runs on a valid message. A hook that crashes blocks every commit.
    - Frappe apps: the prod and dev requirements files exist.
 5. Print one line per failure. Print nothing else on success.
+6. Name the open issues without a `priority:` label, on stderr. This is a note, not a failure. It says nothing when `gh` fails.
 
 ## Why
 

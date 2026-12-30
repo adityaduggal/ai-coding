@@ -13,6 +13,21 @@ These rules apply to every repo that uses ai-coding, for humans and for all agen
 7. **After the merge.** Once the user has merged, the agent runs `python3 <ai-coding root>/scripts/after-merge.py <pr>`. `scripts/env-prompt.py` gives the agent this command with the absolute path when the user says a PR is merged. It lists the linked issues and the epic, and does the safe cleanup of step 8. Each step that is not safe is skipped and named. For a branch that stays it prints the commands: the agent gives them to the user and never runs them. On each issue the agent comments with the PR link and what is done, ticks the finished tasks, and closes the issue when all its tasks are done. When the `AGENTS.md` of the repo asks for the user's go-ahead before an issue is closed, that rule wins: ask first. On the epic it ticks the sub-issue and comments the progress. The epic stays open until all its sub-issues are done. **Hard stop.** Then the agent stops and asks the user to run `/clear`, with the first message for the new session. It starts no new work, plan or research, also when the same message asks for it. `scripts/env-prompt.py` repeats this on every prompt, and the guard denies a new worktree or branch, a commit and an edit in a repo. The stop ends with `/clear`, or when the user says `continue without clear`. A long context costs tokens on every message, and the agent cannot clear it itself.
 8. **Cleanup.** After the merge, `after-merge.py` removes the clean, unlocked worktree of the merged branch, deletes the local branch only at the merged commit, fast-forwards the base branch and runs `sync-settings.py --global` (`scripts/lib/cleanup.py`). The next session start does the worktree and branch steps for a pull request that you merged without telling an agent. The agent itself still runs no delete command. What is left, the user cleans up. Delete only a branch whose PR is merged, never a branch with work in progress: `branch-check.py` prints a draft-PR command for such a branch instead. GitHub deletes the remote branch on merge (the repo setting `delete_branch_on_merge`). The local branches go with `gh poi`, which deletes only the branches whose PR is merged, and their clean, unlocked worktrees. `after-merge.py` and `branch-check.py` print `gh poi` when the extension is installed. End the session that owns the worktree first: a Claude session locks it, and `gh poi` keeps a locked or dirty worktree. Without the extension they print the commands for each merged branch. For a worktree branch: run `scripts/worktree-check.py`, end the session that owns the worktree (a Claude session locks it, and `git worktree remove` fails on the lock; `remove -f -f` is not the fix), remove the worktree, then delete the branch (`rules/git-branches.md`). An empty branch (no PR, no commits of its own, such as the one Claude Code makes for a worktree) may go too. The user runs the delete commands in a second terminal, from the main checkout (`rules/git-branches.md`). Run `scripts/branch-check.py` before the next issue.
 
+## Priority and the next issue
+
+Every issue has one priority label, in ai-coding and in each repo that it controls:
+
+| Label | Use |
+|---|---|
+| `priority:P0` | Blocks other work, or loses data. Do first |
+| `priority:P1` | Usability and safety for the other apps |
+| `priority:P2` | New feature or docs. The default |
+| `priority:P3` | Later |
+
+The agent proposes the label when it makes an issue, and the user can change it. Only P0 and P1 need a reason in the body. The guard denies `gh issue create` without the label, and `check-env.py` names the open issues that have none.
+
+After a merge, the agent suggests the next issue and ends the job. `after-merge.py` prints the list and the command for a new session. The agent starts no work and edits no issue: the user chooses. `python3 scripts/next-issue.py` prints the same list at any time (`docs/specs/next-issue.md`).
+
 **The label at the start of an issue.** In a repo with `"autonomous": true`, the label
 `approved` is the normal way. When an issue has no label, give the owner the steps of
 `docs/developer/loop.md` to add it on the GitHub website, and wait. After the label, merge,
@@ -77,6 +92,8 @@ An agent never adds the label `approved`, in any way. The guard blocks each way 
 | The user is asked before a PR is created | `scripts/pr-preview.py` and the guard rule `gh-pr-create-ask` |
 | Merged branches are deleted, nothing else | GitHub `delete_branch_on_merge`, `gh poi`, `scripts/branch-check.py`; the session hook suggests the setup |
 | A merged PR closes every issue its commits name | `open-pr.yml` writes `Closes #N` for the branch issue and for each `(#N)` in the commit subjects |
+| Every issue has a priority label | guard rule `gh-issue-create-no-priority`; `scripts/check-env.py` names the old ones |
+| The next issue is suggested after a merge | `scripts/after-merge.py` calls `scripts/next-issue.py` |
 | Work is not built twice | `scripts/issue-status.py` |
 | Issues and epic are updated after a merge | `scripts/after-merge.py` lists what to update; the `after-merge` step in every workflow |
 | No new work after a merge before `/clear`, or before the user says `continue without clear` | `scripts/lib/cleargate.py`: the prompt hook repeats it, the guard denies new work |

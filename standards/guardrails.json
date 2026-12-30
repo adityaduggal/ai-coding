@@ -70,6 +70,17 @@
 				}
 			},
 			{
+				"id": "gh-issue-create-no-priority",
+				"match": "(?s)^gh\\s.*\\bissue\\b.*\\b(create|new)\\b",
+				"check": "issue-priority",
+				"action": "deny",
+				"message": "An issue is always created with a priority label: add --label priority:P2, or the one that fits. The user can change it. P0 and P1 need a reason in the body (rules/gh-workflow.md).",
+				"tests": {
+					"match": ["gh issue create --title x", "gh issue create --title x --label priority:P2", "gh issue new", "gh issue create -t x -l type:bug", "gh -R o/r issue create", "gh issue -R o/r create", "gh issue create --title 'x --label priority:P1'"],
+					"allow": ["gh issue view 5", "gh issue edit 5 --add-label priority:P1", "gh pr create", "gh issue list"]
+				}
+			},
+			{
 				"id": "gh-pr-create-not-draft",
 				"match": "^gh\\s+pr\\s+create\\b(?!.*(--draft|\\s-d(\\s|$)))",
 				"action": "deny",
