@@ -117,9 +117,8 @@ no tools. Mean for one reply:
 | With | 39,860 | 775 | 1,536 |
 
 The visible reply is 24% shorter, and the output tokens are 5% lower. The text adds about
-1,740 input tokens, which each request reads again. A session here has about 1,500 reply
-tokens on average, so the saving is a few hundred tokens for each session. **It probably does not
-pay its cost.** The sample is small, and it has no tool work.
+1,740 input tokens, which each request reads again. This result does not settle whether caveman
+pays its cost: the sample is 16 one-turn runs without tools. We keep caveman.
 
 Headless runs (`claude -p`) do not load the caveman voice from the plugin, so the text was
 added with `--append-system-prompt`.
