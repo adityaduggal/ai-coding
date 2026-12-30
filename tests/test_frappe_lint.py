@@ -1,5 +1,6 @@
 """Tests for scripts/frappe-lint.py."""
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -76,3 +77,39 @@ def test_only_given_files_are_checked(tmp_path):
     assert lint(tmp_path, "shop/api.py") == (0, "")
     assert lint(tmp_path, "shop/www/about.py")[0] == 1
     assert lint(tmp_path, "shop/patches.txt")[0] == 1
+
+
+def doctype(*layout):
+    """A made-up DocType. A layout item is (fieldtype, extra keys)."""
+    fields = [{"fieldname": f"f{i}", "fieldtype": kind, **extra} for i, (kind, extra) in enumerate(layout)]
+    order = [field["fieldname"] for field in fields]
+    return json.dumps({"doctype": "DocType", "field_order": order, "fields": fields[::-1]})
+
+
+DATA = ("Data", {})
+COLUMN = ("Column Break", {})
+
+
+def section(label, collapsible=1):
+    return ("Section Break", {"label": label, "collapsible": collapsible})
+
+
+def warnings(tmp_path, *layout):
+    app(tmp_path, {"shop/doctype/a/a.json": doctype(*layout)})
+    code, out = lint(tmp_path)
+    assert code == 0
+    return [line.split("warning: ")[1] for line in out.splitlines()]
+
+
+def test_layout_warnings(tmp_path):
+    found = warnings(tmp_path, section("Main", 0), DATA, DATA, DATA, DATA, COLUMN, DATA)
+    assert found == ["section 'Main' is not collapsible", "section 'Main' has unbalanced columns: [4, 1]"]
+
+
+def test_layout_skips_hidden_fields_and_full_width_sections(tmp_path):
+    hidden = ("Data", {"hidden": 1})
+    table = ("Table", {})
+    layout = [section("A"), DATA, DATA, DATA, hidden, COLUMN, DATA]
+    layout += [section("B"), table, DATA, DATA, DATA, COLUMN]
+    layout += [("Tab Break", {"label": "T"}), DATA, DATA, DATA, DATA]
+    assert warnings(tmp_path, *layout) == []
