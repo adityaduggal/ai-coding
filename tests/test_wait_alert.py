@@ -283,7 +283,26 @@ class HookTest(Case):
 class MessageTest(Case):
     def message(self, **more):
         wait = {"session": SESSION, "kind": "a question", "since": 1798606992, "cwd": "/x", "transcript": ""}
-        return wait_alert.message("input", [dict(wait, job="84c2d976", **more)])
+        return wait_alert.message("input", [dict(wait, **{"job": "84c2d976", **more})])
+
+    def test_the_session_has_its_name(self):
+        self.rows = {"id": "84c2d976", "name": "aic-issue-approval"}
+        self.assertIn("Session: aic-issue-approval, since", self.message())
+
+    def test_after_clear_the_job_finds_the_name(self):
+        row = {"id": "84c2d976", "sessionId": "new-id", "name": "aic-after-clear"}
+        other = {"sessionId": SESSION, "name": "aic-other"}
+        with mock.patch.object(wait_alert, "sessions", lambda: [other, row]):
+            self.assertIn("Session: aic-after-clear,", self.message())
+
+    def test_without_a_name_or_an_answer_it_has_the_short_id(self):
+        for rows in ({"id": "84c2d976"}, None):
+            self.rows = rows
+            self.assertIn("Session: 84c2d976,", self.message())
+
+    def test_a_session_without_a_job_is_found_by_its_id(self):
+        self.rows = {"name": "aic-named"}
+        self.assertIn("Session: aic-named,", self.message(job=""))
 
     def test_it_holds_the_work_with_links_and_the_local_time(self):
         url = "https://github.com/owner/some-repo/"

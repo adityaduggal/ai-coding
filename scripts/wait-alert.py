@@ -327,15 +327,23 @@ def still_waits(wait, rows):
     return False
 
 
-def name_of(wait):
+def name_of(wait, rows=()):
+    """The name of the session, read now so that a rename shows. Without one, the short id.
+
+    The job comes first: after /clear a background session has a new session id."""
+    for key, value in (("id", wait["job"]), ("sessionId", wait["session"])):
+        for row in rows:
+            if value and row.get(key) == value and row.get("name"):
+                return row["name"]
     return wait["job"] or wait["session"][:8]
 
 
 def message(kind, waits, number=0, extra=()):
     """number is the slot: 0 the first reminder, len(SLOTS) - 1 the last one."""
     facts = []
+    rows = sessions() or []
     for wait in waits:
-        facts += work(wait)
+        facts += work(wait, rows)
     headline = None
     if kind == "input" and number == len(SLOTS) - 1:
         headline = "Last reminder. No more messages for this wait"
@@ -346,7 +354,7 @@ def message(kind, waits, number=0, extra=()):
     return notify.compose(kind, facts + list(extra), headline)
 
 
-def work(wait):
+def work(wait, rows):
     """What a session works on, one fact on each line."""
     branch, issue = work_branch(wait)
     slug = repo_slug(wait["cwd"])
@@ -358,7 +366,7 @@ def work(wait):
         facts = pull_request(wait["cwd"], branch, slug)
     if wait["kind"] != ENDED:
         facts.append("❓ Waits for: %s" % wait["kind"])
-    facts.append("💬 Session: %s, since %s" % (name_of(wait), notify.clock(wait["since"])))
+    facts.append("💬 Session: %s, since %s" % (name_of(wait, rows), notify.clock(wait["since"])))
     return [notify.joined(*first)] + facts
 
 
