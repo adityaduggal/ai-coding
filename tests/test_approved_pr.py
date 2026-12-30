@@ -165,6 +165,12 @@ class MergeTest(Case):
         self.github.files = [{"filename": "scripts/guard.py"}]
         self.assert_refused("scripts/guard.py")
 
+    def test_a_pull_request_that_waits_sends_its_link(self):
+        self.github.files = [{"filename": "scripts/guard.py"}]
+        with mock.patch.object(approved_pr.notify, "waits_for_owner") as waits:
+            self.run_script("merge", "50")
+        waits.assert_called_once_with(approved_pr.SLUG, 50)
+
     def test_a_file_that_the_approved_issue_names_may_change(self):
         self.github.epics[0]["body"] += "\r\n\r\nOwner files: `rules/logs.md`, scripts/guard.py\r\n"
         self.github.files = [{"filename": "rules/logs.md"}]

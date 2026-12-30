@@ -37,9 +37,15 @@ Exit codes: 0 approved, 1 none, 2 error.
 - **To stop the work**, remove the label.
 - You get a Telegram message for each accepted issue. If you did not approve it, remove the label.
 
-GitHub cannot tell you from an agent that uses your login. The guard denies the
-label in `gh` and `curl` commands, but it cannot see inside a script that an agent
-runs, or a click in a browser. The message is the second check. On the VM the loop
+GitHub cannot tell you from an agent that uses your login. The guard denies:
+
+- the label in `gh`, `curl`, `wget`, `http` and inline `python` or `node` code
+- a rename of another label to `approved`, a `gh alias` for issues or the API
+- reading the GitHub token: `gh auth token`, `gh/hosts.yml`, `git credential fill`
+- the label in a GitHub MCP tool, and a GitHub page in a browser tool
+
+It cannot see inside a script file or a heredoc that an agent runs, or a click through
+desktop control. The message is the second check. On the VM the loop
 has its own GitHub identity, and its Claude has no shell, so it cannot approve.
 
 ## Merge without the owner
@@ -73,6 +79,13 @@ approval. Then it cleans up on this machine:
 - `master` in the main checkout, only with a fast-forward
 
 It touches no other branch. What is not safe stays, and you get a message.
+
+## When you merge
+
+A pull request that waits for you sends one Telegram message with its link. Merge it on
+GitHub, also from a phone. The cleanup above then runs on this machine when an agent runs
+`after-merge.py <pr>`, or else at the next session start. A step that is not safe is skipped
+and named. The session start does not report a branch that has commits after the merge.
 
 ## The next session
 

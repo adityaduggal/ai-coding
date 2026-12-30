@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "after-merge.py"
@@ -16,6 +17,10 @@ if args[:1] == ["extension"]:
 	sys.stdout.write(open(ext).read() if os.path.exists(ext) else "")
 	sys.exit(0)
 kind, number = args[0], args[2]
+if args[:2] == ["pr", "list"]:
+	prs = os.path.join(os.environ["FAKE_GH_DIR"], "prs.json")
+	sys.stdout.write(open(prs).read() if os.path.exists(prs) else "[]")
+	sys.exit(0)
 path = os.path.join(os.environ["FAKE_GH_DIR"], "%s-%s.json" % (kind, number))
 if not os.path.exists(path):
 	sys.stderr.write("not found\\n")
@@ -82,7 +87,9 @@ class AfterMergeTest(unittest.TestCase):
             AFTER_MERGE_GH=str(self.dir / "gh"),
             FAKE_GH_DIR=str(self.dir),
             HOME=str(self.dir),
+            WORKTREE_CHECK_GH=str(self.dir / "gh"),
         )
+        env.pop("CLAUDE_CONFIG_DIR", None)
         return subprocess.run(
             [sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=env, cwd=cwd
         )
@@ -216,18 +223,43 @@ class AfterMergeTest(unittest.TestCase):
         self.assertNotIn("git worktree remove", out)
         self.assertIn("git branch -D feat/83-x", out)
 
-    def test_branch_already_gone_prints_only_gh_poi_and_pull(self):
+    def test_branch_already_gone_leaves_nothing_to_run(self):
         repo = self.make_repo("other", worktree=False)
         self.merged_pr_on("feat/83-x")
         out = self.run_script("84", cwd=repo).stdout
         self.assertNotIn("git branch -D", out)
-        self.assertIn("gh poi", out)
+        self.assertIn("no local branch feat/83-x is left", out)
 
-    def test_cleanup_only_prints_never_removes(self):
+    def test_a_worktree_that_is_not_safe_stays_and_is_named(self):
         repo = self.make_repo("feat/83-x")
         self.merged_pr_on("feat/83-x")
-        self.run_script("84", cwd=repo)
+        out = self.run_script("84", cwd=repo).stdout
         self.assertTrue((self.dir / "wt").exists())
+        self.assertIn("not cleaned up: the worktree", out)
+
+    def test_it_removes_the_merged_worktree_and_branch_and_writes_the_global_settings(self):
+        repo = self.make_repo("feat/83-x")
+        git = lambda *a: subprocess.run(
+            ["git", "-C", str(repo), *a], check=True, capture_output=True, text=True
+        )
+        remote = self.dir / "remote.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True, capture_output=True)
+        git("remote", "add", "origin", str(remote))
+        git("push", "-q", "origin", "master")
+        head = git("rev-parse", "feat/83-x").stdout.strip()
+        (self.dir / "prs.json").write_text(
+            json.dumps([{"number": 84, "state": "MERGED", "headRefOid": head}])
+        )
+        data = json.loads((self.dir / "pr-84.json").read_text())
+        data.update(headRefName="feat/83-x", headRefOid=head, baseRefName="master")
+        self.put("pr", 84, data)
+        with mock.patch.dict(os.environ, GH_REPO="o/r"):
+            out = self.run_script("84", cwd=repo).stdout
+        self.assertFalse((self.dir / "wt").exists(), out)
+        self.assertEqual(git("branch", "--list", "feat/83-x").stdout, "")
+        self.assertIn("updated: master", out)
+        self.assertTrue((self.dir / ".claude" / "settings.json").exists(), out)
+        self.assertNotIn("gh poi", out)
 
     def test_not_merged_exits_1(self):
         self.put(
