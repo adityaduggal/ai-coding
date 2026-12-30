@@ -69,6 +69,16 @@
 					"allow": ["mcp__claude-in-chrome__read_page", "mcp__ha-mcp__ha_get_state"]
 				}
 			},
+				{
+					"id": "gh-issue-create-no-priority",
+					"match": "^gh\\s+issue\\s+(create|new)\\b(?!.*\\s(--label|-l)(\\s+|=)?('[^']*|[^\\s']*)priority:P[0-3])",
+					"action": "deny",
+					"message": "An issue is always created with a priority label: add --label priority:P2, or the one that fits. The user can change it. P0 and P1 need a reason in the body (rules/gh-workflow.md).",
+					"tests": {
+						"deny": ["gh issue create --title x", "gh issue new", "gh issue create -t x -l type:bug"],
+						"allow": ["gh issue create --title x --label priority:P2", "gh issue create -l type:bug,priority:P0", "gh issue view 5", "gh issue edit 5 --add-label priority:P1"]
+					}
+				},
 			{
 				"id": "gh-pr-create-not-draft",
 				"match": "^gh\\s+pr\\s+create\\b(?!.*(--draft|\\s-d(\\s|$)))",
