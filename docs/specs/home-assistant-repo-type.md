@@ -49,7 +49,8 @@ the gap. The access rules are in `docs/specs/home-assistant-governance.md`.
   addresses of the name. This applies to `.local` names too. Any other host
   fails with one line: `HA_URL: <host> is not a LAN address`. For a name that
   only the hosts file knows, put the IP address in `HA_URL`.
-- The check does not follow redirects, so no other host gets the token.
+- The check connects only to the addresses that passed this rule. It does not
+  follow redirects. Thus no other host gets the token.
 - The `/api/` probe has a 5 second timeout. A 401 fails with
   `HA_TOKEN_READ: Home Assistant refused the token`. An unreachable server fails
   with `HA_URL: cannot reach <host>`.
