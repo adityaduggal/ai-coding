@@ -26,3 +26,23 @@ fails on Linux in #183.
 
 The required check names are `lint` and `pre-commit / run`
 (`docs/developer/branch-protection.md`). Do not rename them.
+
+## Docs check of an app
+
+`.github/workflows/docs-check-reusable.yml` lints the docs, checks the links, limits
+the asset sizes and fails a pull request that changes app code without docs
+(`docs/specs/doc-generator.md`). An app calls it from `.github/workflows/docs.yml`:
+
+```yaml
+name: docs
+on:
+  push:
+    branches: ["version-*"]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+jobs:
+  docs:
+    uses: adityaduggal/ai-coding/.github/workflows/docs-check-reusable.yml@master
+```
+
+An app can override the lint rules with its own `.markdownlint-cli2.jsonc`.

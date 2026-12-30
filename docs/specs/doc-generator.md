@@ -18,7 +18,7 @@ checked on 2026-12-30:
 
 | Candidate | What it gives | Choice |
 |---|---|---|
-| `documentation-writer` (github/awesome-copilot) | Page types: tutorial, how-to, reference, explanation | Pin it, after a licence check |
+| `documentation-writer` (github/awesome-copilot) | Page types: tutorial, how-to, reference, explanation | Chosen: MIT licence, in the `frappe-app` layer |
 | `doc-coauthoring` (anthropics/skills) | A workflow to write one document with a user | Rejected: no page structure |
 
 No candidate covers screenshots, so the asset rules below are our own.
@@ -98,8 +98,8 @@ request:
 - [x] This standard: audiences, pages, templates, assets and doc impact
 - [x] Doc-impact checkbox in the pull request template
 - [x] `no-docs-needed` label in `standards/labels.yml`
-- [ ] Pin the `documentation-writer` skill, after its `SKILL.md` and licence are read
-- [ ] Reusable workflow with the CI checks, and a test for it
+- [x] `documentation-writer` in the `frappe-app` layer of `standards/skills.json` (MIT, read at ea86873)
+- [x] Reusable workflow `docs-check-reusable.yml` with `scripts/docs-check.py` and tests
 - [ ] Each app: `docs/_templates/`, `docs/assets/README.md` and a call to the workflow
 
 ## Open Questions
