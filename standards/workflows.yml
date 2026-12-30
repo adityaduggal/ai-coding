@@ -56,7 +56,7 @@ workflows:
         tier: small
         skills: [technical-writing]
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
       - id: local-test
         do: In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands.
@@ -109,7 +109,7 @@ workflows:
         tier: large
         skills: [frappe-code-review]
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
       - id: local-test
         do: In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands.
@@ -150,7 +150,7 @@ workflows:
         tier: mid
         skills: [superpowers:verification-before-completion]
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
       - id: push
         do: Print the push command. The user runs it.
@@ -196,7 +196,7 @@ workflows:
         tier: large
         skills: [frappe-code-review]
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
       - id: local-test
         do: In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands.
@@ -244,7 +244,7 @@ workflows:
         tier: mid
         skills: [frappe-code-review]
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, finish the commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, finish the commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
       - id: local-test
         do: In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands.
@@ -289,7 +289,7 @@ workflows:
         do: Read the state again and check it matches the diff. Report any difference to the user.
         tier: mid
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
       - id: push
         do: Print the push command. The user runs it.
@@ -331,7 +331,7 @@ workflows:
         tier: mid
         skills: [home-assistant-best-practices]
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
       - id: push
         do: Print the push command. The user runs it.
@@ -378,7 +378,7 @@ workflows:
         do: Write the result to docs (date, backup used, time taken, gaps, fixes to make). Open a gh issue for each gap, after the user agrees.
         tier: small
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
       - id: push
         do: Print the push command. The user runs it.
