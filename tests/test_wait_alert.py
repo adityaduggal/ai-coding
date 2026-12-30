@@ -33,93 +33,229 @@ class Case(unittest.TestCase):
         self.config = self.home / ".config" / "aic-loop" / "telegram.env"
         self.config.parent.mkdir(parents=True)
         self.config.write_text("TELEGRAM_BOT_TOKEN=t\nTELEGRAM_CHAT_ID=42\n")
-        self.sent, self.started, self.slept = [], [], []
-        self.status = "waiting"
+        self.sent, self.started = [], []
+        self.now = self.start = 1798606992  # 10:33 IST
+        self.rows = {"status": "waiting"}
         self.prs = [PR]
         self.branch = "feat/12-one"
-        self.during_sleep = lambda: None
         self.addCleanup(wait_alert.time.tzset)  # runs after the old TZ is back
         self.patch(mock.patch.dict(os.environ, HOME=str(self.home), TZ="Asia/Kolkata", CLAUDE_JOB_DIR=""))
+        self.limits, self.processes, self.failures = None, [], 0
+        self.patch(mock.patch.object(wait_alert.runstats, "read_limits", lambda: self.limits))
+        self.patch(mock.patch.object(wait_alert, "start", self.processes.append))
         wait_alert.time.tzset()
-        self.patch(mock.patch.object(wait_alert, "start_watcher", self.started.append))
-        self.patch(mock.patch.object(wait_alert, "run", self.fake_run))
-        self.patch(mock.patch.object(wait_alert.time, "sleep", self.sleep))
-        self.patch(mock.patch.object(wait_alert.notify, "send", self.sent.append))
+        for target, name, value in (
+            (wait_alert, "start_watcher", lambda: self.started.append(1)),
+            (wait_alert, "run", self.fake_run),
+            (wait_alert.time, "time", lambda: self.now),
+            (wait_alert.time, "sleep", self.sleep),
+            (wait_alert.notify, "send", self.send),
+        ):
+            self.patch(mock.patch.object(target, name, value))
 
     def patch(self, patcher):
         patcher.start()
         self.addCleanup(patcher.stop)
 
     def sleep(self, seconds):
-        self.slept.append(seconds)
-        self.during_sleep()
+        self.now += seconds
+
+    def send(self, text):
+        if self.failures:
+            self.failures -= 1
+            return False
+        self.sent.append((round((self.now - self.start) / 60), text))
+        return True
 
     def fake_run(self, command, cwd=None):
         if command[0] == "claude":
-            return json.dumps([{"sessionId": SESSION, "status": self.status}] if self.status else [])
+            if self.rows is None:
+                return ""
+            return json.dumps([dict(self.rows, sessionId=s) for s in (SESSION, "other")])
         if command[0] == "gh":
             return json.dumps(self.prs) if self.prs is not None else ""
         if command[:2] == ["git", "branch"]:
             return self.branch
         return "git@github.com:owner/some-repo.git" if "get-url" in command else "origin"
 
-    def hook(self, event="PermissionRequest", **more):
-        data = dict(session_id=SESSION, hook_event_name=event, cwd=str(self.home), **more)
+    def hook(self, event="PermissionRequest", session=SESSION, **more):
+        data = dict(session_id=session, hook_event_name=event, cwd=str(self.home), **more)
         with mock.patch("sys.stdin", io.StringIO(json.dumps(data))):
             self.assertEqual(wait_alert.main([]), 0)
 
-    def watch(self, number=0):
-        self.assertEqual(wait_alert.main(["--watch", str(self.started[number])]), 0)
+    def stop(self, answer="Text", **more):
+        self.rows = {"status": "idle"}
+        self.hook("Stop", last_assistant_message=answer, **more)
+
+    def watch(self):
+        self.assertEqual(wait_alert.main(["--watch"]), 0)
+
+    def minutes(self):
+        return [minute for minute, _ in self.sent]
+
+    def texts(self):
+        return "\n".join(text for _, text in self.sent)
+
+    def log(self):
+        path = wait_alert.state_dir() / "wait.log"
+        return path.read_text() if path.exists() else ""
 
 
-class HookTest(Case):
-    def test_each_kind_of_wait_is_named(self):
-        for tool, words in (
-            ("Bash", "a permission"),
-            ("AskUserQuestion", "a question"),
-            ("ExitPlanMode", "a plan"),
-        ):
-            self.sent.clear()
-            self.started.clear()
-            self.status = "waiting"
-            self.hook(tool_name=tool, tool_input={"question": SECRET})
-            self.watch()
-            self.assertIn("Waits for: " + words, self.sent[0])
-
-    def test_the_end_of_an_answer_is_a_wait(self):
-        self.hook("Stop", last_assistant_message=SECRET, background_tasks=[], session_crons=[])
-        self.status = "idle"
+class ReminderTest(Case):
+    def test_finished_work_is_told_at_once_and_then_reminded(self):
+        self.stop("All good.\nresult: it works")
         self.watch()
-        self.assertIn("the work ended", self.sent[0])
+        self.assertEqual(self.minutes(), [0, 2, 12, 22, 32, 42, 52, 62])
+        heads = [text.splitlines()[0] for _, text in self.sent]
+        self.assertEqual(heads[0], "✅ <b>Work done</b>")
+        self.assertEqual(heads[1], "⏳ <b>Waiting for your input</b>")
+        self.assertEqual(heads[2], "⏳ <b>Still waiting, reminder 1</b>")
+        self.assertIn("Last reminder", heads[-1])
+        self.assertEqual(wait_alert.read_waits(), [])
+
+    def test_work_done_shows_the_limits_and_what_this_session_used(self):
+        self.limits = {"five_hour": [25, 100], "seven_day": [11, 200]}
+        self.hook("UserPromptSubmit", prompt="start")
+        self.assertEqual(self.processes, [["--limits", SESSION]])
+        self.assertEqual(wait_alert.main(["--limits", SESSION]), 0)
+        self.hook("UserPromptSubmit", prompt="next")
+        self.assertEqual(len(self.processes), 1)  # once for each session
+        self.limits = {"five_hour": [31, 100], "seven_day": [12, 200]}
+        self.stop("result: ok")
+        self.watch()
+        self.assertIn("5-hour limit 31% (+6), week 12% (+1)", self.sent[0][1])
+
+    def test_a_failed_work_done_is_sent_again(self):
+        self.failures = 2
+        self.stop("result: ok")
+        self.watch()
+        self.assertEqual(self.texts().count("Work done"), 1)
+        self.assertEqual(self.minutes()[0], 1)
+
+    def test_a_new_wait_next_to_a_last_reminder(self):
+        self.stop(session="a")
+        with mock.patch.object(wait_alert.time, "sleep", self.sleep):
+            path = wait_alert.wait_file("a")
+            wait = wait_alert.read_wait(path)
+            self.now = self.start + 62 * 60
+            wait_alert.save(path, dict(wait, sent=6))
+            wait_alert.save(wait_alert.wait_file("b"), dict(wait, session="b", since=self.now - 120))
+            self.rows = {"status": "idle"}
+            with mock.patch.object(
+                wait_alert, "sessions", lambda: [{"status": "idle", "sessionId": s} for s in "ab"]
+            ):
+                wait_alert.tick()
+        self.assertEqual([each["sent"] for _, each in wait_alert.read_waits()], [1])
+
+    def test_a_plain_answer_is_only_reminded(self):
+        self.stop()
+        self.watch()
+        self.assertEqual(self.minutes(), [2, 12, 22, 32, 42, 52, 62])
+
+    def test_a_permission_has_its_own_first_message(self):
+        self.hook(tool_name="Bash")
+        self.watch()
+        self.assertEqual(self.minutes(), [2, 12, 22, 32, 42, 52, 62])
+        self.assertIn("🔐 <b>Waits for a permission</b>", self.sent[0][1])
+        self.assertIn("Still waiting", self.sent[1][1])
 
     def test_the_text_of_the_session_is_not_saved_and_not_sent(self):
         self.hook(tool_name="AskUserQuestion", tool_input={"question": SECRET})
-        self.assertNotIn("password", self.started[0].read_text())
+        self.assertNotIn("password", wait_alert.wait_file(SESSION).read_text())
         self.watch()
-        self.assertNotIn("password", self.sent[0])
+        self.assertNotIn("password", self.texts())
+        self.assertIn("Waits for: a question", self.texts())
 
-    def test_a_session_that_goes_on_by_itself_does_not_wait(self):
-        for more in ({"background_tasks": [{"id": "1"}]}, {"session_crons": [{"id": "1"}]}):
-            self.hook("Stop", background_tasks=[], session_crons=[])
-            self.hook("Stop", **more)
-            self.assertEqual(len(self.started), 1)
-            self.watch()
-            self.assertEqual(self.sent, [])
-            self.started.clear()
+    def test_a_message_of_the_owner_ends_the_wait(self):
+        self.stop()
+        self.hook("UserPromptSubmit", prompt="stop")
+        self.watch()
+        self.assertEqual(self.sent, [])
+
+    def test_a_task_notification_does_not(self):
+        self.stop()
+        self.hook("UserPromptSubmit", prompt="<task-notification>\nx")
+        self.assertEqual(len(wait_alert.read_waits()), 1)
+
+    def test_an_answer_stops_the_reminders(self):
+        self.hook(tool_name="Bash")
+        self.rows = {"status": "busy"}
+        self.watch()
+        self.assertEqual(self.sent, [])
+        self.assertIn("no longer waits", self.log())
+
+    def test_no_reminder_at_night_but_work_done_comes(self):
+        self.now = self.start = 1798606992 + 12 * 3600  # 22:33 IST
+        self.stop("result: ok")
+        self.watch()
+        self.assertEqual(self.minutes(), [0])
+        self.assertIn("night", self.log())
+
+    def test_one_reminder_lists_all_sessions(self):
+        self.stop()
+        self.now += 60
+        self.stop(session="other")
+        self.watch()
+        # The second session has not waited 2 minutes at the first reminder. From then on they are
+        # one, and the second has one reminder left after the first is done.
+        self.assertEqual(self.minutes(), [2, 3, 12, 22, 32, 42, 52, 62, 72])
+        for _, text in self.sent[1:-1]:
+            self.assertIn("2 sessions wait", text)
+
+    def test_a_second_stop_keeps_the_wait(self):
+        self.stop("result: ok")
+        with mock.patch.object(wait_alert.time, "sleep", side_effect=KeyboardInterrupt):
+            with contextlib.suppress(KeyboardInterrupt):
+                self.watch()
+        self.stop("result: ok again")
+        self.watch()
+        self.assertEqual(self.texts().count("Work done"), 1)
+
+    def test_background_work_without_a_result_line_is_logged(self):
+        self.stop(background_tasks=[{"id": "1"}])
+        self.assertEqual(wait_alert.read_waits(), [])
+        self.assertIn("1 background tasks run", self.log())
+
+    def test_a_result_or_a_question_counts_also_with_background_work(self):
+        for answer in ("result: ok", "needs input: which one?"):
+            wait_alert.wait_file(SESSION).unlink(missing_ok=True)
+            self.stop(answer, background_tasks=[{"id": "1"}])
+            self.assertEqual(len(wait_alert.read_waits()), 1, answer)
 
     def test_a_permission_of_a_background_agent_stays_open(self):
         self.hook(tool_name="Bash")
         self.hook("Stop", background_tasks=[{"id": "1"}])
-        self.watch()
-        self.assertIn("a permission", self.sent[0])
+        self.assertEqual(len(wait_alert.read_waits()), 1)
 
-    def test_an_answered_dialog_of_an_idle_session_is_no_wait(self):
-        self.hook(tool_name="Bash")
-        self.hook("Stop", background_tasks=[{"id": "1"}])
-        self.status = "idle"
+    def test_without_an_answer_of_claude_no_reminder_is_sent(self):
+        self.stop()
+        self.rows = None
         self.watch()
         self.assertEqual(self.sent, [])
+        self.assertIn("did not answer", self.log())
 
+    def test_only_one_watcher_runs(self):
+        self.stop()
+        with wait_alert.take_lock():
+            self.watch()
+        self.assertEqual(self.sent, [])
+
+    def test_a_background_session_is_found_by_its_job(self):
+        wait = {"session": "new-id", "job": "84c2d976", "kind": wait_alert.ENDED}
+        row = {"id": "84c2d976", "sessionId": "old-id"}
+        self.assertTrue(wait_alert.still_waits(wait, [dict(row, state="done")]))
+        self.assertTrue(wait_alert.still_waits(wait, [dict(row, state="blocked")]))
+        self.assertFalse(wait_alert.still_waits(wait, [dict(row, state="working", status="busy")]))
+        self.assertFalse(wait_alert.still_waits(wait, [dict(row, id="other", state="done")]))
+        # The owner ran /clear in it: the old wait is over.
+        self.assertFalse(wait_alert.still_waits(wait, [dict(row, state="done", status="idle")]))
+        # It needs the owner while a background shell keeps it busy.
+        for state in ("blocked", "done"):
+            busy = dict(row, sessionId="new-id", status="busy", state=state)
+            self.assertTrue(wait_alert.still_waits(wait, [busy]), state)
+
+
+class HookTest(Case):
     def test_it_works_without_getuid_of_windows(self):
         code = "import os, runpy, sys; del os.getuid; sys.argv = ['x']; runpy.run_path(%r)"
         script = str(ROOT / "scripts" / "wait-alert.py")
@@ -138,101 +274,62 @@ class HookTest(Case):
                 self.assertEqual(wait_alert.main([]), 0)
             self.assertEqual(out.getvalue(), "")
 
-
-class WatchTest(Case):
-    def test_no_message_before_2_minutes(self):
-        self.during_sleep = lambda: self.assertEqual(self.sent, [])
-        self.hook(tool_name="Bash")
-        self.watch()
-        self.assertEqual((self.slept, len(self.sent)), ([120], 1))
-
-    def test_no_message_after_an_answer(self):
-        for status in ("busy", None):
-            self.hook(tool_name="Bash")
-            self.status = status
-            self.watch(-1)
-        self.assertEqual(self.sent, [])
-
-    def test_one_message_for_each_wait(self):
-        self.hook(tool_name="Bash")
-        self.hook(tool_name="Edit")
-        self.watch(0)
-        self.watch(1)
-        self.assertEqual(len(self.sent), 1)
-        self.hook(tool_name="Bash")
-        self.watch(2)
-        self.assertEqual(len(self.sent), 2)
-
-    def test_a_new_wait_in_the_2_minutes_replaces_the_old_one(self):
-        self.hook(tool_name="Bash")
-        self.during_sleep = lambda: self.hook(tool_name="AskUserQuestion")
-        self.watch(0)
-        self.assertEqual(self.sent, [])
-        self.during_sleep = lambda: None
-        self.watch(1)
-        self.assertIn("a question", self.sent[0])
-
-    def test_nothing_stays_on_the_disk(self):
-        self.hook(tool_name="Bash")
-        self.watch()
-        self.assertEqual(list(wait_alert.wait_file(SESSION).parent.iterdir()), [])
-
-    def test_a_background_session_is_found_by_its_job(self):
-        wait = {"session": "new-id", "job": "84c2d976", "kind": wait_alert.ENDED}
-        row = {"id": "84c2d976", "sessionId": "old-id"}
-        self.assertTrue(wait_alert.still_waits(wait, [dict(row, state="done")]))
-        self.assertTrue(wait_alert.still_waits(wait, [dict(row, state="blocked")]))
-        self.assertFalse(wait_alert.still_waits(wait, [dict(row, state="working", status="busy")]))
-        self.assertFalse(wait_alert.still_waits(wait, [dict(row, id="other", state="done")]))
-        # The owner ran /clear in it: the old wait is over.
-        self.assertFalse(wait_alert.still_waits(wait, [dict(row, state="done", status="idle")]))
+    def test_the_log_has_a_limit(self):
+        for number in range(wait_alert.LOG_LINES + 5):
+            wait_alert.log(str(number))
+        self.assertEqual(len(self.log().splitlines()), wait_alert.LOG_LINES)
 
 
 class MessageTest(Case):
     def message(self, **more):
         wait = {"session": SESSION, "kind": "a question", "since": 1798606992, "cwd": "/x", "transcript": ""}
-        return wait_alert.message(dict(wait, job="84c2d976", **more))
+        return wait_alert.message("input", [dict(wait, job="84c2d976", **more)])
 
-    def test_it_holds_the_work_and_the_local_time(self):
+    def test_it_holds_the_work_with_links_and_the_local_time(self):
+        url = "https://github.com/owner/some-repo/"
         self.assertEqual(
             self.message().splitlines(),
             [
-                "some-repo: waiting for your input since 2026-12-30 10:33 IST",
-                "Waits for: a question",
-                "Issue: #12",
-                "PR: #50 feat: one (#12)",
-                "Result: draft, checks passed",
-                "Session: 84c2d976",
+                "⏳ <b>Waiting for your input</b>",
+                '📦 some-repo · <a href="%sissues/12">#12</a>' % url,
+                '🔀 PR <a href="%spull/50">#50</a>: feat: one (#12)' % url,
+                "🏁 Draft, checks passed",
+                "❓ Waits for: a question",
+                "💬 Session: 84c2d976, since 10:33 IST",
             ],
         )
+
+    def test_a_title_is_escaped(self):
+        self.prs = [dict(PR, title="a <b> & c")]
+        self.assertIn("a &lt;b&gt; &amp; c", self.message())
 
     def test_after_the_worktree_the_branch_comes_from_the_transcript(self):
         self.branch = "master"
         path = self.home / "t.jsonl"
         path.write_text('{"gitBranch":"feat/11-old"}\n{"gitBranch":"fix/12-one"}\n{"gitBranch":"master"}\n')
-        self.assertIn("Issue: #12", self.message(transcript=str(path)))
-
-    def test_without_an_issue_it_says_only_who_waits(self):
-        self.branch = "master"
-        self.assertEqual(len(self.message().splitlines()), 3)
+        self.assertIn("#12</a>", self.message(transcript=str(path)))
 
     def test_without_a_pull_request_or_github(self):
         self.prs = []
-        self.assertIn("no pull request yet", self.message())
+        self.assertIn("No pull request yet", self.message())
         self.prs = None
-        self.assertNotIn("Result", self.message())
+        self.assertNotIn("🏁", self.message())
 
     def test_the_result(self):
         for changes, words in (
-            ({"state": "MERGED"}, "merged"),
-            ({"state": "CLOSED"}, "closed without a merge"),
-            ({"isDraft": False}, "ready, checks passed"),
-            ({"statusCheckRollup": [{"conclusion": "FAILURE"}, {"conclusion": ""}]}, "draft, checks failed"),
-            ({"statusCheckRollup": [{"conclusion": ""}]}, "draft, checks not finished"),
-            ({"statusCheckRollup": []}, "draft, checks not finished"),
-            ({"statusCheckRollup": [{"state": "SUCCESS"}]}, "draft, checks passed"),
+            ({"state": "MERGED"}, "Merged"),
+            ({"state": "CLOSED"}, "Closed without a merge"),
+            ({"isDraft": False}, "Ready, checks passed"),
+            ({"statusCheckRollup": [{"conclusion": "FAILURE"}, {"conclusion": ""}]}, "Draft, checks failed"),
+            ({"statusCheckRollup": [{"conclusion": ""}]}, "Draft, checks not finished"),
+            ({"statusCheckRollup": []}, "Draft, checks not finished"),
+            ({"statusCheckRollup": [{"state": "SUCCESS"}]}, "Draft, checks passed"),
         ):
             self.assertEqual(wait_alert.result(dict(PR, **changes)), words)
+
+    def test_a_sample_of_each_kind(self):
+        self.assertEqual(wait_alert.main(["--samples"]), 0)
+        self.assertEqual(len(self.sent), len(wait_alert.notify.KINDS))
 
 
 class ProcessTest(unittest.TestCase):

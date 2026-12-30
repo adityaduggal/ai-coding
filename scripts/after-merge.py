@@ -30,9 +30,11 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import notify  # noqa: E402
 import poi  # noqa: E402
 
 EPIC = "type:epic"
@@ -105,6 +107,21 @@ def print_telegram_reminder():
         "Remind the user: Telegram alerts are not set up on this machine. In their own terminal they run: "
         "python3 %s. Never ask for the bot token in chat." % script
     )
+
+
+def tell_merged(pr, numbers):
+    """The owner merged it. approved-pr.py sends its own message for its merges."""
+    if not notify.credentials():
+        return
+    url = pr["url"]
+    repo = url.split("/")[-3]
+    facts = [
+        "📦 %s%s" % (repo, "".join(" · #%d" % n for n in numbers)),
+        notify.joined("🔀 PR ", notify.link(url, "#%d" % pr["number"]), ": ", pr["title"]),
+        "🏁 Merged",
+    ]
+    state = Path.home() / ".local" / "state" / "aic-loop" / "alerts.json"
+    notify.alert(notify.compose("merged", facts), int(time.time()), state)
 
 
 def get_issue(number):
@@ -188,6 +205,7 @@ def main(argv):
     if any(has_label(found, APPROVED) for found, _ in list(issues.values()) + list(epics.values())):
         print("- An edit of an approved issue cancels the approval: tick no box there, only comment.")
     print_telegram_reminder()
+    tell_merged(pr, list(issues))
     print_cleanup(pr.get("headRefName"))
     print(
         "Then stop. Ask the user to run /clear, and start nothing new until they do or say `continue without clear`: a long context costs tokens on every message."

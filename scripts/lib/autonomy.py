@@ -25,11 +25,16 @@ def issue_numbers(branch, subjects):
 
 
 def covers(issue, numbers):
-    """True when each number is the approved issue itself or, for an epic, starts a task of its checklist."""
+    """True when the issue covers each number."""
+    return bool(numbers) and set(numbers) <= covered_numbers(issue)
+
+
+def covered_numbers(issue):
+    """The numbers that an approved issue covers: itself and, for an epic, the tasks of its checklist."""
     covered = {issue["number"]}
     if approval.EPIC in approval.label_names(issue):
         covered |= {int(n) for n in re.findall(r"^\s*[-*] \[[ xX]\] #(\d+)\b", issue["body"], re.M)}
-    return bool(numbers) and set(numbers) <= covered
+    return covered
 
 
 def check_problem(rollup):

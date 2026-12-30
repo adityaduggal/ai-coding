@@ -1,4 +1,6 @@
-"""Send an alert to the owner on Telegram, at most once a day for the same text.
+"""Build and send a message to the owner on Telegram, at most once a day for the same alert.
+
+A message is Telegram HTML: compose() builds it and escapes the text. send() adds the time.
 
 Reads ~/.config/aic-loop/telegram.env:
     TELEGRAM_BOT_TOKEN=...
@@ -6,6 +8,7 @@ Reads ~/.config/aic-loop/telegram.env:
 scripts/setup-telegram.py writes that file.
 """
 
+import html
 import json
 import os
 import sys
@@ -23,11 +26,50 @@ TIMEOUT = 20
 FALLBACK = Path("/dev/shm/aic-loop-alerts-%d.json" % getattr(os, "getuid", int)())  # Windows has no getuid
 
 
-def tell_owner(text):
-    """Print the text on stderr and send it."""
-    text = "ai-coding loop: %s" % text
-    print(text, file=sys.stderr)
-    alert(text, int(time.time()), Path.home() / ".local" / "state" / "aic-loop" / "alerts.json")
+KINDS = {
+    "done": ("✅", "Work done"),
+    "input": ("⏳", "Waiting for your input"),
+    "permission": ("🔐", "Waits for a permission"),
+    "approval": ("👍", "Approval accepted"),
+    "merged": ("🔀", "Merged"),
+    "stopped": ("⚠️", "Stopped or refused"),
+}
+
+
+class Html(str):
+    """A part of a message that is HTML already. compose() does not escape it."""
+
+
+def link(url, text):
+    return Html('<a href="%s">%s</a>' % (html.escape(url), html.escape(text)))
+
+
+def joined(*parts):
+    """One line out of texts and links."""
+    return Html("".join(escaped(part) for part in parts))
+
+
+def escaped(text):
+    return text if isinstance(text, Html) else html.escape(str(text), quote=False)
+
+
+def compose(kind, facts=(), headline=None):
+    """The headline of the kind, then one fact on each line."""
+    emoji, words = KINDS[kind]
+    first = "%s <b>%s</b>" % (emoji, escaped(headline or words))
+    return Html("\n".join([first] + [escaped(fact) for fact in facts]))
+
+
+def number_link(slug, part, number):
+    """#N as a link. slug is owner/repo, part is issues or pull."""
+    return link("https://github.com/%s/%s/%d" % (slug, part, number), "#%d" % number)
+
+
+def tell_owner(text, kind="stopped", facts=None):
+    """Print the text on stderr and send it. facts replace the text in the message, to add links."""
+    print("ai-coding loop: %s" % text, file=sys.stderr)
+    message = compose(kind, ["📦 ai-coding loop"] + (facts or [text]))
+    alert(message, int(time.time()), Path.home() / ".local" / "state" / "aic-loop" / "alerts.json")
 
 
 def alert(text, now, state):
@@ -51,6 +93,11 @@ def local_time(at):
     return time.strftime("%Y-%m-%d %H:%M %Z", time.localtime(at))
 
 
+def clock(at):
+    """Such as 13:15 IST."""
+    return time.strftime("%H:%M %Z", time.localtime(at))
+
+
 def config_path():
     return Path.home() / ".config" / "aic-loop" / "telegram.env"
 
@@ -69,8 +116,16 @@ def send(text):
             "no Telegram alert: run scripts/setup-telegram.py. It writes %s" % config_path(), file=sys.stderr
         )
         return False
+    stamped = "%s\n🕐 %s" % (text, clock(time.time()))
     try:
-        call(found[0], "sendMessage", chat_id=found[1], text=text)
+        call(
+            found[0],
+            "sendMessage",
+            chat_id=found[1],
+            text=stamped,
+            parse_mode="HTML",
+            disable_web_page_preview="true",
+        )
         return True
     except Exception as error:  # the message can hold the token, so show only the type
         print("Telegram alert failed: %s" % type(error).__name__, file=sys.stderr)

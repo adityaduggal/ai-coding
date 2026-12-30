@@ -45,7 +45,22 @@ class NotifyTest(unittest.TestCase):
         url = self.urlopen.call_args[0][0]
         body = urllib.parse.parse_qs(self.urlopen.call_args[1]["data"].decode())
         self.assertEqual(url, "https://api.telegram.org/botsecret-token/sendMessage")
-        self.assertEqual(body, {"chat_id": ["42"], "text": ["login expires"]})
+        self.assertRegex(body.pop("text")[0], r"^login expires\n🕐 \d\d:\d\d \w+$")
+        self.assertEqual(
+            body, {"chat_id": ["42"], "parse_mode": ["HTML"], "disable_web_page_preview": ["true"]}
+        )
+
+    def test_a_message_has_a_headline_one_fact_on_each_line_and_links(self):
+        ref = notify.number_link("o/r", "pull", 5)
+        message = notify.compose("merged", [notify.joined("PR ", ref, ": a <b>"), "x & y"])
+        self.assertEqual(
+            message.splitlines(),
+            [
+                "🔀 <b>Merged</b>",
+                'PR <a href="https://github.com/o/r/pull/5">#5</a>: a &lt;b&gt;',
+                "x &amp; y",
+            ],
+        )
 
     def test_same_text_only_once_a_day(self):
         self.alert("a", now=0)

@@ -137,6 +137,11 @@
 						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/wait-alert.py\"", "timeout": 10}]
 					}
 				],
+				"UserPromptSubmit": [
+					{
+						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/wait-alert.py\"", "timeout": 10}]
+					}
+				],
 				"PermissionRequest": [
 					{
 						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/wait-alert.py\"", "timeout": 10}]

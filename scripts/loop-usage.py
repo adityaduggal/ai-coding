@@ -37,7 +37,8 @@ READING = ("five_hour", "five_hour_resets_at", "seven_day", "seven_day_resets_at
 def main(argv):
     now = int(time.time())
     if argv == ["--test-alert"]:
-        return 0 if notify.send("ai-coding loop: test from %s" % platform.node()) else 2
+        message = notify.compose("done", ["📦 ai-coding loop", "Test from %s" % platform.node()], "Test")
+        return 0 if notify.send(message) else 2
     if argv:
         print("usage: loop-usage.py [--test-alert]", file=sys.stderr)
         return 2
@@ -62,9 +63,9 @@ def check(now):
 
 
 def tell_owner(text, now):
-    text = "ai-coding loop: %s" % text
-    print(text, file=sys.stderr)
-    notify.alert(text, now, log_path().with_name("alerts.json"))
+    print("ai-coding loop: %s" % text, file=sys.stderr)
+    message = notify.compose("stopped", ["📦 ai-coding loop", text])
+    notify.alert(message, now, log_path().with_name("alerts.json"))
 
 
 def refuse_api_key():

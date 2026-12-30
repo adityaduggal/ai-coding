@@ -9,10 +9,12 @@ Run it from the main checkout (~/ai-coding/scripts/approved-pr.py), so that the 
 rules decide and not those of the branch. It works only in adityaduggal/ai-coding, and
 only while ai-coding.json on master has "autonomous": true.
 
-Both need an approved issue (scripts/loop-approval.py) that covers every issue of the
-branch and its commits: itself, and for an epic its checklist. A merge also needs: a green
-CI on the exact commit, no file of standards/autonomous.json that the line `Owner files:`
-of the issue does not allow, and room in the Claude limits (scripts/loop-usage.py).
+Both need, for every issue of the branch and its commits, an approved issue
+(scripts/loop-approval.py) that covers it: itself, or an epic with it in its checklist. The
+`Owner files:` lines of those approved issues count together. A merge also needs: a green
+CI on the exact commit, and no file of standards/autonomous.json that the line `Owner files:`
+of the issue does not allow. The Claude limits do not stop a merge: scripts/loop-next.py
+checks them before it starts the next session.
 
 After a merge it comments on the issues. It ticks no box: a change of the text cancels the
 approval. Then it removes the worktree and the local branch of the pull request when that
@@ -49,7 +51,6 @@ def load(name):
 guard = load("guard")
 loop_next = load("loop-next")
 worktree_check = load("worktree-check")
-usage_problem = loop_next.usage_problem
 
 SLUG = "%s/%s" % (approval.OWNER, approval.REPO)
 BASE = "master"
@@ -103,18 +104,20 @@ def require_flag():
 
 
 def approved_issues(numbers):
-    """The approved issues that cover all the numbers, such as an epic and its task."""
-    found, reasons = [], []
+    """The approved issues that cover the numbers. Each number needs one."""
+    found, reasons, covered = [], [], set()
     for issue in approval.candidates():
         reason = approval.refusal(issue, approval.events(issue["number"]))
-        if reason is None and autonomy.covers(issue, numbers):
+        if reason is None and autonomy.covered_numbers(issue) & set(numbers):
             found.append(issue)
-        reasons.append("#%d: %s" % (issue["number"], reason or "it does not cover all of these issues"))
-    if found:
+            covered |= autonomy.covered_numbers(issue)
+        reasons.append("#%d: %s" % (issue["number"], reason or "approved"))
+    missing = [n for n in numbers if n not in covered]
+    if numbers and not missing:
         return found
     raise Refused(
         "no approved issue for %s. %s"
-        % (", ".join("#%d" % n for n in numbers) or "a branch without an issue", "; ".join(reasons))
+        % (", ".join("#%d" % n for n in missing) or "a branch without an issue", "; ".join(reasons))
     )
 
 
@@ -167,17 +170,13 @@ def merge_pr(number, check_only):
         raise Refused("PR #%d: %s" % (number, problem))
     numbers = pr_issues(pr)
     issues = approved_issues(numbers)
-    issue = issues[0]
     refuse_owner_files(pr, {path for each in issues for path in autonomy.allowed_files(each["body"])})
-    limits = usage_problem()  # last, because it makes a small Claude call
-    if limits:
-        raise Refused("the Claude limits: %s" % limits)
     if check_only:
-        print("may merge: PR #%d for #%d" % (number, issue["number"]))
+        print("may merge: PR #%d for %s" % (number, names(issues)))
         return
     merge(pr)
-    report(pr, numbers, issue)
-    start_next(pr, issue["number"], clean_up(pr))
+    report(pr, numbers, issues)
+    start_next(pr, [issue["number"] for issue in issues], clean_up(pr))
 
 
 def state_problem(pr):
@@ -226,17 +225,31 @@ def merge(pr):
         raise
 
 
-def report(pr, numbers, issue):
+def names(issues):
+    return ", ".join("#%d" % issue["number"] for issue in issues)
+
+
+def report(pr, numbers, issues):
     text = "PR #%d is merged by `approved-pr.py`: %s" % (pr["number"], pr["title"])
-    for number in [n for n in numbers if n != issue["number"]]:
+    approved = [issue["number"] for issue in issues]
+    for number in [n for n in numbers if n not in approved]:
         approval.gh("issue", "comment", str(number), "--repo", SLUG, "--body", text)
     note = "%s\n\nIssues: %s. No box is ticked, because an edit cancels the approval." % (
         text,
         ", ".join("#%d" % n for n in numbers),
     )
-    approval.gh("issue", "comment", str(issue["number"]), "--repo", SLUG, "--body", note)
-    notify.tell_owner("merged PR #%d for #%d: %s" % (pr["number"], issue["number"], pr["title"]))
-    print("merged: PR #%d for #%d" % (pr["number"], issue["number"]))
+    for number in approved:
+        approval.gh("issue", "comment", str(number), "--repo", SLUG, "--body", note)
+    facts = [
+        notify.joined("🔀 PR ", notify.number_link(SLUG, "pull", pr["number"]), ": ", pr["title"]),
+        notify.joined(
+            "📦 ai-coding",
+            *[part for n in approved for part in (" · ", notify.number_link(SLUG, "issues", n))],
+        ),
+    ]
+    line = "merged PR #%d for %s: %s" % (pr["number"], names(issues), pr["title"])
+    notify.tell_owner(line, "merged", facts)
+    print("merged: PR #%d for %s" % (pr["number"], names(issues)))
 
 
 def clean_up(pr):
@@ -302,18 +315,21 @@ def update_base(pr):
     print("updated: %s" % BASE)
 
 
-def start_next(pr, number, problems):
-    """A new session for the open rest of the issue. The merge is done, so a failure here only informs."""
-    try:
-        loop_next.record_merge(number)
-    except Exception as error:
-        problems = problems + ["the state of loop-next.py: %s" % error]
-    if number in [issue["number"] for issue in pr["closingIssuesReferences"]]:
-        print("#%d is closed by this pull request" % number)
+def start_next(pr, numbers, problems):
+    """A new session for the open rest of an approved issue. The merge is done, so a failure only informs."""
+    for number in numbers:
+        try:
+            loop_next.record_merge(number)
+        except Exception as error:
+            problems = problems + ["the state of loop-next.py: %s" % error]
+    closed = [issue["number"] for issue in pr["closingIssuesReferences"]]
+    left = [number for number in numbers if number not in closed]
+    if not left:
+        print("this pull request closes %s" % ", ".join("#%d" % n for n in numbers))
     elif problems:  # an old branch stops the next session at its first step
-        notify.tell_owner("no next session for #%d, clean up first: %s" % (number, "; ".join(problems)))
+        notify.tell_owner("no next session for #%d, clean up first: %s" % (left[0], "; ".join(problems)))
     else:
-        loop_next.main([str(number)])
+        loop_next.main([str(left[0])])  # one session at a time
 
 
 if __name__ == "__main__":

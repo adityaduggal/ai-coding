@@ -87,7 +87,7 @@ class Case(unittest.TestCase):
         self.after, self.left = [], []
         for target, name, value in (
             (approved_pr.approval, "gh", self.github),
-            (approved_pr, "usage_problem", lambda: self.usage),
+            (approved_pr.loop_next, "usage_problem", lambda: self.usage),
             (approved_pr, "clean_up", lambda pr: self.after.append("clean up") or self.left),
             (approved_pr.loop_next, "record_merge", lambda number: self.after.append("merged %d" % number)),
             (approved_pr.loop_next, "main", lambda argv: self.after.append("next %s" % argv[0])),
@@ -179,6 +179,23 @@ class MergeTest(Case):
         code, text = self.run_script("merge", "50", "--check")
         self.assertEqual(code, 0, text)
 
+    def test_two_issues_that_are_approved_one_by_one_share_a_pull_request(self):
+        one = dict(self.github.epics[0], number=12, body="Owner files: rules/logs.md")
+        two = dict(one, number=13, body="Owner files: rules/git-branches.md")
+        for each in (one, two):
+            each["labels"] = {"nodes": [{"name": "approved"}]}
+        self.github.epics = [one]
+        self.github.pr["commits"].append({"messageHeadline": "fix: two (#13)"})
+        self.assert_refused("no approved issue for #13")
+        self.github.epics = [one, two]
+        self.github.files = [{"filename": "rules/logs.md"}, {"filename": "rules/git-branches.md"}]
+        self.github.pr["changedFiles"] = 2
+        self.github.pr["closingIssuesReferences"] = [{"number": 12}]
+        code, text = self.run_script("merge", "50")
+        self.assertEqual(code, 0, text)
+        self.assertEqual([args[2] for args in self.github.writes[2:]], ["12", "13"])
+        self.assertEqual(self.after, ["clean up", "merged 12", "merged 13", "next 13"])
+
     def test_a_file_list_that_is_not_complete_is_refused(self):
         self.github.pr["changedFiles"] = 2
         self.assert_refused("file list")
@@ -199,9 +216,12 @@ class MergeTest(Case):
         self.github.pr["statusCheckRollup"][0]["conclusion"] = "FAILURE"
         self.assert_refused("CI")
 
-    def test_the_limits_are_checked(self):
-        self.usage = "start: no (weekly)"
-        self.assert_refused("weekly")
+    def test_the_claude_limits_do_not_stop_a_merge(self):
+        # The work of the merging session moves the 5-hour use itself (#223).
+        self.usage = "start: no (owner is active)"
+        code, text = self.run_script("merge", "50")
+        self.assertEqual(code, 0, text)
+        self.assertIn("pr merge", self.github.verbs())
 
     def test_a_failed_merge_makes_the_pr_a_draft_again(self):
         self.github.merge_fails = True

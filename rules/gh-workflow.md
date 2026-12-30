@@ -39,12 +39,14 @@ Only in a repo whose `ai-coding.json` on the base branch has `"autonomous": true
 
 **After the approval:**
 
-1. The agent works on one branch at a time. It shows the commit summary and commits without a question. For a decision that nobody foresaw, it takes its own recommendation, writes it in the pull request and goes on.
+1. The agent works on one branch at a time. One pull request takes up to 3 approved issues and about 400 changed lines: the label is the decision, so the agent asks nothing. `python3 scripts/approved-join.py` lists what can join. After the push, while CI runs, the agent starts the next issue of that list on the same branch. If CI of the pull request fails, it fixes that first. It shows the commit summary and commits without a question. For a decision that nobody foresaw, it takes its own recommendation, writes it in the pull request and goes on.
 2. It pushes and opens the pull request with `approved-pr.py open`, leaves the worktree with `ExitWorktree` (action `keep`), and merges with `approved-pr.py merge` from the main checkout (`docs/developer/loop.md`). It uses no other way: `gh pr ready` and `gh pr merge` stay blocked.
 3. When the script refuses, the agent tells the user the reason and does not look for another way.
 4. `approved-pr.py` comments on the issue, removes the worktree and the local branch of that pull request when that is safe, and updates the base branch. The agent deletes nothing itself. The stop before `/clear` does not apply to these merges.
 5. While the approved issue is open, `approved-pr.py` starts the next session. The agent then ends its own work. With a full context and no merge, it runs `python3 ~/ai-coding/scripts/loop-next.py <issue>` and ends.
 6. Before each merge, the agent comments on the issue what is done, what was decided and what is left. The last pull request has `Closes #<issue>`, and its comment also lists suggestions for the owner. The agent starts no work on a suggestion.
+
+**More approvals.** At the start of the work, and when the list is empty, the agent asks the owner to approve more issues. It names up to 3 candidates, each with its open decisions and a recommendation for each. It does not wait for the answer.
 
 An agent never adds the label `approved`, in any way. It gives the owner the steps in `docs/developer/loop.md`. It also leaves the text and title of an approved issue alone, so it ticks no box: a change cancels the approval.
 
@@ -62,7 +64,7 @@ An agent never adds the label `approved`, in any way. It gives the owner the ste
 | A PR is always created as a draft | guard rule `gh-pr-create-not-draft` |
 | The agent never marks a PR ready | guard rule `gh-pr-ready`, and the `gh pr ready` deny rule in `standards/claude-settings.json` |
 | No merge by the agent, except of approved work | the `gh pr merge` ask rule in `standards/claude-settings.json`; `scripts/approved-pr.py` checks the approval, the files and CI |
-| The user knows that a session waits | the `PermissionRequest` and `Stop` hook `scripts/wait-alert.py` sends a Telegram message after 2 minutes |
+| The user knows that a session waits | the `scripts/wait-alert.py` hook sends "work done" at once and reminds by Telegram while a session waits (`docs/specs/telegram-messages.md`) |
 | No merge before the tests pass | GitHub refuses to merge a draft, and branch protection requires the `lint` check (`docs/developer/branch-protection.md`) |
 | The user can add work to an open draft PR (one PR, several issues) | `scripts/pr-preview.py` lists the drafts; the question comes from the guard rule `gh-pr-create-ask` |
 | A new PR while a draft PR is open needs the user's go-ahead | `scripts/pr-preview.py`, the guard rule `gh-pr-create-draft-exists`, and the draft check in `open-pr.yml` |
