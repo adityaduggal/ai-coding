@@ -43,9 +43,18 @@ def find():
         reason = approval.refusal(issue, history)
         if reason is None:
             allowed = ", ".join(sorted(autonomy.allowed_files(issue["body"]))) or "none"
+            at = notify.local_time(approval.approved_at(history))
+            slug = "%s/%s" % (approval.OWNER, approval.REPO)
+            facts = [
+                notify.joined("🔗 ", notify.number_link(slug, "issues", issue["number"]), ", approved ", at),
+                "Owner files: %s" % allowed,
+                "If that was not you, remove the label %s" % approval.LABEL,
+            ]
             notify.tell_owner(
                 "accepted issue #%d, approved at %s. Owner files: %s. If that was not you, remove the label `%s`"
-                % (issue["number"], notify.local_time(approval.approved_at(history)), allowed, approval.LABEL)
+                % (issue["number"], at, allowed, approval.LABEL),
+                "approval",
+                facts,
             )
             print("approved: #%d %s" % (issue["number"], issue["title"]))
             return 0

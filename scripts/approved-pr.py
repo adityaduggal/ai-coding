@@ -232,7 +232,18 @@ def report(pr, numbers, issue):
         ", ".join("#%d" % n for n in numbers),
     )
     approval.gh("issue", "comment", str(issue["number"]), "--repo", SLUG, "--body", note)
-    notify.tell_owner("merged PR #%d for #%d: %s" % (pr["number"], issue["number"], pr["title"]))
+    facts = [
+        notify.joined(
+            "🔀 PR ",
+            notify.number_link(SLUG, "pull", pr["number"]),
+            " for ",
+            notify.number_link(SLUG, "issues", issue["number"]),
+        ),
+        pr["title"],
+    ]
+    notify.tell_owner(
+        "merged PR #%d for #%d: %s" % (pr["number"], issue["number"], pr["title"]), "merged", facts
+    )
     print("merged: PR #%d for #%d" % (pr["number"], issue["number"]))
 
 
