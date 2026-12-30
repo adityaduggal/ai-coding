@@ -106,7 +106,7 @@ could add the label. A GitHub identity of its own for the agents closes this.
 
 You get a message:
 
-- when an answer has a `result:` line ("Work done", at once), and when you merged a pull request and the agent ran `after-merge.py`
+- when an answer has a `result:` line ("Work done", at once, with times, agents and the use of the Claude limits), and when you merged a pull request and the agent ran `after-merge.py`
 - while a session waits for you: after 2 minutes, then every 10 minutes, the last after 62 minutes. No reminder from 22:00 to 08:00. One reminder lists all sessions that wait
 - when you approve an issue, when a pull request was merged without you, or the next session does not start
 - when a check fails for any reason, and each day in the last 3 days before the Claude login ends. The same text comes at most once in 24 hours

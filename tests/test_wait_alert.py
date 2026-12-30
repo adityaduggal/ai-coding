@@ -40,6 +40,9 @@ class Case(unittest.TestCase):
         self.branch = "feat/12-one"
         self.addCleanup(wait_alert.time.tzset)  # runs after the old TZ is back
         self.patch(mock.patch.dict(os.environ, HOME=str(self.home), TZ="Asia/Kolkata", CLAUDE_JOB_DIR=""))
+        self.limits, self.processes = None, []
+        self.patch(mock.patch.object(wait_alert.runstats, "read_limits", lambda: self.limits))
+        self.patch(mock.patch.object(wait_alert, "start", self.processes.append))
         wait_alert.time.tzset()
         for target, name, value in (
             (wait_alert, "start_watcher", lambda: self.started.append(1)),
@@ -106,6 +109,18 @@ class ReminderTest(Case):
         self.assertEqual(heads[2], "⏳ <b>Still waiting, reminder 1</b>")
         self.assertIn("Last reminder", heads[-1])
         self.assertEqual(wait_alert.read_waits(), [])
+
+    def test_work_done_shows_the_limits_and_what_this_session_used(self):
+        self.limits = {"five_hour": [25, 100], "seven_day": [11, 200]}
+        self.hook("UserPromptSubmit", prompt="start")
+        self.assertEqual(self.processes, [["--limits", SESSION]])
+        self.assertEqual(wait_alert.main(["--limits", SESSION]), 0)
+        self.hook("UserPromptSubmit", prompt="next")
+        self.assertEqual(len(self.processes), 1)  # once for each session
+        self.limits = {"five_hour": [31, 100], "seven_day": [12, 200]}
+        self.stop("result: ok")
+        self.watch()
+        self.assertIn("5-hour limit 31% (+6), week 12% (+1)", self.sent[0][1])
 
     def test_a_plain_answer_is_only_reminded(self):
         self.stop()

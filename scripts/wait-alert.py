@@ -5,7 +5,8 @@ Runs on PermissionRequest (a permission, a question or a plan), on Stop (the end
 answer) and on UserPromptSubmit (the owner answered). Design: docs/specs/telegram-messages.md.
 
 The hook saves the wait and returns at once. One watcher process for all sessions sends
-"work done" at once, then a reminder after 2 minutes and every 10 minutes for 1 hour. No
+"work done" at once, with the times, the agents and the use of the Claude limits
+(scripts/lib/runstats.py), then a reminder after 2 minutes and every 10 minutes for 1 hour. No
 reminder from 22:00 to 08:00. No message has a question, answer, code or command:
 Telegram is another company. Without ~/.config/aic-loop/telegram.env it does nothing.
 
@@ -14,6 +15,7 @@ A stop that sends nothing writes why in ~/.local/state/aic-loop/wait.log.
 Usage:
     wait-alert.py              hook, JSON on stdin
     wait-alert.py --watch      the watcher
+    wait-alert.py --limits ID  save the Claude limits at the start of session ID
     wait-alert.py --samples    send one sample of each kind of message to the owner
 
 It never blocks a session: every error ends with exit 0. Python 3.8.
@@ -29,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import notify  # noqa: E402
+import runstats  # noqa: E402
 
 # Minutes after the start of the wait (rules of #224). At most 7 reminders.
 SLOTS = (2, 12, 22, 32, 42, 52, 62)
@@ -45,12 +48,15 @@ BRANCH = re.compile(r"[a-z]+/(\d+)-[\w.-]+$")
 TRANSCRIPT_TAIL = 2000000  # bytes. The last branch is near the end
 TITLE_LIMIT = 200
 LOG_LINES = 500  # rules/logs.md
+LIMITS_KEPT = 7 * 86400  # seconds
 FAILED = ("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE")
 
 
 def main(argv):
     try:
-        if argv == ["--watch"]:
+        if argv[:1] == ["--limits"]:
+            save_start_limits(argv[1])
+        elif argv == ["--watch"]:
             watch()
         elif argv == ["--samples"]:
             return 0 if all([notify.send(sample) for sample in samples()]) else 2
@@ -67,6 +73,8 @@ def hook(data):
     if event == "UserPromptSubmit":
         if not (data.get("prompt") or "").lstrip().startswith(NOT_THE_OWNER):
             path.unlink(missing_ok=True)
+            if not limits_file(data["session_id"]).exists():  # the first message of the session
+                start(["--limits", data["session_id"]])
         return
     old = read_wait(path) or {}
     wait = {
@@ -139,9 +147,29 @@ def log(line):
         pass
 
 
+def limits_file(session):
+    return state_dir() / "limits" / wait_file(session).name
+
+
+def save_start_limits(session):
+    path = limits_file(session)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for old in path.parent.glob("*.json"):
+        if time.time() - old.stat().st_mtime > LIMITS_KEPT:
+            old.unlink()
+    found = runstats.read_limits()
+    if found:
+        save(path, found)
+
+
 def start_watcher():
+    start(["--watch"])
+
+
+def start(arguments):
+    """A process of this script that goes on after the hook returned."""
     subprocess.Popen(
-        [sys.executable, str(Path(__file__).resolve()), "--watch"],
+        [sys.executable, str(Path(__file__).resolve())] + arguments,
         cwd=str(Path.home()),  # the worktree may be removed in the meantime
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
@@ -188,11 +216,19 @@ def tick():
     waits = read_waits()
     for path, wait in waits:
         if wait["done"] and not wait["told"]:  # at once, day and night
-            send(message("done", [wait]))
+            send(message("done", [wait], extra=summary(wait)))
             wait["told"] = True
             update(path, wait)
     if any(due_at(wait) <= now for _, wait in waits):
         remind(now, waits)
+
+
+def summary(wait):
+    try:
+        start_limits = json.loads(limits_file(wait["session"]).read_text())
+    except (OSError, ValueError):
+        start_limits = None
+    return runstats.facts(wait["transcript"], start_limits, runstats.read_limits())
 
 
 def due_at(wait):
@@ -291,7 +327,7 @@ def name_of(wait):
     return wait["job"] or wait["session"][:8]
 
 
-def message(kind, waits, number=0):
+def message(kind, waits, number=0, extra=()):
     """number is the slot: 0 the first reminder, len(SLOTS) - 1 the last one."""
     facts = []
     for wait in waits:
@@ -303,7 +339,7 @@ def message(kind, waits, number=0):
         headline = "Still waiting, reminder %d" % number
     if len(waits) > 1:
         headline = "%s: %d sessions wait" % (headline or "Waiting for your input", len(waits))
-    return notify.compose(kind, facts, headline)
+    return notify.compose(kind, facts + list(extra), headline)
 
 
 def work(wait):
