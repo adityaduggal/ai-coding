@@ -46,6 +46,11 @@ workflows:
         tier: mid
         agent: builder
         skills: [superpowers:subagent-driven-development, superpowers:test-driven-development, frappe-app-dev, frappe-app-rules, code-style]
+      - id: report-explainer
+        do: When a Script Report changed, add or update its explainer below the data (rules/report-explainer.md).
+        tier: mid
+        agent: builder
+        skills: [frappe-app-rules]
       - id: run-tests
         do: Print the run-tests command. The user runs it. A small model reads the output and returns only the failures.
         tier: small
@@ -114,6 +119,11 @@ workflows:
         tier: mid
         agent: builder
         skills: [frappe-app-dev, frappe-app-rules, code-style]
+      - id: report-explainer
+        do: When a Script Report changed, add or update its explainer below the data (rules/report-explainer.md).
+        tier: mid
+        agent: builder
+        skills: [frappe-app-rules]
       - id: run-tests
         do: Print the run-tests command. The user runs it. A small model reads the output and returns only the failures.
         tier: small

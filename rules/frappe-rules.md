@@ -7,6 +7,7 @@ The baseline rules for every Frappe app. The upstream files are vendored in `rul
 | Any code change | `rules/vendor/karpathy-guidelines.md` |
 | Frappe code change | `rules/vendor/frappe-agents.md` |
 | Review a diff or PR | `rules/vendor/frappe-code-review.md` |
+| Add or change a Script Report | `rules/report-explainer.md` |
 
 The frappe files come from `develop`. Some rules there do not apply to an older Frappe major. The differences for each major are in `skills/frappe-app-rules/references/v<FRAPPE_MAJOR>.md` (`FRAPPE_MAJOR`: `rules/env-check.md`).
 

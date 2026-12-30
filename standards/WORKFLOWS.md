@@ -16,6 +16,7 @@ ai-coding root. In another repo, run `python3 <ai-coding root>/scripts/<name>`.
 | `issue` | small | chores | - | agent | Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md). |
 | `plan` | large | thinker | superpowers:brainstorming, superpowers:writing-plans, frappe-app-dev, frappe-app-rules | agent | Write the spec and its task list in docs/specs/. |
 | `implement` | mid | builder | superpowers:subagent-driven-development, superpowers:test-driven-development, frappe-app-dev, frappe-app-rules, code-style | agent | Use one fresh subagent for each task. Write the failing test, then the code. Ask before each commit (rules/token-savings.md). |
+| `report-explainer` | mid | builder | frappe-app-rules | agent | When a Script Report changed, add or update its explainer below the data (rules/report-explainer.md). |
 | `run-tests` | small | digest | - | user | Print the run-tests command. The user runs it. A small model reads the output and returns only the failures. |
 | `migrate` | - | - | - | user | Print the bench migrate command when a patch or a doctype changed. The user runs it. |
 | `review` | large | reviewer | frappe-code-review | agent | Review the diff against the spec. |
@@ -37,6 +38,7 @@ ai-coding root. In another repo, run `python3 <ai-coding root>/scripts/<name>`.
 | `investigate` | mid | builder | superpowers:systematic-debugging, fix-issue, frappe-app-rules | agent | Find the cause before any change. Reproduce the bug. |
 | `failing-test` | mid | builder | superpowers:test-driven-development | agent | Write a test that fails for the bug. |
 | `fix` | mid | builder | frappe-app-dev, frappe-app-rules, code-style | agent | Make the smallest change that fixes the cause. |
+| `report-explainer` | mid | builder | frappe-app-rules | agent | When a Script Report changed, add or update its explainer below the data (rules/report-explainer.md). |
 | `run-tests` | small | digest | - | user | Print the run-tests command. The user runs it. A small model reads the output and returns only the failures. |
 | `migrate` | - | - | - | user | Print the bench migrate command when a patch or a doctype changed. The user runs it. |
 | `review` | large | reviewer | frappe-code-review | agent | Review the diff. |
