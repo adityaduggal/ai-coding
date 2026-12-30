@@ -93,6 +93,7 @@ class Case(unittest.TestCase):
             (approved_pr.loop_next, "main", lambda argv: self.after.append("next %s" % argv[0])),
             (approved_pr.notify, "send", lambda text: True),
             (approved_pr.notify, "alert", lambda *args: True),
+            (approved_pr.wait_alert, "own_line", lambda: "💬 Session: aic-worker"),
         ):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
@@ -121,6 +122,11 @@ class MergeTest(Case):
         self.assertEqual(merge[merge.index("--match-head-commit") + 1], SHA)
         self.assertEqual([args[2] for args in self.github.writes[2:]], ["12", "7"])
         self.assertEqual(self.after, ["clean up", "merged 7", "next 7"])
+
+    def test_the_merged_message_names_the_session(self):
+        with mock.patch.object(approved_pr.notify, "tell_owner") as told:
+            self.run_script("merge", "50")
+        self.assertIn("💬 Session: aic-worker", told.call_args[0][2])
 
     def test_an_approved_issue_that_is_no_epic_merges_and_closes(self):
         self.github.epics[0].update(number=12, body="Text", labels={"nodes": [{"name": "approved"}]})

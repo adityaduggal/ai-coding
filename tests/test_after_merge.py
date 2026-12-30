@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 import subprocess
@@ -44,6 +45,27 @@ def issue(number, title, state="OPEN", labels=(), body=""):
         "body": body,
         "url": "https://github.com/o/r/issues/%d" % number,
     }
+
+
+class MergedMessageTest(unittest.TestCase):
+    def test_it_names_the_session_that_worked_on_the_branch(self):
+        spec = importlib.util.spec_from_file_location("after_merge", ROOT / "scripts" / "after-merge.py")
+        after_merge = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(after_merge)
+        pr = {
+            "url": "https://github.com/owner/repo/pull/5",
+            "number": 5,
+            "title": "t",
+            "headRefName": "fix/1-a",
+        }
+        asked = []
+        worker = mock.Mock(worker_line=lambda *args: asked.append(args) or "💬 Session: aic-worker")
+        with mock.patch.object(after_merge, "load_script", lambda name: worker):
+            with mock.patch.object(after_merge.notify, "credentials", lambda: ("t", "1")):
+                with mock.patch.object(after_merge.notify, "alert") as alert:
+                    after_merge.tell_merged(pr, [1])
+        self.assertEqual(asked, [("owner/repo", "fix/1-a")])
+        self.assertIn("💬 Session: aic-worker", alert.call_args[0][0])
 
 
 class AfterMergeTest(unittest.TestCase):

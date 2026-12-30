@@ -51,6 +51,7 @@ def load(name):
 # Loaded now: the update of master after a merge changes the files.
 guard = load("guard")
 loop_next = load("loop-next")
+wait_alert = load("wait-alert")
 worktree_check = load("worktree-check")
 
 SLUG = "%s/%s" % (approval.OWNER, approval.REPO)
@@ -247,6 +248,8 @@ def report(pr, numbers, issues):
             *[part for n in approved for part in (" · ", notify.number_link(SLUG, "issues", n))],
         ),
     ]
+    session = wait_alert.own_line()
+    facts += [session] if session else []
     line = "merged PR #%d for %s: %s" % (pr["number"], names(issues), pr["title"])
     notify.tell_owner(line, "merged", facts)
     print("merged: PR #%d for %s" % (pr["number"], names(issues)))

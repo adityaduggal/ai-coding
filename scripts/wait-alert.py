@@ -10,6 +10,9 @@ The hook saves the wait and returns at once. One watcher process for all session
 reminder from 22:00 to 08:00. No message has a question, answer, code or command:
 Telegram is another company. Without ~/.config/aic-loop/telegram.env it does nothing.
 
+The watcher starts a new one when this script or lib/ changes. A stop also records which
+session worked on the branch, for the "Merged" message.
+
 A stop that sends nothing writes why in ~/.local/state/aic-loop/wait.log.
 
 Usage:
@@ -49,7 +52,7 @@ BRANCH = re.compile(r"[a-z]+/(\d+)-[\w.-]+$")
 TRANSCRIPT_TAIL = 2000000  # bytes. The last branch is near the end
 TITLE_LIMIT = 200
 LOG_LINES = 500  # rules/logs.md
-LIMITS_KEPT = 7 * 86400  # seconds
+STATE_KEPT = 7 * 86400  # seconds, for the files of limits/ and workers/
 FAILED = ("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE")
 
 
@@ -77,6 +80,8 @@ def hook(data):
             if not limits_file(data["session_id"]).exists():  # the first message of the session
                 start(["--limits", data["session_id"]])
         return
+    if event == "Stop":
+        remember_worker(data)
     old = read_wait(path) or {}
     wait = {
         "session": data["session_id"],
@@ -84,7 +89,7 @@ def hook(data):
         "since": time.time(),
         "cwd": data.get("cwd") or ".",
         "transcript": data.get("transcript_path") or "",
-        "job": Path(os.environ.get("CLAUDE_JOB_DIR") or "").name,
+        "job": job_id(),
         "sent": 0,
         "shift": 0,
         "done": False,
@@ -148,16 +153,59 @@ def log(line):
         pass
 
 
+def worker_file(slug, branch):
+    return state_dir() / "workers" / (re.sub(r"[^\w-]", "-", slug + "/" + branch) + ".json")
+
+
+def remember_worker(data):
+    """Save which session works on the branch. "Merged" may come from another session."""
+    cwd = data.get("cwd") or "."
+    branch = work_branch({"cwd": cwd, "transcript": data.get("transcript_path") or ""})[0]
+    slug = repo_slug(cwd) if branch else ""
+    if not slug:
+        return
+    path = worker_file(slug, branch)
+    drop_old(path.parent)
+    save(path, {"session": data["session_id"], "job": job_id()})
+
+
+def job_id():
+    return Path(os.environ.get("CLAUDE_JOB_DIR") or "").name
+
+
+def session_line(who):
+    """who has "session" and "job". An empty text when both are empty."""
+    name = name_of(who, sessions() or [])
+    return "💬 Session: %s" % name if name else ""
+
+
+def worker_line(slug, branch):
+    """The session line of the session that worked on the branch, or an empty text."""
+    try:
+        who = json.loads(worker_file(slug, branch).read_text())
+    except (OSError, ValueError):
+        return ""
+    return session_line(who)
+
+
+def own_line():
+    """The session line of the session that runs this process, or an empty text."""
+    return session_line({"session": os.environ.get("CLAUDE_CODE_SESSION_ID") or "", "job": job_id()})
+
+
+def drop_old(folder):
+    for old in folder.glob("*.json"):
+        if time.time() - old.stat().st_mtime > STATE_KEPT:
+            old.unlink()
+
+
 def limits_file(session):
     return state_dir() / "limits" / wait_file(session).name
 
 
 def save_start_limits(session):
     path = limits_file(session)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    for old in path.parent.glob("*.json"):
-        if time.time() - old.stat().st_mtime > LIMITS_KEPT:
-            old.unlink()
+    drop_old(path.parent)
     found = runstats.read_limits()
     if found:
         save(path, found)
@@ -181,15 +229,26 @@ def start(arguments):
 
 def watch():
     """Serve all waits until none is left. Only one watcher runs."""
+    loaded = code_stamp()
     while read_waits():
         lock = take_lock()
         if lock is None:
             return
         with lock:
-            while read_waits():
+            while read_waits() and code_stamp() == loaded:
                 tick()
                 time.sleep(TICK)
+        if code_stamp() != loaded:  # Python keeps the old code: a new process takes over
+            start(["--watch"])  # the lock is free now
+            return
         # The loop looks again: a hook may have saved a wait while this one still held the lock.
+
+
+def code_stamp():
+    """The times of the files of this code. A pull changes them."""
+    script = Path(__file__).resolve()
+    files = [script] + sorted((script.parent / "lib").glob("*.py"))
+    return [path.stat().st_mtime_ns for path in files]
 
 
 def take_lock():
