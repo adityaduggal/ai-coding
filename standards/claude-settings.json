@@ -4,6 +4,7 @@
 		"global": {
 			"permissions": {
 				"deny": [
+					"Read(~/.config/gh/hosts.yml)",
 					"mcp__ha-mcp__ha_config_set_automation",
 					"mcp__ha-mcp__ha_config_remove_automation",
 					"mcp__ha-mcp__ha_config_set_script",
@@ -173,7 +174,7 @@
 				],
 				"PreToolUse": [
 					{
-						"matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|Agent|Task|EnterWorktree|WebSearch|WebFetch|mcp__.*__ha_.*",
+						"matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|Agent|Task|EnterWorktree|WebSearch|WebFetch|mcp__.*__ha_.*|mcp__.*[Gg]it[Hh]ub.*|mcp__.*__(navigate|preview_start|tabs_create.*)",
 						"hooks": [{"type": "command", "command": "python3 \"$HOME/ai-coding/scripts/guard.py\"", "timeout": 30}]
 					},
 					{

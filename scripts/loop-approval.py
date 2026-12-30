@@ -48,6 +48,7 @@ def find():
             facts = [
                 notify.joined("🔗 ", notify.number_link(slug, "issues", issue["number"]), ", approved ", at),
                 "Owner files: %s" % allowed,
+                "Added on: GitHub",
                 "If that was not you, remove the label %s" % approval.LABEL,
             ]
             notify.tell_owner(

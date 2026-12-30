@@ -97,3 +97,21 @@ or week. The step comes from a text search in the last answer, so it is an estim
 ## Open Questions
 
 None.
+
+## Approval by Telegram (#220, design only)
+
+Not built. It waits for a machine where no agent session runs, such as the Home Assistant
+server or a small VM. Until then there is no Telegram approval.
+
+1. The listener runs on that machine as its own service, with its own bot and its own GitHub
+   token that can only write issue labels. No agent session can start, stop or change it.
+2. It reads messages only from the chat id of the owner. It ignores every other chat and
+   every forwarded message.
+3. The owner sends `approve <issue>`. The bot answers with the issue number, the title and a
+   one-time code. The code ends after 5 minutes and after one use.
+4. The owner sends the code back. Only then the listener adds the label, and writes a comment
+   on the issue: `Approved by Telegram`.
+5. The approval message says `Added on: Telegram` when that comment is there.
+
+Open before the build: `loop-approval.py` accepts the label only from the owner's login, so
+the listener's token must belong to the owner.

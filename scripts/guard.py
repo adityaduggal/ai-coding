@@ -692,7 +692,24 @@ def mcp_group_target(rule, tool_input, cwd):
     return None
 
 
-MCP_CHECKS = {"critical-domain": mcp_critical_domain, "group-target": mcp_group_target}
+def mcp_approved_label(rule, tool_input, cwd):
+    """The call when a value is the label `approved`. Else None."""
+    text = json.dumps(tool_input).lower()
+    return call_detail(tool_input) if '"%s"' % ownerlabel.LABEL in text else None
+
+
+def mcp_github_page(rule, tool_input, cwd):
+    """The call when it opens a page of github.com. Else None."""
+    text = json.dumps(tool_input).lower()
+    return call_detail(tool_input) if re.search(r"(?<![\w.-])(www\.)?github\.com\b", text) else None
+
+
+MCP_CHECKS = {
+    "critical-domain": mcp_critical_domain,
+    "group-target": mcp_group_target,
+    "approved-label": mcp_approved_label,
+    "github-page": mcp_github_page,
+}
 
 
 def mcp_hits(tool, tool_input, cwd):
