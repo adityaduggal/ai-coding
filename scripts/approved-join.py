@@ -25,7 +25,6 @@ import autonomy  # noqa: E402
 MAX_ISSUES = 3
 MAX_LINES = 400
 BASE = "origin/master"
-DEPENDS = re.compile(r"^(?:depends on|blocked by)\b:?(.*)$", re.I | re.M)
 OPEN_TASK = re.compile(r"^\s*[-*] \[ \] #(\d+)\b", re.M)
 
 
@@ -67,8 +66,7 @@ def joinable(done):
 
 def waits(issue, done):
     """True when an issue that this one depends on is open and not done on this branch."""
-    text = " ".join(DEPENDS.findall(autonomy.visible(issue["body"])))
-    return any(int(n) not in done and open_issue(int(n)) for n in re.findall(r"#(\d+)", text))
+    return any(n not in done and open_issue(n) for n in autonomy.depends_on(issue["body"]))
 
 
 def open_issue(number):
