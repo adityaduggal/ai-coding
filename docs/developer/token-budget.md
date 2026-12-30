@@ -133,3 +133,37 @@ Baseline, 2026-12-17 to 2026-12-30, before the guard rule. Web searches on the m
 | **Both machines** | **21** | **2** | **23** |
 
 In the same days Haiku subagents on WSL made 18 web searches and 53 page fetches.
+
+## One real task for each agent (#109)
+
+Each agent ran one real task on 2026-12-30 (UTC). All runs were in one session on WSL.
+Measure with:
+
+```sh
+python3 scripts/model-usage.py <folder of the session> --days 1 --until 2026-12-30
+```
+
+The folder of a session is `~/.claude/projects/<project>/<session id>`.
+
+The model and the effort of each run match [`standards/agents.yml`](../../standards/agents.yml)
+and [`standards/models.yml`](../../standards/models.yml). The agents are described in
+[`agents.md`](agents.md).
+
+| Agent | Task | Model | Effort | First prompt | Largest prompt |
+|---|---|---|---|---|---|
+| web-lookup | Three facts from the Claude docs and GitHub | claude-haiku-5-5 | low | 5,675 | 26,945 |
+| Explore | Git calls that need a git newer than 2.25 (#214) | claude-haiku-5-5 | low | 6,720 | 22,960 |
+| digest | Tests, warnings and versions in a CI log | claude-haiku-5-5 | low | 7,040 | 35,208 |
+| chores | Draft of the commit and PR text | claude-haiku-5-5 | low | 7,280 | 16,431 |
+| patcher | Tick task 7 in the spec | claude-haiku-5-5 | low | 7,712 | 18,844 |
+| writer | This section | claude-haiku-5-5 | medium | 8,178 | 24,337 |
+| builder | Cause of 3 failing tests (#214) | claude-sonnet-5-6 | medium | 20,613 | 32,782 |
+| thinker | Cause and fix of the `is_lan()` bug (#214) | claude-opus-5-6 | high | 20,719 | 44,386 |
+| reviewer | Review of this section | claude-opus-5-6 | medium | 20,047 | 61,881 |
+
+The target for small agents comes from [task 7 in the agent set spec](../specs/agent-set.md#tasks).
+Small agents start under 10,000 tokens and stay under 100,000 tokens. All six small
+agents met both limits. One run each is a small sample.
+
+`builder`, `thinker` and `reviewer` start higher. They load `CLAUDE.md` and have the Skill
+tool. See [the agents table in the spec](../specs/agent-set.md#the-agents).
