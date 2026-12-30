@@ -58,8 +58,8 @@ merge, pull `~/ai-coding` to update them.
 
 ## Status line
 
-`scripts/statusline.py` shows the repo, the branch, the model, the effort
-and the context use:
+`scripts/statusline.py` shows the repo, the branch, the model, the effort,
+the context use, and the agents of the last 10 minutes ([`agents.md`](agents.md)):
 
 ```
 ai-coding (master) | Opus 5.5 | effort:medium | ctx 42% 85k/200k

@@ -2,8 +2,8 @@
 
 Generated from `workflows.yml` by `scripts/render-workflows.py`. Do not edit.
 Model tiers map to models in `models.yml`. Run a step in an agent of its tier
-(small `chores`, `digest`, `Explore`, `patcher`; mid `builder`; large `thinker`,
-`reviewer`; data in `agents.yml`). Step 1 is always the env check
+(small `chores`, `digest`, `Explore`, `patcher`, `writer`; mid `builder`; large
+`thinker`, `reviewer`; data in `agents.yml`). Step 1 is always the env check
 (`rules/env-check.md`). The agent asks before each commit. Steps marked
 `user` are run by the user. A `scripts/` path below is relative to the
 ai-coding root. In another repo, run `python3 <ai-coding root>/scripts/<name>`.
@@ -19,7 +19,7 @@ ai-coding root. In another repo, run `python3 <ai-coding root>/scripts/<name>`.
 | `run-tests` | small | - | user | Print the run-tests command. The user runs it. A small model reads the output and returns only the failures. |
 | `migrate` | - | - | user | Print the bench migrate command when a patch or a doctype changed. The user runs it. |
 | `review` | large | frappe-code-review | agent | Review the diff against the spec. |
-| `docs` | mid | technical-writing | agent | Update the docs the change affects (doc-impact checkbox). |
+| `docs` | small | technical-writing | agent | Update the docs the change affects (doc-impact checkbox). |
 | `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
 | `local-test` | - | - | user | In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands. |
 | `push` | - | - | user | Print the push command. The user runs it. |
@@ -148,7 +148,7 @@ ai-coding root. In another repo, run `python3 <ai-coding root>/scripts/<name>`.
 | `approve` | - | - | user | The user reviews the plan and says go or asks for changes. |
 | `apply` | - | - | user | Print the restore steps for the spare instance. The user restores the backup there. The agent never restores a backup and never touches the live server. |
 | `verify` | mid | - | agent | Read the spare instance at tier T0 and compare it with the plan. List each entity, automation, helper, integration and add-on that is missing or different. Report the time the restore took. |
-| `report` | mid | - | agent | Write the result to docs (date, backup used, time taken, gaps, fixes to make). Open a gh issue for each gap, after the user agrees. |
+| `report` | small | - | agent | Write the result to docs (date, backup used, time taken, gaps, fixes to make). Open a gh issue for each gap, after the user agrees. |
 | `commit` | small | - | agent | Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. |
 | `push` | - | - | user | Print the push command. The user runs it. |
 | `pr` | small | - | agent | Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready. |

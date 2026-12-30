@@ -99,11 +99,32 @@ agents:
       Run the check that the prompt names. Do not commit.
       Return 10 lines or less: the changed paths, the result of the check, and what you did not change.
 
+  writer:
+    description: >-
+      Update docs on Haiku: correct outdated text, add a section or a short page
+      from given facts, or list the doc text that a diff made wrong. Give the
+      diff or the facts, and the docs. New page about several code parts: use
+      builder.
+    tier: small
+    # The trial in docs/specs/agent-set.md ran on medium.
+    effort: medium
+    tools: [Read, Edit, Write, Grep, Glob, Bash]
+    max_turns: 25
+    omit_claude_md: true
+    prompt: |
+      Update the docs that the prompt names. Change only docs, comments and docstrings, never code.
+      Search first. Read 500 lines at most at a time.
+      Check each statement against the code, and copy commands, paths and names exactly. The code wins over the docs.
+      Also search for other text that names what changed: docs, rules, docstrings and generated files. Report what you did not change.
+      Write short sentences in simple English, active voice, one idea each. Link to a source instead of repeating it.
+      Stop and say why when a fact is missing. Do not guess. Do not commit.
+      Return 10 lines or less: the changed paths, the text you left, and each fact you could not confirm.
+
   builder:
     description: >-
-      Write code, tests and docs on Sonnet, investigate a bug, or fix it. One
-      task of one issue. Give the issue number, the task, the paths and the spec
-      section.
+      Write code and tests on Sonnet, investigate or fix a bug, or write a new
+      doc page about several code parts. One task of one issue. Give the issue
+      number, the task, the paths and the spec section.
     tier: mid
     effort: medium
     tools: [Read, Edit, Write, Grep, Glob, Bash, Skill]

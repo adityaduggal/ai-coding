@@ -53,7 +53,7 @@ workflows:
         skills: [frappe-code-review]
       - id: docs
         do: Update the docs the change affects (doc-impact checkbox).
-        tier: mid
+        tier: small
         skills: [technical-writing]
       - id: commit
         do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
@@ -376,7 +376,7 @@ workflows:
         tier: mid
       - id: report
         do: Write the result to docs (date, backup used, time taken, gaps, fixes to make). Open a gh issue for each gap, after the user agrees.
-        tier: mid
+        tier: small
       - id: commit
         do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
         tier: small

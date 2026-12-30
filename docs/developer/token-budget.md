@@ -110,7 +110,8 @@ Open (#105):
 
 ## Web searches and agent calls for each model (#109, #112)
 
-Web search belongs on Haiku: the guard blocks it on other models. Measure with:
+Web search belongs on Haiku: the guard blocks it on other models. The script
+also shows the effort, the first prompt and the largest prompt of each agent. Measure with:
 
 ```sh
 python3 scripts/model-usage.py --days 14

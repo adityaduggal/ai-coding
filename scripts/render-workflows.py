@@ -19,8 +19,8 @@ HEADER = """# Workflows
 
 Generated from `workflows.yml` by `scripts/render-workflows.py`. Do not edit.
 Model tiers map to models in `models.yml`. Run a step in an agent of its tier
-(small `chores`, `digest`, `Explore`, `patcher`; mid `builder`; large `thinker`,
-`reviewer`; data in `agents.yml`). Step 1 is always the env check
+(small `chores`, `digest`, `Explore`, `patcher`, `writer`; mid `builder`; large
+`thinker`, `reviewer`; data in `agents.yml`). Step 1 is always the env check
 (`rules/env-check.md`). The agent asks before each commit. Steps marked
 `user` are run by the user. A `scripts/` path below is relative to the
 ai-coding root. In another repo, run `python3 <ai-coding root>/scripts/<name>`.

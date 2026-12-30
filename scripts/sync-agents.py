@@ -38,7 +38,7 @@ AGENT_TEMPLATE = """---
 MARK = "<!-- Written by scripts/sync-agents.py "
 HINT = (
     "Model tiers (standards/WORKFLOWS.md): run each workflow step in an agent of its tier."
-    " Small: chores, digest, Explore, patcher. Mid: builder. Large: thinker, reviewer."
+    " Small: chores, digest, Explore, patcher, writer. Mid: builder. Large: thinker, reviewer."
     " Web search and page reading: only in web-lookup."
 )
 EFFORT_VARIABLE = "CLAUDE_CODE_EFFORT_LEVEL"

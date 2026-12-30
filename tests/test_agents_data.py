@@ -24,7 +24,7 @@ class AgentsDataTest(unittest.TestCase):
 
     def test_agents_of_each_tier(self):
         tiers = {
-            "small": {"web-lookup", "Explore", "digest", "chores", "patcher"},
+            "small": {"web-lookup", "Explore", "digest", "chores", "patcher", "writer"},
             "mid": {"builder"},
             "large": {"thinker", "reviewer"},
         }

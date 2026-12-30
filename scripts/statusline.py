@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Claude Code status line: repo, branch, model, effort and context use.
+"""Claude Code status line: repo, branch, model, effort, context use and agents.
 
 Claude Code sends the session state as JSON on stdin and shows the first line
 printed. Python only, so it does not need jq. Example:
