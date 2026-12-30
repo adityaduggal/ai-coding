@@ -105,6 +105,20 @@ class ModelUsageTest(unittest.TestCase):
             ],
         )
 
+    def test_agent_runs_show_effort_first_and_largest_prompt(self):
+        def turn(cached, new, day=DAY):
+            usage = {"input_tokens": 2, "cache_read_input_tokens": cached, "cache_creation_input_tokens": new}
+            row = {"type": "assistant", "timestamp": day, "attributionAgent": "digest", "effort": "low"}
+            return dict(row, message={"model": "claude-haiku-5-5", "usage": usage, "content": []})
+
+        self.write("p/s/subagents/agent-a.jsonl", turn(0, 5000), turn(5000, 90000), turn(5000, 100))
+        self.write("p/s/subagents/agent-b.jsonl", turn(0, 7000))
+        self.write("p/s/subagents/agent-old.jsonl", turn(0, 999999, day="2026-12-01T00:00:00Z"))
+        self.write("p/s.jsonl", turn(0, 500000))
+        row = {"agent": "digest", "model": "claude-haiku-5-5", "effort": "low"}
+        self.assertEqual(self.report()["runs"], [dict(row, runs=2, first_prompt=7002, largest_prompt=95002)])
+        self.assertIn("95002", self.run_script())
+
     def test_several_folders_are_added_up(self):
         self.write("wsl/p/s.jsonl", call("WebSearch", "1"))
         self.write("win/p/s.jsonl", call("WebSearch", "2"))

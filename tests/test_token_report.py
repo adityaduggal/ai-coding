@@ -92,6 +92,13 @@ class TokenReportTest(unittest.TestCase):
         self.assertNotIn("plugin off@m", data["components"])
         self.assertGreater(data["components"]["plugin on@m"], 200)
 
+    def test_counts_the_name_and_description_of_user_agents(self):
+        agents = self.home / ".claude" / "agents"
+        agents.mkdir(parents=True)
+        (agents / "a.md").write_text("---\nname: abcd\ndescription: %s\n---\nprompt\n" % ("x" * 36))
+        self.assertEqual(self.run_report()[1]["components"]["agents"], 10)
+        self.assertNotIn("agents", self.run_report("--repo-only")[1]["components"])
+
     def test_flags_description_over_1024_characters(self):
         skill(self.repo / ".claude" / "skills" / "long", "long", "d" * 1025)
         skill(self.repo / ".claude" / "skills" / "full", "full", "d" * 1024)

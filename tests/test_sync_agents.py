@@ -19,24 +19,26 @@ class SyncAgentsTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_script(self, *args):
+    def run_script(self, *args, **extra):
         env = dict(os.environ, SYNC_AGENTS_DIR=str(self.dir))
+        env.pop("CLAUDE_CODE_EFFORT_LEVEL", None)
+        env.update(extra)
         return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=env)
 
-    def test_writes_one_agent_for_each_tier_with_the_model_from_models_yml(self):
+    def test_the_model_of_each_agent_comes_from_its_tier(self):
         self.assertEqual(self.run_script().returncode, 0)
-        for tier, model in (
-            ("large", "claude-opus-5-6"),
-            ("mid", "claude-sonnet-5-6"),
-            ("small", "claude-haiku-5-5"),
+        for name, model in (
+            ("thinker", "claude-opus-5-6"),
+            ("builder", "claude-sonnet-5-6"),
+            ("chores", "claude-haiku-5-5"),
         ):
-            text = (self.dir / ("ai-%s.md" % tier)).read_text()
-            self.assertIn("name: ai-%s\n" % tier, text)
+            text = (self.dir / (name + ".md")).read_text()
+            self.assertIn("name: %s\n" % name, text)
             self.assertIn("model: %s\n" % model, text)
 
-    def test_agent_does_one_task_and_does_not_commit_without_approval(self):
+    def test_builder_does_one_task_and_does_not_commit_without_approval(self):
         self.run_script()
-        text = (self.dir / "ai-mid.md").read_text()
+        text = (self.dir / "builder.md").read_text()
         self.assertIn("Do one task of one issue.", text)
         self.assertIn("Do not commit unless the prompt says that the user approved this commit.", text)
         self.assertIn("10 lines or less", text)
@@ -48,23 +50,39 @@ class SyncAgentsTest(unittest.TestCase):
 
     def test_changed_file_is_rewritten_and_other_files_stay(self):
         self.run_script()
-        (self.dir / "ai-mid.md").write_text("changed")
+        (self.dir / "builder.md").write_text("changed")
         (self.dir / "mine.md").write_text("mine")
         self.assertEqual(self.run_script("--check").returncode, 1)
         self.run_script()
         self.assertEqual(self.run_script("--check").returncode, 0)
         self.assertEqual((self.dir / "mine.md").read_text(), "mine")
 
+    def test_removes_its_own_file_that_is_no_longer_in_the_data(self):
+        self.run_script()
+        old, mine = self.dir / "old-agent.md", self.dir / "mine.md"
+        old.write_text(
+            "---\nname: old-agent\n---\n<!-- Written by scripts/sync-agents.py from x. Do not edit. -->\n"
+        )
+        mine.write_text("My notes on scripts/sync-agents.py.\n")
+        check = self.run_script("--check")
+        self.assertEqual(check.returncode, 1)
+        self.assertIn("old-agent.md", check.stdout)
+        self.assertTrue(old.is_file())
+        self.assertIn("removed old-agent.md", self.run_script().stdout)
+        self.assertFalse(old.exists())
+        self.assertTrue(mine.is_file())
+        self.assertEqual(self.run_script("--check").returncode, 0)
+
     def test_check_changes_nothing(self):
         self.run_script("--check")
         self.assertFalse(self.dir.exists())
 
-    def test_hook_writes_and_names_the_subagents_in_one_line(self):
+    def test_hook_writes_and_names_the_agents_in_one_line(self):
         result = self.run_script("--hook")
         self.assertEqual(result.returncode, 0)
         self.assertEqual(len(result.stdout.strip().splitlines()), 1)
-        self.assertIn("ai-large", result.stdout)
-        self.assertTrue((self.dir / "ai-small.md").is_file())
+        self.assertIn("thinker", result.stdout)
+        self.assertTrue((self.dir / "chores.md").is_file())
 
     def test_web_lookup_runs_on_haiku_with_only_the_web_tools(self):
         self.run_script()
@@ -81,6 +99,14 @@ class SyncAgentsTest(unittest.TestCase):
                 "omitClaudeMd": True,
             },
         )
+
+    def test_warns_when_a_variable_overrides_the_effort_of_every_agent(self):
+        for args in (("--hook",), ("--check",), ()):
+            with self.subTest(args=args):
+                self.assertIn(
+                    "CLAUDE_CODE_EFFORT_LEVEL", self.run_script(*args, CLAUDE_CODE_EFFORT_LEVEL="max").stdout
+                )
+                self.assertNotIn("CLAUDE_CODE_EFFORT_LEVEL", self.run_script(*args).stdout)
 
     def test_hook_names_web_lookup(self):
         self.assertIn("web-lookup", self.run_script("--hook").stdout)

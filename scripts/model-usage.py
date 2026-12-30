@@ -9,6 +9,8 @@ id counts once, over all folders.
 - calls: for each tool, the model that made the call, in the main session or in a subagent
 - failed: calls with an error result, such as a denied call. They are not in `calls`
 - agents: for each agent type, the model that it ran on
+- runs: for each agent type, model and effort, the number of runs, the largest first
+  prompt and the largest prompt in tokens. Above 100k tokens Haiku costs 5 times more
 
 Usage:
     model-usage.py [folder ...] [--days N] [--until YYYY-MM-DD] [--json]
@@ -30,6 +32,7 @@ from pathlib import Path
 
 AGENT_TOOLS = ("Agent", "Task")  # Task is the old name
 TOOLS = ("WebSearch", "WebFetch") + AGENT_TOOLS
+PROMPT_TOKENS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
 
 def main(argv):
@@ -65,6 +68,7 @@ class Usage:
         self.calls = {}  # call id: (tool, model, place, agent type)
         self.failed = set()
         self.agent_models = {}  # call id: model that the agent ran on
+        self.prompts = {}  # transcript name: ((agent, model, effort), prompt size of each turn)
 
     def read_folder(self, folder):
         for path in sorted(folder.glob("**/*.jsonl")):
@@ -72,6 +76,8 @@ class Usage:
             with path.open(errors="replace") as lines:
                 for line in lines:
                     self.read_line(line, place)
+                    if place == "subagent":
+                        self.read_prompt(line, path.name)
 
     def read_line(self, line, place):
         # The text test is much faster than JSON on every line.
@@ -89,6 +95,19 @@ class Usage:
                 self.add_call(row, block, place)
             elif block.get("type") == "tool_result":
                 self.add_result(row, block)
+
+    def read_prompt(self, line, run):
+        if '"usage"' not in line:
+            return
+        try:
+            row = json.loads(line)
+            usage, model = row["message"]["usage"], row["message"]["model"]
+        except (ValueError, KeyError, TypeError):
+            return
+        if self.since <= row.get("timestamp", "")[:10] <= self.until:
+            key = (row.get("attributionAgent") or "unknown", model, row.get("effort") or "unknown")
+            size = sum(usage.get(name) or 0 for name in PROMPT_TOKENS)
+            self.prompts.setdefault(run, (key, []))[1].append(size)
 
     def add_call(self, row, block, place):
         if self.since <= row.get("timestamp", "")[:10] <= self.until:
@@ -123,7 +142,22 @@ class Usage:
                 {"agent": agent, "model": model, "calls": count}
                 for (agent, model), count in sorted(agents.items())
             ],
+            "runs": self.runs(),
         }
+
+    def runs(self):
+        groups = {}
+        for key, sizes in self.prompts.values():
+            groups.setdefault(key, []).append(sizes)
+        return [
+            dict(
+                zip(("agent", "model", "effort"), key),
+                runs=len(runs),
+                first_prompt=max(sizes[0] for sizes in runs),
+                largest_prompt=max(max(sizes) for sizes in runs),
+            )
+            for key, runs in sorted(groups.items())
+        ]
 
 
 def as_text(report):
@@ -134,6 +168,14 @@ def as_text(report):
     lines.append("%-32s %-22s %6s" % ("agent", "ran on", "calls"))
     for row in report["agents"]:
         lines.append("%(agent)-32s %(model)-22s %(calls)6d" % row)
+    lines.append(
+        "%-32s %-22s %-8s %5s %13s %15s"
+        % ("agent run", "model", "effort", "runs", "first prompt", "largest prompt")
+    )
+    for row in report["runs"]:
+        lines.append(
+            "%(agent)-32s %(model)-22s %(effort)-8s %(runs)5d %(first_prompt)13d %(largest_prompt)15d" % row
+        )
     return "\n".join(lines)
 
 

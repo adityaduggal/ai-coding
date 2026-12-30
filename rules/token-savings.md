@@ -16,8 +16,9 @@ Rules aimed at keeping AI-coding sessions cheap without losing correctness.
 ## Delegation
 
 - Delegate large, throwaway exploration (broad searches, multi-file surveys,
-  research that produces a lot of raw output you won't need again) to a
-  subagent/fork so the raw output doesn't sit in the main context.
+  research that produces a lot of raw output you won't need again) to an
+  agent so the raw output doesn't sit in the main context: `Explore` to find code,
+  `digest` to read one large source. All agents: `docs/developer/agents.md`.
 - Run every web search and page fetch in the `web-lookup` agent, which runs on Haiku.
   The guard blocks WebSearch and WebFetch on other models. Measure with
   `scripts/model-usage.py`.

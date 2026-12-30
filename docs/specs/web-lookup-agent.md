@@ -7,7 +7,7 @@ updated: 2026-12-30
 
 ## Why
 
-Web searches ran on the lead model, which uses far more of the Pro limits than Haiku. In the 14 days up to 2026-12-30, 21 searches on WSL ran on the main model, 19 of them on Opus. This is the first part of issue #109 (epic #107). The other agents of the epic come later.
+Web searches ran on the lead model, which uses far more of the Pro limits than Haiku. In the 14 days up to 2026-12-30, 21 searches on WSL ran on the main model, 19 of them on Opus. This is the first part of issue #109 (epic #107). The other agents are in [`agent-set.md`](agent-set.md).
 
 Hook input, tested on 2026-12-30 with headless sessions:
 
@@ -28,7 +28,7 @@ Existing tools for the count:
 
 ## Design
 
-- `standards/agents.yml` holds the agents as data. `scripts/sync-agents.py` writes them next to the tier subagents. The model comes from the tier in `standards/models.yml`.
+- `standards/agents.yml` holds the agents as data. `scripts/sync-agents.py` writes them to `~/.claude/agents/`. The model comes from the tier in `standards/models.yml`.
 - `web-lookup`: tier small, effort low, only WebSearch and WebFetch, 15 turns, no `CLAUDE.md`.
 - Guard rule `web-on-haiku` in `standards/guardrails.json`: deny WebSearch and WebFetch when `model` does not match `haiku`. The built-in `web-fetch` agent runs on Haiku, so it still works. Without a `model` field the call is allowed.
 - The rule also blocks Sonnet and Opus subagents, such as those of a research skill that searches by itself.
