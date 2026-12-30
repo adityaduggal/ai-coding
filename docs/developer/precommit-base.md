@@ -18,6 +18,8 @@ overlay or the merge script changes them.
 
 Do not edit these files by hand. Edit an overlay instead.
 
+To run the hooks on a machine, see [precommit-wsl.md](precommit-wsl.md).
+
 ## Check the files
 
 ```sh
