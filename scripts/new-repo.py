@@ -88,9 +88,13 @@ class NewRepo:
     def git_init(self):
         if (self.path / ".git").exists():
             return []
-        return self.act(
-            "git init -b %s" % self.base, lambda: run(["git", "init", "-q", "-b", self.base, str(self.path)])
-        )
+
+        def init():
+            # git init -b needs git 2.28. symbolic-ref sets the branch on older git too.
+            code, output = run(["git", "init", "-q", str(self.path)])
+            return (code, output) if code else self.git("symbolic-ref", "HEAD", "refs/heads/%s" % self.base)
+
+        return self.act("git init on branch %s" % self.base, init)
 
     def github(self):
         lines = []

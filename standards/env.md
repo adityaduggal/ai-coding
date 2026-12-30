@@ -23,7 +23,7 @@ A `home-assistant` repo has no bench. It needs these variables instead (`docs/sp
 
 | Variable | Meaning | Checked against |
 |---|---|---|
-| `HA_URL` | Home Assistant address | a LAN host: private, loopback or link-local address, or a `.local` name |
+| `HA_URL` | Home Assistant address | a LAN host: a private, loopback or link-local address, or a name that resolves only to those, also with a trailing dot |
 | `HA_TOKEN_READ` | Long-lived token of a non-admin user (T0 and T1) | `GET $HA_URL/api/` answers 200 |
 | `HA_TOKEN_ADMIN` | Long-lived token of an admin user (T2 and T3) | named in `.env.example`; may be empty |
 | `HA_BACKUP_KEY` | Key that encrypts backups | named in `.env.example`; may be empty |
