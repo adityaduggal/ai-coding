@@ -3,6 +3,7 @@
 Reads ~/.config/aic-loop/telegram.env:
     TELEGRAM_BOT_TOKEN=...
     TELEGRAM_CHAT_ID=...
+scripts/setup-telegram.py writes that file.
 """
 
 import json
@@ -11,6 +12,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 import env
@@ -18,7 +20,7 @@ import env
 DAY = 86400
 TIMEOUT = 20
 # In memory, for a full disk: without a state, the same alert would come on every run.
-FALLBACK = Path("/dev/shm/aic-loop-alerts-%d.json" % os.getuid())
+FALLBACK = Path("/dev/shm/aic-loop-alerts-%d.json" % getattr(os, "getuid", int)())  # Windows has no getuid
 
 
 def tell_owner(text):
@@ -42,22 +44,45 @@ def alert(text, now, state):
     return True
 
 
+def local_time(at):
+    """Unix seconds, or a time of GitHub such as 2026-12-30T05:03:12Z, in the timezone of this machine."""
+    if isinstance(at, str):
+        at = datetime.strptime(at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+    return time.strftime("%Y-%m-%d %H:%M %Z", time.localtime(at))
+
+
+def config_path():
+    return Path.home() / ".config" / "aic-loop" / "telegram.env"
+
+
+def credentials():
+    """The bot token and the chat id, or None when one is missing."""
+    config = read_config(config_path())
+    found = config.get("TELEGRAM_BOT_TOKEN"), config.get("TELEGRAM_CHAT_ID")
+    return found if all(found) else None
+
+
 def send(text):
-    path = Path.home() / ".config" / "aic-loop" / "telegram.env"
-    config = read_config(path)
-    token, chat = config.get("TELEGRAM_BOT_TOKEN"), config.get("TELEGRAM_CHAT_ID")
-    if not token or not chat:
-        print("no Telegram alert: set the token and the chat id in %s" % path, file=sys.stderr)
+    found = credentials()
+    if not found:
+        print(
+            "no Telegram alert: run scripts/setup-telegram.py. It writes %s" % config_path(), file=sys.stderr
+        )
         return False
-    body = urllib.parse.urlencode({"chat_id": chat, "text": text}).encode()
     try:
-        with urllib.request.urlopen(
-            "https://api.telegram.org/bot%s/sendMessage" % token, data=body, timeout=TIMEOUT
-        ):
-            return True
+        call(found[0], "sendMessage", chat_id=found[1], text=text)
+        return True
     except Exception as error:  # the message can hold the token, so show only the type
         print("Telegram alert failed: %s" % type(error).__name__, file=sys.stderr)
         return False
+
+
+def call(token, method, **fields):
+    """The raw answer of the Telegram API. An error can hold the token: never print it."""
+    body = urllib.parse.urlencode(fields).encode()
+    url = "https://api.telegram.org/bot%s/%s" % (token, method)
+    with urllib.request.urlopen(url, data=body, timeout=TIMEOUT) as answer:
+        return answer.read()
 
 
 def read_config(path):

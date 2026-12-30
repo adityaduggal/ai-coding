@@ -71,6 +71,13 @@ class NotifyTest(unittest.TestCase):
         self.assertIn("telegram.env", stderr)
         self.urlopen.assert_not_called()
 
+    def test_times_are_in_the_timezone_of_the_machine(self):
+        with mock.patch.dict(os.environ, TZ="Asia/Kolkata"):
+            notify.time.tzset()
+            self.addCleanup(notify.time.tzset)
+            self.assertEqual(notify.local_time("2026-12-30T05:03:12Z"), "2026-12-30 10:33 IST")
+            self.assertEqual(notify.local_time(1798606992), "2026-12-30 10:33 IST")
+
     def test_damaged_state_does_not_stop_the_alert(self):
         self.state.parent.mkdir()
         for damaged in (b"\xff\xfe", b"[]", b'{"a": "x"}'):

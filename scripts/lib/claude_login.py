@@ -8,6 +8,8 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+import notify
+
 TIMEOUT = 60
 WARN_DAYS = 3
 
@@ -30,7 +32,7 @@ def warning(status, now):
         raise LoginError("cannot read the end of the Claude login: %r" % (expires,))
     if end.timestamp() - now > WARN_DAYS * 86400:
         return None
-    return "The Claude login ends on %s. %s" % (end.astimezone().strftime("%d %b at %H:%M"), renew)
+    return "The Claude login ends on %s. %s" % (notify.local_time(end.timestamp()), renew)
 
 
 def read_status():
