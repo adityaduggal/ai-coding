@@ -220,6 +220,50 @@ class SyncReposTest(unittest.TestCase):
         result = self.run_sync("--hook", stdin="not json")
         self.assertEqual((result.returncode, result.stdout), (0, ""))
 
+    SOURCE = "scripts/lib/collapse_guide.py"
+    TARGET = "pkg/utils/collapse_guide.py"
+
+    def make_app(self):
+        clone = self.make("app", dependent=True)
+        self.repos[-1]["copies"] = {self.SOURCE: self.TARGET}
+        self.config.write_text(json.dumps({"repos": self.repos}))
+        return clone
+
+    def test_copy_shared_writes_the_file_with_a_header(self):
+        clone = self.make_app()
+        git(clone, "checkout", "-q", "-b", "feat/1-x")
+        result = self.run_sync("--copy-shared", "app")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        text = (clone / self.TARGET).read_text()
+        self.assertIn("Do not edit", text.splitlines()[0])
+        self.assertTrue(text.endswith((ROOT / self.SOURCE).read_text()))
+        self.assertNotIn("differs from ai-coding", self.run_sync().stdout)
+
+    def test_copy_shared_takes_another_checkout(self):
+        self.make_app()
+        other = self.base / "worktree"
+        subprocess.run(["git", "init", "-q", str(other)], check=True)
+        git(other, "checkout", "-q", "-b", "feat/1-x")
+        self.assertEqual(self.run_sync("--copy-shared", "app", str(other)).returncode, 0)
+        self.assertTrue((other / self.TARGET).is_file())
+
+    def test_copy_shared_refuses_the_base_branch_and_an_unknown_repo(self):
+        clone = self.make_app()
+        self.assertEqual(self.run_sync("--copy-shared", "app").returncode, 1)
+        self.assertFalse((clone / self.TARGET).exists())
+        self.assertEqual(self.run_sync("--copy-shared", "nothing").returncode, 1)
+
+    def test_old_copy_is_reported_and_tabs_are_not_drift(self):
+        clone = self.make_app()
+        git(clone, "checkout", "-q", "-b", "feat/1-x")
+        self.assertNotIn("differs from ai-coding", self.run_sync().stdout)  # no copy yet
+        self.run_sync("--copy-shared", "app")
+        target = clone / self.TARGET
+        target.write_text(target.read_text().replace("    ", "\t"))
+        self.assertNotIn("differs from ai-coding", self.run_sync().stdout)
+        target.write_text(target.read_text() + "x = 1\n")
+        self.assertIn("app: %s differs from ai-coding" % self.TARGET, self.run_sync().stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
