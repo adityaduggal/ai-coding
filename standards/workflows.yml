@@ -5,6 +5,8 @@
 #   id         short name
 #   do         what the step does, one line
 #   tier       large, mid or small. standards/models.yml maps a tier to a model.
+#   agent      an agent of standards/agents.yml, or lead. Each step with a tier has one.
+#              rules/agent-start.md says when to start it.
 #   skills     the skills that load for this step. Nothing loads "just in case".
 #   user_only  the agent prints the command and the user runs it.
 #              A user_only step has a tier only when an agent reads its output.
@@ -29,20 +31,30 @@ workflows:
       - id: check-env
         do: Run python3 scripts/check-env.py. Stop and fix .env if it prints anything.
         tier: small
+        agent: lead
       - id: issue
         do: Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md).
-        tier: mid
+        tier: small
+        agent: chores
       - id: plan
         do: Write the spec and its task list in docs/specs/.
         tier: large
+        agent: thinker
         skills: [superpowers:brainstorming, superpowers:writing-plans, frappe-app-dev, frappe-app-rules]
       - id: implement
         do: Use one fresh subagent for each task. Write the failing test, then the code. Ask before each commit (rules/token-savings.md).
         tier: mid
+        agent: builder
         skills: [superpowers:subagent-driven-development, superpowers:test-driven-development, frappe-app-dev, frappe-app-rules, code-style]
+      - id: report-explainer
+        do: When a Script Report changed, add or update its explainer below the data (rules/report-explainer.md).
+        tier: mid
+        agent: builder
+        skills: [frappe-app-rules]
       - id: run-tests
         do: Print the run-tests command. The user runs it. A small model reads the output and returns only the failures.
         tier: small
+        agent: digest
         user_only: true
       - id: migrate
         do: Print the bench migrate command when a patch or a doctype changed. The user runs it.
@@ -50,14 +62,17 @@ workflows:
       - id: review
         do: Review the diff against the spec.
         tier: large
+        agent: reviewer
         skills: [frappe-code-review]
       - id: docs
         do: Update the docs the change affects (doc-impact checkbox).
         tier: small
+        agent: writer
         skills: [technical-writing]
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
+        agent: chores
       - id: local-test
         do: In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands.
         user_only: true
@@ -67,12 +82,14 @@ workflows:
       - id: pr
         do: Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready.
         tier: small
+        agent: chores
       - id: merge
         do: After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges.
         user_only: true
       - id: after-merge
         do: Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then stop. Ask the user to run /clear, and start nothing new until they do or say `continue without clear`.
         tier: small
+        agent: chores
       - id: cleanup
         do: Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py.
         user_only: true
@@ -82,24 +99,35 @@ workflows:
       - id: check-env
         do: Run python3 scripts/check-env.py. Stop and fix .env if it prints anything.
         tier: small
+        agent: lead
       - id: issue
         do: Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md).
-        tier: mid
+        tier: small
+        agent: chores
       - id: investigate
         do: Find the cause before any change. Reproduce the bug.
         tier: mid
+        agent: builder
         skills: [superpowers:systematic-debugging, fix-issue, frappe-app-rules]
       - id: failing-test
         do: Write a test that fails for the bug.
         tier: mid
+        agent: builder
         skills: [superpowers:test-driven-development]
       - id: fix
         do: Make the smallest change that fixes the cause.
         tier: mid
+        agent: builder
         skills: [frappe-app-dev, frappe-app-rules, code-style]
+      - id: report-explainer
+        do: When a Script Report changed, add or update its explainer below the data (rules/report-explainer.md).
+        tier: mid
+        agent: builder
+        skills: [frappe-app-rules]
       - id: run-tests
         do: Print the run-tests command. The user runs it. A small model reads the output and returns only the failures.
         tier: small
+        agent: digest
         user_only: true
       - id: migrate
         do: Print the bench migrate command when a patch or a doctype changed. The user runs it.
@@ -107,10 +135,12 @@ workflows:
       - id: review
         do: Review the diff.
         tier: large
+        agent: reviewer
         skills: [frappe-code-review]
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
+        agent: chores
       - id: local-test
         do: In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands.
         user_only: true
@@ -120,12 +150,14 @@ workflows:
       - id: pr
         do: Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready.
         tier: small
+        agent: chores
       - id: merge
         do: After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges.
         user_only: true
       - id: after-merge
         do: Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then stop. Ask the user to run /clear, and start nothing new until they do or say `continue without clear`.
         tier: small
+        agent: chores
       - id: cleanup
         do: Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py.
         user_only: true
@@ -135,35 +167,43 @@ workflows:
       - id: check-env
         do: Run python3 scripts/check-env.py. Stop and fix .env if it prints anything.
         tier: small
+        agent: lead
       - id: issue
         do: Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md).
-        tier: mid
+        tier: small
+        agent: chores
       - id: gather
         do: Find the code and the issues the doc describes. Return file and line references only.
         tier: small
+        agent: Explore
       - id: write
         do: Write the doc for its reader (developer, manager or user).
         tier: mid
+        agent: builder
         skills: [technical-writing]
       - id: review
         do: Check each statement against the code.
         tier: mid
+        agent: reviewer
         skills: [superpowers:verification-before-completion]
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
+        agent: chores
       - id: push
         do: Print the push command. The user runs it.
         user_only: true
       - id: pr
         do: Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready.
         tier: small
+        agent: chores
       - id: merge
         do: After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges.
         user_only: true
       - id: after-merge
         do: Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then stop. Ask the user to run /clear, and start nothing new until they do or say `continue without clear`.
         tier: small
+        agent: chores
       - id: cleanup
         do: Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py.
         user_only: true
@@ -173,20 +213,25 @@ workflows:
       - id: check-env
         do: Run python3 scripts/check-env.py. Stop and fix .env if it prints anything.
         tier: small
+        agent: lead
       - id: issue
         do: Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md).
-        tier: mid
+        tier: small
+        agent: chores
       - id: plan
         do: List the breaking changes between the two Frappe versions and the files they touch.
         tier: large
+        agent: thinker
         skills: [superpowers:brainstorming, superpowers:writing-plans, frappe-app-dev]
       - id: implement
         do: Use one fresh subagent for each task. Apply the changes and add the lint and skill overlay for the new version. Ask before each commit (rules/token-savings.md).
         tier: mid
+        agent: builder
         skills: [superpowers:subagent-driven-development, superpowers:test-driven-development, frappe-app-dev, code-style]
       - id: run-tests
         do: Print the run-tests command. The user runs it. A small model reads the output and returns only the failures.
         tier: small
+        agent: digest
         user_only: true
       - id: migrate
         do: Print the bench migrate command. The user runs it.
@@ -194,10 +239,12 @@ workflows:
       - id: review
         do: Review the diff against the plan.
         tier: large
+        agent: reviewer
         skills: [frappe-code-review]
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
+        agent: chores
       - id: local-test
         do: In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands.
         user_only: true
@@ -207,12 +254,14 @@ workflows:
       - id: pr
         do: Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready.
         tier: small
+        agent: chores
       - id: merge
         do: After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges.
         user_only: true
       - id: after-merge
         do: Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then stop. Ask the user to run /clear, and start nothing new until they do or say `continue without clear`.
         tier: small
+        agent: chores
       - id: cleanup
         do: Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py.
         user_only: true
@@ -222,19 +271,24 @@ workflows:
       - id: check-env
         do: Run python3 scripts/check-env.py. Stop and fix .env if it prints anything.
         tier: small
+        agent: lead
       - id: issue
         do: Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md).
-        tier: mid
+        tier: small
+        agent: chores
       - id: select
         do: List the commits to backport and the target branch.
         tier: small
+        agent: digest
       - id: cherry-pick
         do: Cherry-pick each commit. Resolve conflicts for the target version.
         tier: mid
+        agent: builder
         skills: [frappe-app-rules]
       - id: run-tests
         do: Print the run-tests command. The user runs it. A small model reads the output and returns only the failures.
         tier: small
+        agent: digest
         user_only: true
       - id: migrate
         do: Print the bench migrate command when a patch or a doctype changed. The user runs it.
@@ -242,10 +296,12 @@ workflows:
       - id: review
         do: Check that the backport matches the original change.
         tier: mid
+        agent: reviewer
         skills: [frappe-code-review]
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, finish the commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, finish the commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
+        agent: chores
       - id: local-test
         do: In an app repo, the agent puts the output of finish-commands.py --test <branch> in its job report. The user runs the commands.
         user_only: true
@@ -255,12 +311,14 @@ workflows:
       - id: pr
         do: Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready.
         tier: small
+        agent: chores
       - id: merge
         do: After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges.
         user_only: true
       - id: after-merge
         do: Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then stop. Ask the user to run /clear, and start nothing new until they do or say `continue without clear`.
         tier: small
+        agent: chores
       - id: cleanup
         do: Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py.
         user_only: true
@@ -270,15 +328,19 @@ workflows:
       - id: check-env
         do: Run python3 scripts/check-env.py. Stop and fix .env if it prints anything.
         tier: small
+        agent: lead
       - id: issue
         do: Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md).
-        tier: mid
+        tier: small
+        agent: chores
       - id: read-state
         do: Read the current Home Assistant state the change touches (entities, automations, config). Read only. Change nothing.
         tier: small
+        agent: digest
       - id: propose
         do: Write the change as a YAML diff against the state you read. Say what it changes and what it can break. Do not apply it.
         tier: large
+        agent: thinker
       - id: approve
         do: The user reviews the YAML diff and says go or asks for changes.
         user_only: true
@@ -288,21 +350,25 @@ workflows:
       - id: verify
         do: Read the state again and check it matches the diff. Report any difference to the user.
         tier: mid
+        agent: reviewer
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
+        agent: chores
       - id: push
         do: Print the push command. The user runs it.
         user_only: true
       - id: pr
         do: Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready.
         tier: small
+        agent: chores
       - id: merge
         do: After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges.
         user_only: true
       - id: after-merge
         do: Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then stop. Ask the user to run /clear, and start nothing new until they do or say `continue without clear`.
         tier: small
+        agent: chores
       - id: cleanup
         do: Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py.
         user_only: true
@@ -312,16 +378,20 @@ workflows:
       - id: check-env
         do: Run python3 scripts/check-env.py. Stop and fix .env if it prints anything.
         tier: small
+        agent: lead
       - id: issue
         do: Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md).
-        tier: mid
+        tier: small
+        agent: chores
       - id: inventory
         do: List what the house has at tier T0 only (rules/home-assistant.md). Entities by area and domain, the automations and scripts that exist, and the sensors and devices that no automation uses. Read only. Change nothing.
         tier: small
+        agent: digest
         skills: [home-assistant-best-practices]
       - id: suggest
         do: Write a ranked list of automation suggestions from the inventory. For each one give the gain, the entities it uses, the tier of its writes and what it can break. Drop a suggestion that repeats an existing automation or needs a critical domain without a stated reason.
         tier: large
+        agent: thinker
         skills: [ha-suggest, home-assistant-best-practices]
       - id: approve
         do: The user picks which suggestions to build, and drops the rest.
@@ -329,22 +399,26 @@ workflows:
       - id: change
         do: For each picked suggestion run the ha-change steps, from read-state to verify, on this issue and branch. Stop at the first diff the user does not approve.
         tier: mid
+        agent: lead
         skills: [home-assistant-best-practices]
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
+        agent: chores
       - id: push
         do: Print the push command. The user runs it.
         user_only: true
       - id: pr
         do: Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready.
         tier: small
+        agent: chores
       - id: merge
         do: After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges.
         user_only: true
       - id: after-merge
         do: Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then stop. Ask the user to run /clear, and start nothing new until they do or say `continue without clear`.
         tier: small
+        agent: chores
       - id: cleanup
         do: Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py.
         user_only: true
@@ -354,16 +428,20 @@ workflows:
       - id: check-env
         do: Run python3 scripts/check-env.py. Stop and fix .env if it prints anything.
         tier: small
+        agent: lead
       - id: issue
         do: Make a gh issue first (gh issue create, after the user agrees). Branch as <type>/<issue#>-<slug> (rules/gh-workflow.md).
-        tier: mid
+        tier: small
+        agent: chores
       - id: backup-state
         do: Read the backup list at tier T0. Report the newest backup, its age, its size, whether it is encrypted and where each copy is kept. Name the entities and add-ons that a restore must bring back. Read only. Change nothing.
         tier: small
+        agent: digest
         skills: [home-assistant-best-practices]
       - id: plan
         do: Write the drill plan. Restore into a spare Home Assistant instance, never into the live one. Give the backup to use, the steps, what to compare afterwards (integrations, entities, automations, add-ons, helpers) and the time limit. Say what the live server stays free of.
         tier: large
+        agent: thinker
         skills: [home-assistant-best-practices]
       - id: approve
         do: The user reviews the plan and says go or asks for changes.
@@ -374,24 +452,29 @@ workflows:
       - id: verify
         do: Read the spare instance at tier T0 and compare it with the plan. List each entity, automation, helper, integration and add-on that is missing or different. Report the time the restore took.
         tier: mid
+        agent: reviewer
       - id: report
         do: Write the result to docs (date, backup used, time taken, gaps, fixes to make). Open a gh issue for each gap, after the user agrees.
         tier: small
+        agent: writer
       - id: commit
-        do: Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits.
+        do: "Run scripts/commit-summary.py. Tell the user which files changed or were added, and why. After they agree, make atomic commits. If a file you touched was not formatted, commit `style: format <file>` first."
         tier: small
+        agent: chores
       - id: push
         do: Print the push command. The user runs it.
         user_only: true
       - id: pr
         do: Run python3 scripts/pr-preview.py and show the user what the PR holds. Ask the user - include anything else in this PR, or go ahead? If a draft PR is open, do not decide - ask the user to add to it or create a new PR. Then open it with gh pr create --draft (or check the draft that open-pr opened). Title in commit format, linked issue, test evidence, doc-impact box. The agent never marks it ready.
         tier: small
+        agent: chores
       - id: merge
         do: After the tests pass (CI green, and the user's run-tests for a code change), the user marks the PR ready and merges it (gh pr ready N && gh pr merge N --squash, plus --auto when the repo allows it). The agent never marks ready and never merges.
         user_only: true
       - id: after-merge
         do: Run python3 scripts/after-merge.py <pr>. Comment on each linked issue, tick the finished tasks, close an issue when its tasks are done, and update the epic. Then stop. Ask the user to run /clear, and start nothing new until they do or say `continue without clear`.
         tier: small
+        agent: chores
       - id: cleanup
         do: Delete the merged branches, local and remote - only branches whose PR is merged, never one with work in progress. GitHub deletes the remote branch on merge. The user ends the session, then runs gh poi, which also removes clean, unlocked worktrees. Without gh poi, the user runs the commands of branch-check.py.
         user_only: true

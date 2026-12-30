@@ -79,6 +79,15 @@ class WorkflowsTest(unittest.TestCase):
                 else:
                     self.assertTrue(step.get("user_only"), (name, step["id"], "tier missing"))
 
+    def test_every_step_names_an_agent_of_agents_yml_or_the_lead(self):
+        agents = set(yaml.safe_load((STANDARDS / "agents.yml").read_text())["agents"]) | {"lead"}
+        for name, workflow in self.workflows.items():
+            for step in workflow["steps"]:
+                if "tier" in step:
+                    self.assertIn(step.get("agent"), agents, (name, step["id"]))
+                else:
+                    self.assertNotIn("agent", step, (name, step["id"]))
+
     def test_user_only_steps_are_exactly_the_ones_the_user_runs(self):
         for name, workflow in self.workflows.items():
             for step in workflow["steps"]:

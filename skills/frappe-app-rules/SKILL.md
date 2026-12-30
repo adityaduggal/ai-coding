@@ -57,6 +57,9 @@ Facts about one app (helpers, modules, settings) are in that app's `AGENTS.md` a
    command and do not run it. Read-only reads are allowed: `bench --site $SITE
    mariadb` with `SELECT` or `SHOW`, and `console` reads.
 
+9. **Report explainer.** A changed Script Report has its explainer below the
+   data (`rules/report-explainer.md` in ai-coding). Check this in code review.
+
 ## Skills to use alongside
 
 - Plan: `superpowers:brainstorming`, then `superpowers:writing-plans`.
