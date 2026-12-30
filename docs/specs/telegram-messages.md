@@ -44,6 +44,10 @@ The row is found by job ID first, because `/clear` changes the session ID, then 
 Without a name, or when the command fails, the line has the short ID (#233). A name can
 describe the work, and it goes to Telegram.
 
+"Merged" has the same line (#238). `approved-pr.py` names the session that runs it.
+`after-merge.py` can run in a new session, so each stop saves the session of the branch in
+`~/.local/state/aic-loop/workers/`, for 7 days. Without that file the message has no line.
+
 No message holds code, a command, a question text or an answer text (#215).
 
 ### Reminders
@@ -56,6 +60,8 @@ No message holds code, a command, a question text or an answer text (#215).
   Each session makes 2 small Claude calls for this.
 - Then at 2, 12, 22, 32, 42, 52 and 62 minutes. The last one says so.
 - None from 22:00 to 08:00 local time.
+- The watcher keeps the code that it loaded. When `wait-alert.py` or a file of `lib/`
+  changes, it starts a new watcher before the next message (#238).
 - One watcher process for all sessions. A reminder lists all sessions that wait. A newer
   session takes the times of an older one, so that they share one message.
 - A message of the owner (`UserPromptSubmit`) ends the wait. A task notification does not.

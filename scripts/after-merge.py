@@ -157,6 +157,9 @@ def tell_merged(pr, numbers):
         notify.joined("🔀 PR ", notify.link(url, "#%d" % pr["number"]), ": ", pr["title"]),
         "🏁 Merged",
     ]
+    slug = "/".join(url.split("/")[3:5])
+    line = load_script("wait-alert").worker_line(slug, pr.get("headRefName") or "")
+    facts += [line] if line else []
     state = Path.home() / ".local" / "state" / "aic-loop" / "alerts.json"
     notify.alert(notify.compose("merged", facts), int(time.time()), state)
 

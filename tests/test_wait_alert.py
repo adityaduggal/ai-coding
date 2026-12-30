@@ -351,6 +351,49 @@ class MessageTest(Case):
         self.assertEqual(len(self.sent), len(wait_alert.notify.KINDS))
 
 
+class ReloadTest(Case):
+    def test_changed_code_starts_a_new_watcher_before_the_next_message(self):
+        self.stop()
+        stamps = iter(["old", "old"])
+        with mock.patch.object(wait_alert, "code_stamp", lambda: next(stamps, "new")):
+            self.watch()
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.processes, [["--watch"]])
+        self.assertEqual(len(wait_alert.read_waits()), 1)
+        with wait_alert.take_lock() as lock:  # free for the new watcher
+            self.assertIsNotNone(lock)
+
+    def test_the_stamp_changes_with_the_script_and_with_a_library(self):
+        folder = self.home / "scripts"
+        (folder / "lib").mkdir(parents=True)
+        files = [folder / "wait-alert.py", folder / "lib" / "notify.py"]
+        for path in files:
+            path.write_text("")
+        with mock.patch.object(wait_alert, "__file__", str(files[0])):
+            for path in files:
+                before = wait_alert.code_stamp()
+                os.utime(str(path), (1, 1))
+                self.assertNotEqual(wait_alert.code_stamp(), before, path.name)
+
+
+class WorkerTest(Case):
+    def test_a_stop_records_the_session_of_the_branch(self):
+        self.stop()
+        self.rows = {"name": "aic-worker"}
+        line = wait_alert.worker_line("owner/some-repo", "feat/12-one")
+        self.assertEqual(line, "💬 Session: aic-worker")
+
+    def test_an_unknown_branch_has_no_line(self):
+        self.assertEqual(wait_alert.worker_line("owner/some-repo", "feat/99-none"), "")
+
+    def test_the_running_session_has_its_own_line(self):
+        self.rows = {"name": "aic-own"}
+        with mock.patch.dict(os.environ, CLAUDE_CODE_SESSION_ID=SESSION):
+            self.assertEqual(wait_alert.own_line(), "💬 Session: aic-own")
+        with mock.patch.dict(os.environ, CLAUDE_CODE_SESSION_ID=""):
+            self.assertEqual(wait_alert.own_line(), "")
+
+
 class ProcessTest(unittest.TestCase):
     def test_the_hook_returns_at_once(self):
         with tempfile.TemporaryDirectory() as home:
