@@ -32,6 +32,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import agentinfo  # noqa: E402
+
 AGENT_SECONDS = 600
 MAX_AGENTS = 3
 
@@ -114,7 +117,9 @@ def agent_text(path):
         meta.get("agentType", "agent"),
         (model or meta.get("model") or "?").replace("claude-", ""),
     )
-    return text + ("/" + effort if effort else "") + (" (done)" if meta.get("finished") else "")
+    used = sum(agentinfo.tokens(path))
+    text += ("/" + effort if effort else "") + (" %s tok" % agentinfo.amount(used) if used else "")
+    return text + (" (done)" if meta.get("finished") else "")
 
 
 def first_answer(path):

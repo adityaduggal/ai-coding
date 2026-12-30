@@ -79,6 +79,27 @@ class GlobalPermissionsTest(unittest.TestCase):
             self.assertFalse(self.ask(command), command)
 
 
+class PowerShellTwinTest(unittest.TestCase):
+    """A Bash rule does not match the PowerShell tool, the main shell on Windows (#191)."""
+
+    def test_every_global_bash_rule_has_a_powershell_twin(self):
+        for action in ("deny", "ask"):
+            self.assertEqual(rules("global", action, "PowerShell"), rules("global", action, "Bash"), action)
+
+    def test_the_twins_fire_on_the_same_commands(self):
+        for command in ("git push --force origin x", "git worktree remove --force /w", "gh pr ready 84"):
+            self.assertTrue(fires(rules("global", "deny", "PowerShell"), command), command)
+        for command in ("git reset --hard HEAD~1", "git branch -D feat/x", "gh pr merge 52 --squash"):
+            self.assertTrue(fires(rules("global", "ask", "PowerShell"), command), command)
+        self.assertFalse(fires(rules("global", "deny", "PowerShell"), "git push origin feat/1-x"))
+
+
+class ToolingLayerTest(unittest.TestCase):
+    def test_the_layer_runs_the_env_prompt_hook(self):
+        entries = LAYERS["tooling"]["hooks"]["UserPromptSubmit"]
+        self.assertTrue(any("env-prompt.py" in h["command"] for e in entries for h in e["hooks"]))
+
+
 class HaMcpPermissionsTest(unittest.TestCase):
     """Names are from the ha-mcp README (server registered as ha-mcp), not yet checked against the server.
 

@@ -28,6 +28,17 @@ Rules aimed at keeping AI-coding sessions cheap without losing correctness.
 - Give the subagent the issue number, the task text, the file paths and the spec
   section. Do not give it the conversation history.
 
+## Model cost
+
+The rule above all others: take the most cost-efficient model, effort and plan that keeps
+the quality of the work.
+
+- Opus is for plan and review. Code, tests and docs go to Sonnet or Haiku.
+- The guard asks before Opus or Fable writes into a repo, and before an agent starts on a
+  dearer model than `standards/agents.yml` gives it. In an approved issue it denies instead
+  (`docs/specs/agent-cost.md`).
+- Small edits, up to 20 changed lines, stay in the main session when a new agent would cost more.
+
 ## Commits of subagent work
 
 These rules override `superpowers:subagent-driven-development`.
