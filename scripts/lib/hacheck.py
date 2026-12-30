@@ -15,24 +15,43 @@ TIMEOUT = 5
 
 
 def is_lan(host):
-    """True for a private, loopback or link-local address, a .local name, or a name that resolves only to those."""
+    """True for a private, loopback or link-local address, or a name that resolves only to those.
+
+    A DNS search domain can answer any name. So every address of the name must
+    also be an answer for the name with a trailing dot, which gets no search domain.
+    """
     try:
         return ipaddress.ip_address(host.strip("[]")).is_private
     except ValueError:
         pass
-    if host.lower().endswith(".local"):
-        return True
     try:
-        found = {item[4][0].split("%")[0] for item in socket.getaddrinfo(host, None)}
-    except OSError:
+        found = lookup(host)
+        dotted = lookup(host if host.endswith(".") else host + ".")
+    except (OSError, ValueError):
         return False
-    return bool(found) and all(ipaddress.ip_address(address).is_private for address in found)
+    return (
+        bool(found) and found <= dotted and all(ipaddress.ip_address(address).is_private for address in found)
+    )
+
+
+def lookup(name):
+    """The addresses of a name, without IPv6 zones."""
+    return {item[4][0].split("%")[0] for item in socket.getaddrinfo(name, None)}
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Keeps a 3xx as the answer: a followed redirect takes the token to another host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def probe(url, token):
     """HTTP status of GET <url>/api/ with the token, or None when the server cannot be reached."""
     request = urllib.request.Request(url.rstrip("/") + "/api/", headers={"Authorization": "Bearer " + token})
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # a LAN server needs no proxy
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), NoRedirect
+    )  # a LAN server needs no proxy
     try:
         with opener.open(request, timeout=TIMEOUT) as response:
             return response.status

@@ -43,9 +43,13 @@ the gap. The access rules are in `docs/specs/home-assistant-governance.md`.
 - Required and non-empty: `HA_URL`, `HA_TOKEN_READ`, `GH_REPO`, `GIT_REMOTE`,
   `BASE_BRANCH`. The others must be named in `.env.example`; their value may be
   empty (the agent starts with the lowest token).
-- A LAN host is an IP literal that is private, loopback or link-local, a name
-  that resolves only to such addresses, or a name that ends in `.local`. Any
-  other host fails with one line: `HA_URL: <host> is not a LAN address`.
+- A LAN host is an IP literal that is private, loopback or link-local, or a
+  name that resolves only to such addresses. The check also resolves the name
+  with a trailing dot (no DNS search domain). That result must hold all the
+  addresses of the name. This applies to `.local` names too. Any other host
+  fails with one line: `HA_URL: <host> is not a LAN address`. For a name that
+  only the hosts file knows, put the IP address in `HA_URL`.
+- The check does not follow redirects, so no other host gets the token.
 - The `/api/` probe has a 5 second timeout. A 401 fails with
   `HA_TOKEN_READ: Home Assistant refused the token`. An unreachable server fails
   with `HA_URL: cannot reach <host>`.
