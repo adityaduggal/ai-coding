@@ -172,11 +172,16 @@ git worktree add .claude/worktrees/<name> -b <type>/<issue#>-<slug> <remote>/<ba
 `/clear` does not end the worktree session. The old worktree stays the session's
 working directory, and the user may have removed it already. Then every Bash call
 fails ("resolved to the shared checkout") and `EnterWorktree` fails ("Already in a
-worktree session"). So, as the first tool call after `/clear` and before any
-other command:
+worktree session"). A call to `ExitWorktree` in a session without a worktree is an
+error, so call it only when one of these is true:
 
-1. Call `ExitWorktree` with action `keep`. It deletes nothing, and it is a no-op
-   when no worktree session is active.
+- At the first prompt after `/clear`, the hook says so
+  (`scripts/session-check.py --prompt`). Call it before any other tool.
+- `EnterWorktree` fails with "Already in a worktree session".
+
+Then:
+
+1. Call `ExitWorktree` with action `keep`. It deletes nothing.
 2. Work from the main checkout until the new task needs edits.
 3. Call `EnterWorktree` with a new name (letters, digits, `.`, `_`, `-`: no `/` or `+`).
 

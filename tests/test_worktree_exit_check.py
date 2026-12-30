@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import transcripts
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "worktree-exit-check.py"
 
@@ -29,12 +31,13 @@ class WorktreeExitCheckTest(unittest.TestCase):
         git(self.main, "commit", "-q", "--allow-empty", "-m", "init")
         git(self.main, "push", "-q", "origin", "master")
         git(self.main, "worktree", "add", "-q", "-b", "feat/1-x", str(self.wt))
+        self.transcript = transcripts.write(base / "t.jsonl", transcripts.IN_WORKTREE)
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def run_hook(self, cwd, **extra):
-        payload = json.dumps(dict({"cwd": str(cwd)}, **extra))
+        payload = json.dumps(dict({"cwd": str(cwd), "transcript_path": str(self.transcript)}, **extra))
         return subprocess.run([sys.executable, str(SCRIPT)], input=payload, capture_output=True, text=True)
 
     def blocked(self, result):
@@ -61,6 +64,17 @@ class WorktreeExitCheckTest(unittest.TestCase):
         reason = json.loads(result.stdout)["reason"]
         self.assertIn("ExitWorktree", reason)
         self.assertIn("keep", reason)
+
+    def test_session_outside_the_worktree_is_not_blocked(self):
+        self.commit()
+        git(self.wt, "push", "-q", "-u", "origin", "feat/1-x")
+        transcripts.write(self.transcript, transcripts.IN_WORKTREE, transcripts.LEFT)
+        self.assertFalse(self.blocked(self.run_hook(self.wt)))
+
+    def test_unreadable_transcript_is_not_blocked(self):
+        self.commit()
+        git(self.wt, "push", "-q", "-u", "origin", "feat/1-x")
+        self.assertFalse(self.blocked(self.run_hook(self.wt, transcript_path=self.tmp.name)))
 
     def test_dirty_pushed_worktree_is_not_blocked(self):
         self.commit()

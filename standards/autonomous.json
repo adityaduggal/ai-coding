@@ -18,6 +18,7 @@
 		"scripts/lib/timelimit.py",
 		"scripts/lib/usage.py",
 		"scripts/lib/workflows.py",
+		"scripts/lib/worktreestate.py",
 		"scripts/lib/wrappers.py",
 		"scripts/loop-*",
 		"scripts/sync-settings.py",
