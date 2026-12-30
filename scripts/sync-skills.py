@@ -275,7 +275,10 @@ def install_missing(config, store, skills):
 
 
 def exclude(repo, paths):
-    git_dir = Path(git_output(repo, "rev-parse", "--git-common-dir").strip())
+    try:
+        git_dir = Path(git_output(repo, "rev-parse", "--git-common-dir").strip())
+    except (OSError, subprocess.CalledProcessError):
+        return  # not a git repo: there is nothing to hide from git
     if not git_dir.is_absolute():
         git_dir = (Path(repo) / git_dir).resolve()
     exclude_file = git_dir / "info" / "exclude"

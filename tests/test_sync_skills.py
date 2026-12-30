@@ -272,6 +272,16 @@ class SyncSkillsTest(unittest.TestCase):
         self.assertEqual(off.get("frappe-app-dev"), "off")
         self.assertNotIn("code-style", off)
 
+    def test_folder_without_git_is_synced_and_gets_no_exclude(self):
+        folder = self.repo.parent / "no_git"
+        folder.mkdir()
+        result = self.run_sync(str(folder), "--hook")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for target in (".claude", ".agents"):
+            self.assertTrue((folder / target / "skills").is_dir())
+        self.assertTrue((folder / ".claude" / "settings.local.json").is_file())
+        self.assertFalse((folder / ".git").exists())
+
     def test_home_assistant_repo_loads_no_frappe_skills(self):
         ha = self.repo.parent / "ha"
         ha.mkdir()
