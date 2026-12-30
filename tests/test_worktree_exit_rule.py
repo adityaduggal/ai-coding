@@ -19,6 +19,12 @@ class WorktreeExitRuleTest(unittest.TestCase):
         self.assertIn("`ExitWorktree` with action `keep`", text)
         self.assertIn("`/clear`", (ROOT / "AGENTS.md").read_text())
 
+    def test_rule_exits_only_when_it_is_needed(self):
+        for name in ("AGENTS.md", "rules/git-branches.md"):
+            text = (ROOT / name).read_text()
+            self.assertIn("the hook says so", text, name)
+            self.assertIn("Already in a worktree session", text, name)
+
     def test_rule_does_not_promise_that_exit_removes_the_lock(self):
         for name in ("gh-workflow.md", "git-branches.md"):
             text = (ROOT / "rules" / name).read_text()
